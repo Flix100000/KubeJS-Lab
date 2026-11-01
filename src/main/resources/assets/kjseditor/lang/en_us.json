@@ -1,0 +1,7 @@
+{
+  "kjseditor.command.open": "KubeJS Editor is ready: %s",
+  "kjseditor.command.open.link": "[Open in browser]",
+  "kjseditor.command.open.hover": "Opens the editor in your browser. Only you can use this link.",
+  "kjseditor.command.failed": "Could not start the editor: %s",
+  "kjseditor.command.dedicated": "The editor prototype only works in singleplayer so far."
+}

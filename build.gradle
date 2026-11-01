@@ -1,0 +1,148 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.140'
+    id 'idea'
+}
+
+tasks.named('wrapper', Wrapper).configure {
+    distributionType = Wrapper.DistributionType.BIN
+}
+
+version = mod_version
+group = mod_group_id
+
+repositories {
+    maven {
+        // KubeJS pulls animated-gif-lib-for-java at runtime and it lives nowhere but JitPack.
+        // Scoped to that one group so nothing else starts resolving from here by accident.
+        name = "JitPack"
+        url "https://jitpack.io"
+        content {
+            includeGroup "com.github.rtyley"
+        }
+    }
+    maven {
+        name = "KubeJS"
+        url "https://maven.latvian.dev/releases"
+        content {
+            includeGroup "dev.latvian.mods"
+            includeGroup "dev.latvian.apps"
+        }
+    }
+}
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = project.neo_version
+
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+
+    runs {
+        client {
+            client()
+        }
+
+        server {
+            server()
+            programArgument '--nogui'
+            // Its own directory, so a server and a client can run side by side.
+            gameDirectory = project.file('run-server')
+        }
+
+        configureEach {
+            logLevel = org.slf4j.event.Level.INFO
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+// localRuntime: in the dev client, but never on the compile classpath.
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+}
+
+dependencies {
+    // Not referenced from code yet: the prototype only edits files under kubejs/.
+    // On the compile classpath already, since the dump will read KubeJS' registries.
+    compileOnly "dev.latvian.mods:kubejs-neoforge:${kubejs_version}"
+    localRuntime "dev.latvian.mods:kubejs-neoforge:${kubejs_version}"
+}
+
+// ---- Web UI ----
+
+// The Svelte app in web/ is built with npm and shipped inside the jar under kjseditor_web/.
+def npm = System.getProperty('os.name').toLowerCase().contains('windows') ? 'npm.cmd' : 'npm'
+
+var npmInstall = tasks.register('npmInstall', Exec) {
+    workingDir 'web'
+    commandLine npm, 'install', '--no-audit', '--no-fund'
+    inputs.file 'web/package.json'
+    outputs.dir 'web/node_modules'
+}
+
+var buildWeb = tasks.register('buildWeb', Exec) {
+    dependsOn npmInstall
+    workingDir 'web'
+    commandLine npm, 'run', 'build'
+    inputs.dir 'web/src'
+    inputs.files 'web/index.html', 'web/vite.config.ts', 'web/package.json'
+    outputs.dir 'web/dist'
+}
+
+tasks.named('processResources', ProcessResources) {
+    from(buildWeb) {
+        into 'kjseditor_web'
+    }
+}
+
+// Fills the ${} placeholders in src/main/templates. A property missing here fails the build.
+var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            neo_version_range      : neo_version_range,
+            loader_version_range   : loader_version_range,
+            kubejs_version_range   : kubejs_version_range,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+            mod_authors            : mod_authors,
+            mod_description        : mod_description,
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from "src/main/templates"
+    into "build/generated/sources/modMetadata"
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('jar', Jar) {
+    from('LICENSE.txt')
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}

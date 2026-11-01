@@ -1,0 +1,232 @@
+package net.bananemdnsa.kjseditor.web;
+
+import com.google.gson.Gson;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import net.bananemdnsa.kjseditor.KjsEditor;
+import net.minecraft.server.MinecraftServer;
+import net.neoforged.fml.loading.FMLPaths;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.HexFormat;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * The local HTTP server behind the browser UI. It listens on the loopback address only, and every
+ * API call has to carry the token from the link {@code /kjseditor} hands out.
+ */
+public final class EditorWebServer {
+    private static final Gson GSON = new Gson();
+    private static final InetAddress LOOPBACK = loopback();
+    private static EditorWebServer instance;
+
+    private final MinecraftServer server;
+    private final HttpServer http;
+    private final ExecutorService executor;
+    private final String token;
+    private final KubeJsFiles files;
+
+    private EditorWebServer(MinecraftServer server) throws IOException {
+        this.server = server;
+        this.files = new KubeJsFiles(FMLPaths.GAMEDIR.get().resolve("kubejs"));
+
+        byte[] secret = new byte[32];
+        new SecureRandom().nextBytes(secret);
+        this.token = HexFormat.of().formatHex(secret);
+
+        // Port 0 picks a free one; the link carries it, so nobody has to configure anything.
+        // IPv4 on purpose: Minecraft makes Java prefer IPv6, so getLoopbackAddress() would bind
+        // ::1 while the link points at 127.0.0.1.
+        this.http = HttpServer.create(new InetSocketAddress(LOOPBACK, 0), 0);
+        this.executor = Executors.newFixedThreadPool(4, runnable -> {
+            Thread thread = new Thread(runnable, "KubeJS Editor web");
+            thread.setDaemon(true);
+            return thread;
+        });
+        http.setExecutor(executor);
+        http.createContext("/api/", this::handleApi);
+        http.createContext("/", this::handleStatic);
+        http.start();
+        KjsEditor.LOGGER.info("KubeJS Editor listening on {}", http.getAddress());
+    }
+
+    private static InetAddress loopback() {
+        try {
+            return InetAddress.getByAddress(new byte[] {127, 0, 0, 1});
+        } catch (java.net.UnknownHostException e) {
+            throw new IllegalStateException(e); // Only thrown for a malformed address length.
+        }
+    }
+
+    /** Starts the server for this game session, or returns the one already running. */
+    public static synchronized EditorWebServer start(MinecraftServer server) throws IOException {
+        if (instance != null && instance.server != server) {
+            stop();
+        }
+        if (instance == null) {
+            instance = new EditorWebServer(server);
+        }
+        return instance;
+    }
+
+    public static synchronized void stop() {
+        if (instance != null) {
+            instance.http.stop(0);
+            instance.executor.shutdownNow();
+            instance = null;
+        }
+    }
+
+    /** The token sits in the fragment, which the browser never sends anywhere. */
+    public String url() {
+        return "http://127.0.0.1:" + port() + "/#token=" + token;
+    }
+
+    private int port() {
+        return http.getAddress().getPort();
+    }
+
+    private void handleApi(HttpExchange exchange) throws IOException {
+        try (exchange) {
+            try {
+                checkHost(exchange);
+                checkToken(exchange);
+                route(exchange);
+            } catch (HttpError e) {
+                send(exchange, e.status, "text/plain", e.getMessage().getBytes(StandardCharsets.UTF_8));
+            } catch (IOException | RuntimeException e) {
+                KjsEditor.LOGGER.error("KubeJS Editor request failed: {} {}",
+                        exchange.getRequestMethod(), exchange.getRequestURI().getPath(), e);
+                send(exchange, 500, "text/plain", String.valueOf(e.getMessage()).getBytes(StandardCharsets.UTF_8));
+            }
+        }
+    }
+
+    private void route(HttpExchange exchange) throws IOException {
+        String method = exchange.getRequestMethod();
+        String path = exchange.getRequestURI().getPath();
+
+        switch (method + " " + path) {
+            case "GET /api/files" -> sendJson(exchange, Map.of("files", files.list()));
+            case "GET /api/file" -> send(exchange, 200, "text/plain; charset=utf-8",
+                    files.read(query(exchange, "path")).getBytes(StandardCharsets.UTF_8));
+            case "PUT /api/file" -> {
+                files.write(query(exchange, "path"), readBody(exchange));
+                send(exchange, 204, null, new byte[0]);
+            }
+            case "POST /api/reload" -> {
+                // Commands belong on the server thread. The reply does not wait for the reload:
+                // KubeJS reports script errors in its own log.
+                server.execute(() -> server.getCommands().performPrefixedCommand(
+                        server.createCommandSourceStack(), "reload"));
+                send(exchange, 202, null, new byte[0]);
+            }
+            default -> throw new HttpError(404, "Unknown endpoint: " + method + " " + path);
+        }
+    }
+
+    private void handleStatic(HttpExchange exchange) throws IOException {
+        try (exchange) {
+            try {
+                checkHost(exchange);
+            } catch (HttpError e) {
+                send(exchange, e.status, "text/plain", e.getMessage().getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            String path = exchange.getRequestURI().getPath();
+            if (path.equals("/")) {
+                path = "/index.html";
+            }
+            InputStream in = path.contains("..") ? null : KjsEditor.class.getResourceAsStream("/kjseditor_web" + path);
+            if (in == null) {
+                send(exchange, 404, "text/plain", "Not found".getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            try (in) {
+                send(exchange, 200, contentType(path), in.readAllBytes());
+            }
+        }
+    }
+
+    /**
+     * Refuses requests addressed to any other host name. Without it a web page could point a host
+     * name of its own at 127.0.0.1 and talk to this server from the browser (DNS rebinding).
+     */
+    private void checkHost(HttpExchange exchange) {
+        String host = exchange.getRequestHeaders().getFirst("Host");
+        if (!("127.0.0.1:" + port()).equals(host) && !("localhost:" + port()).equals(host)) {
+            throw new HttpError(403, "Wrong host");
+        }
+    }
+
+    private void checkToken(HttpExchange exchange) {
+        String header = exchange.getRequestHeaders().getFirst("Authorization");
+        byte[] expected = ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
+        byte[] actual = header == null ? new byte[0] : header.getBytes(StandardCharsets.UTF_8);
+        if (!MessageDigest.isEqual(expected, actual)) {
+            throw new HttpError(401, "Missing or wrong token");
+        }
+    }
+
+    private static String query(HttpExchange exchange, String name) {
+        String raw = exchange.getRequestURI().getRawQuery();
+        if (raw != null) {
+            for (String pair : raw.split("&")) {
+                int eq = pair.indexOf('=');
+                if (eq > 0 && pair.substring(0, eq).equals(name)) {
+                    return URLDecoder.decode(pair.substring(eq + 1), StandardCharsets.UTF_8);
+                }
+            }
+        }
+        throw new HttpError(400, "Missing query parameter: " + name);
+    }
+
+    private static byte[] readBody(HttpExchange exchange) throws IOException {
+        byte[] body = exchange.getRequestBody().readNBytes(KubeJsFiles.MAX_FILE_BYTES + 1);
+        if (body.length > KubeJsFiles.MAX_FILE_BYTES) {
+            throw new HttpError(413, "File too large");
+        }
+        return body;
+    }
+
+    private static void sendJson(HttpExchange exchange, Object value) throws IOException {
+        send(exchange, 200, "application/json; charset=utf-8", GSON.toJson(value).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void send(HttpExchange exchange, int status, String contentType, byte[] body) throws IOException {
+        if (contentType != null) {
+            exchange.getResponseHeaders().set("Content-Type", contentType);
+        }
+        exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+        exchange.getResponseHeaders().set("Referrer-Policy", "no-referrer");
+        exchange.getResponseHeaders().set("Cache-Control", "no-store");
+        exchange.sendResponseHeaders(status, body.length == 0 ? -1 : body.length);
+        if (body.length > 0) {
+            exchange.getResponseBody().write(body);
+        }
+    }
+
+    private static String contentType(String path) {
+        int dot = path.lastIndexOf('.');
+        return switch (dot < 0 ? "" : path.substring(dot + 1)) {
+            case "html" -> "text/html; charset=utf-8";
+            case "js" -> "text/javascript; charset=utf-8";
+            case "css" -> "text/css; charset=utf-8";
+            case "json" -> "application/json; charset=utf-8";
+            case "svg" -> "image/svg+xml";
+            case "ttf" -> "font/ttf";
+            case "woff2" -> "font/woff2";
+            case "png" -> "image/png";
+            default -> "application/octet-stream";
+        };
+    }
+}
