@@ -4,8 +4,10 @@ import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import net.bananemdnsa.kjseditor.EditorPermissions;
 import net.bananemdnsa.kjseditor.KjsEditor;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.neoforged.fml.loading.FMLPaths;
 
@@ -16,13 +18,15 @@ import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -31,8 +35,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The local HTTP server behind the browser UI. It listens on the loopback address only, and every
- * API call has to carry the token from the link {@code /kjseditor} hands out.
+ * The local HTTP server behind the browser UI. It listens on the loopback address only. Every API
+ * call has to carry a token from a link {@code /kjseditor} handed to one player, and may only do
+ * what that player's permissions allow at that moment.
  */
 public final class EditorWebServer {
     private static final Gson GSON = new Gson();
@@ -43,8 +48,19 @@ public final class EditorWebServer {
     /** How long the browser waits for a reload before it is told to look again later. */
     private static final long RELOAD_TIMEOUT_SECONDS = 120;
 
+    /** How long a request waits for the server thread to look up permissions. */
+    private static final long PERMISSION_TIMEOUT_SECONDS = 10;
+
     private static final class HashRequest {
         List<String> paths;
+    }
+
+    /** Who a token was handed to. */
+    private record Session(UUID player, String name) {
+    }
+
+    /** The player behind a request and what they may do right now. */
+    private record Caller(Session session, EditorPermissions.Access access) {
     }
 
     private static final InetAddress LOOPBACK = loopback();
@@ -53,7 +69,12 @@ public final class EditorWebServer {
     private final MinecraftServer server;
     private final HttpServer http;
     private final ExecutorService executor;
-    private final String token;
+    /** Token to session. A token is 256 random bits, so looking one up by value leaks nothing useful. */
+    private final Map<String, Session> sessions = new ConcurrentHashMap<>();
+    /** Each player's current token; a new link replaces the old one. */
+    private final Map<UUID, String> tokens = new ConcurrentHashMap<>();
+    private final SecureRandom random = new SecureRandom();
+    private final AuditLog audit;
     private final KubeJsFiles files;
     private final Path kubejs;
     /** When the last reload from the editor started; its server problems are the current ones. */
@@ -65,10 +86,7 @@ public final class EditorWebServer {
         Path own = gameDir.resolve(KjsEditor.MOD_ID);
         this.kubejs = gameDir.resolve("kubejs");
         this.files = new KubeJsFiles(kubejs, own.resolve("trash"), own.resolve("history"));
-
-        byte[] secret = new byte[32];
-        new SecureRandom().nextBytes(secret);
-        this.token = HexFormat.of().formatHex(secret);
+        this.audit = new AuditLog(own.resolve("audit.log"), Clock.systemDefaultZone());
 
         // Port 0 picks a free one; the link carries it, so nobody has to configure anything.
         // IPv4 on purpose: Minecraft makes Java prefer IPv6, so getLoopbackAddress() would bind
@@ -113,8 +131,21 @@ public final class EditorWebServer {
         }
     }
 
-    /** The token sits in the fragment, which the browser never sends anywhere. */
-    public String url() {
+    /**
+     * A link for this player with a fresh token; their earlier link stops working. The token sits in
+     * the fragment, which the browser never sends anywhere.
+     */
+    public String url(ServerPlayer player) {
+        byte[] secret = new byte[32];
+        random.nextBytes(secret);
+        String token = HexFormat.of().formatHex(secret);
+        Session session = new Session(player.getUUID(), player.getGameProfile().getName());
+        String previous = tokens.put(session.player(), token);
+        if (previous != null) {
+            sessions.remove(previous);
+        }
+        sessions.put(token, session);
+        audit.log(session.name(), session.player(), "open", "");
         return "http://127.0.0.1:" + port() + "/#token=" + token;
     }
 
@@ -126,8 +157,7 @@ public final class EditorWebServer {
         try (exchange) {
             try {
                 checkHost(exchange);
-                checkToken(exchange);
-                route(exchange);
+                route(exchange, caller(exchange));
             } catch (HttpError e) {
                 send(exchange, e.status, "text/plain", e.getMessage().getBytes(StandardCharsets.UTF_8));
             } catch (IOException | RuntimeException e) {
@@ -138,23 +168,36 @@ public final class EditorWebServer {
         }
     }
 
-    private void route(HttpExchange exchange) throws IOException {
+    private void route(HttpExchange exchange, Caller caller) throws IOException {
         String method = exchange.getRequestMethod();
         String path = exchange.getRequestURI().getPath();
 
         switch (method + " " + path) {
-            case "GET /api/files" -> sendJson(exchange, Map.of("files", files.list()));
+            case "GET /api/me" -> {
+                EditorPermissions.Access access = caller.access();
+                sendJson(exchange, Map.of("name", caller.session().name(), "wiki", access.wiki(), "read", access.read(),
+                        "write", access.write().stream().map(area -> area.id).toList(), "reload", access.reload()));
+            }
+            case "GET /api/files" -> {
+                requireRead(caller);
+                sendJson(exchange, Map.of("files", files.list()));
+            }
             case "GET /api/file" -> {
+                requireRead(caller);
                 KubeJsFiles.FileContent content = files.readWithHash(query(exchange, "path"));
                 exchange.getResponseHeaders().set(HASH_HEADER, content.hash());
                 send(exchange, 200, "text/plain; charset=utf-8", content.text().getBytes(StandardCharsets.UTF_8));
             }
             case "PUT /api/file" -> {
-                String hash = files.write(query(exchange, "path"), readBody(exchange), optionalQuery(exchange, "expected"));
+                String file = query(exchange, "path");
+                requireWrite(caller, file);
+                String hash = files.write(file, readBody(exchange), optionalQuery(exchange, "expected"));
+                log(caller, "write", file);
                 exchange.getResponseHeaders().set(HASH_HEADER, hash);
                 send(exchange, 204, null, new byte[0]);
             }
             case "POST /api/hashes" -> {
+                requireRead(caller);
                 HashRequest request;
                 try {
                     request = GSON.fromJson(new String(readBody(exchange), StandardCharsets.UTF_8), HashRequest.class);
@@ -167,35 +210,72 @@ public final class EditorWebServer {
                 sendJson(exchange, Map.of("hashes", files.hashes(request.paths)));
             }
             case "POST /api/file" -> {
-                files.createFile(query(exchange, "path"));
+                String file = query(exchange, "path");
+                requireWrite(caller, file);
+                files.createFile(file);
+                log(caller, "create", file);
                 send(exchange, 201, null, new byte[0]);
             }
             case "POST /api/folder" -> {
-                files.createFolder(query(exchange, "path"));
+                String folder = query(exchange, "path");
+                requireWrite(caller, folder);
+                files.createFolder(folder);
+                log(caller, "create", folder + "/");
                 send(exchange, 201, null, new byte[0]);
             }
             case "POST /api/move" -> {
-                files.move(query(exchange, "from"), query(exchange, "to"));
+                String from = query(exchange, "from");
+                String to = query(exchange, "to");
+                requireWrite(caller, from);
+                requireWrite(caller, to);
+                files.move(from, to);
+                log(caller, "move", from + " -> " + to);
                 send(exchange, 204, null, new byte[0]);
             }
             case "DELETE /api/entry" -> {
-                files.delete(query(exchange, "path"));
+                String entry = query(exchange, "path");
+                requireWrite(caller, entry);
+                files.delete(entry);
+                log(caller, "delete", entry);
                 send(exchange, 204, null, new byte[0]);
             }
-            case "GET /api/history" -> sendJson(exchange, Map.of("versions", files.versions(query(exchange, "path"))));
-            case "GET /api/history/version" -> send(exchange, 200, "text/plain; charset=utf-8",
-                    files.readVersion(query(exchange, "path"), query(exchange, "id")).getBytes(StandardCharsets.UTF_8));
-            case "GET /api/trash" -> sendJson(exchange, Map.of("entries", files.listTrash()));
-            case "POST /api/trash/restore" -> sendJson(exchange, Map.of("path",
-                    files.restoreFromTrash(query(exchange, "id"), optionalQuery(exchange, "to"))));
+            case "GET /api/history" -> {
+                requireRead(caller);
+                sendJson(exchange, Map.of("versions", files.versions(query(exchange, "path"))));
+            }
+            case "GET /api/history/version" -> {
+                requireRead(caller);
+                send(exchange, 200, "text/plain; charset=utf-8",
+                        files.readVersion(query(exchange, "path"), query(exchange, "id")).getBytes(StandardCharsets.UTF_8));
+            }
+            case "GET /api/trash" -> {
+                requireRead(caller);
+                sendJson(exchange, Map.of("entries", files.listTrash()));
+            }
+            case "POST /api/trash/restore" -> {
+                String id = query(exchange, "id");
+                String to = optionalQuery(exchange, "to");
+                requireWrite(caller, to == null || to.isBlank() ? files.trashEntry(id).path() : to);
+                String restored = files.restoreFromTrash(id, to);
+                log(caller, "restore", restored);
+                sendJson(exchange, Map.of("path", restored));
+            }
             case "POST /api/check" -> {
+                requireRead(caller);
                 String script = query(exchange, "path");
                 String source = new String(readBody(exchange), StandardCharsets.UTF_8);
                 List<ScriptCheck.Problem> problems = script.endsWith(".js") ? ScriptCheck.check(source, script) : List.of();
                 sendJson(exchange, Map.of("problems", problems));
             }
-            case "GET /api/problems" -> sendJson(exchange, problems());
+            case "GET /api/problems" -> {
+                requireRead(caller);
+                sendJson(exchange, problems());
+            }
             case "POST /api/reload" -> {
+                if (!caller.access().reload()) {
+                    deny(caller, EditorPermissions.RELOAD.getNodeName(), "reload");
+                }
+                log(caller, "reload", "");
                 long started = System.currentTimeMillis();
                 reloadAndWait();
                 lastReload = started;
@@ -203,6 +283,62 @@ public final class EditorWebServer {
             }
             default -> throw new HttpError(404, "Unknown endpoint: " + method + " " + path);
         }
+    }
+
+    /** Finds the session behind the token and asks the server what its player may do now. */
+    private Caller caller(HttpExchange exchange) throws IOException {
+        String header = exchange.getRequestHeaders().getFirst("Authorization");
+        Session session = header != null && header.startsWith("Bearer ") ? sessions.get(header.substring(7)) : null;
+        if (session == null) {
+            throw new HttpError(401, "Missing or wrong token");
+        }
+        EditorPermissions.Access access;
+        try {
+            // Permissions and the player list belong to the server thread.
+            access = server.submit(() -> {
+                ServerPlayer player = server.getPlayerList().getPlayer(session.player());
+                return player == null ? null : EditorPermissions.of(player);
+            }).get(PERMISSION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (TimeoutException e) {
+            throw new HttpError(503, "The server is busy. Try again in a moment.");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException(e);
+        } catch (ExecutionException e) {
+            throw new IOException("Permission check failed: " + e.getCause().getMessage(), e.getCause());
+        }
+        if (access == null) {
+            // The link belongs to someone who is no longer online; they get a new one on return.
+            throw new HttpError(401, "The player this link was made for is offline");
+        }
+        Caller caller = new Caller(session, access);
+        if (!access.any()) {
+            deny(caller, EditorPermissions.FILES_READ.getNodeName(), "any access");
+        }
+        return caller;
+    }
+
+    private void requireRead(Caller caller) {
+        if (!caller.access().read()) {
+            deny(caller, EditorPermissions.FILES_READ.getNodeName(), "read");
+        }
+    }
+
+    /** Writing needs the permission of the folder the path really ends up in. */
+    private void requireWrite(Caller caller, String relative) throws IOException {
+        Area area = files.area(relative);
+        if (!caller.access().write().contains(area)) {
+            deny(caller, EditorPermissions.writeNodeName(area), relative);
+        }
+    }
+
+    private void deny(Caller caller, String node, String what) {
+        log(caller, "denied", node + " " + what);
+        throw new HttpError(403, "Missing permission " + node);
+    }
+
+    private void log(Caller caller, String action, String detail) {
+        audit.log(caller.session().name(), caller.session().player(), action, detail);
     }
 
     private Map<String, Object> problems() {
@@ -269,15 +405,6 @@ public final class EditorWebServer {
         String host = exchange.getRequestHeaders().getFirst("Host");
         if (!("127.0.0.1:" + port()).equals(host) && !("localhost:" + port()).equals(host)) {
             throw new HttpError(403, "Wrong host");
-        }
-    }
-
-    private void checkToken(HttpExchange exchange) {
-        String header = exchange.getRequestHeaders().getFirst("Authorization");
-        byte[] expected = ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
-        byte[] actual = header == null ? new byte[0] : header.getBytes(StandardCharsets.UTF_8);
-        if (!MessageDigest.isEqual(expected, actual)) {
-            throw new HttpError(401, "Missing or wrong token");
         }
     }
 

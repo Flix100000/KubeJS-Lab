@@ -34,8 +34,8 @@ a socket must name `127.0.0.1` explicitly.
       of overwriting. Detect files changed on disk by other editors.
 - [x] **1.5 Reload feedback** – collect KubeJS script errors/warnings after a reload and show
       them in the UI with file and line; Rhino syntax check before saving.
-- [ ] **1.6 Permissions** – NeoForge permission nodes (`wiki.view`, `files.read`,
-      `files.write.server|startup|client`, `reload`), op level fallback; audit log file.
+- [x] **1.6 Permissions** – NeoForge permission nodes (`wiki.view`, `files.read`,
+      `files.write.server|startup|client|other`, `reload`), op level fallback; audit log file.
 - [ ] **1.7 Dedicated servers** – packet tunnel: client-side web server forwards API calls to the
       server over custom payloads (chunked); optional direct web port for admins.
 
@@ -100,3 +100,4 @@ Gate: example scripts survive code → blocks → code and behave the same.
 | 2026-11-27 | 1.3 | History in `kjseditor/history/` (keep ≥ 20 versions per file plus the last 30 days, follows renames), diff + restore panel, trash dialog with restore. 13 unit tests green, in-game test passed. Open: trash is never emptied automatically; items trashed before 1.3 have no recorded path and are not listed. |
 | 2026-11-27 | 1.4 | SHA-256 per file, saves checked against it (412 on mismatch); open files compared with disk every 5 s and on focus; clean files reload silently, dirty ones get a conflict view (keep mine / load disk). Diff view shared with history. 16 unit tests green, in-game test passed. |
 | 2026-11-27 | 1.5 | Live Rhino syntax check (`ScriptCheck`) with markers and a "save anyway" prompt; reload now waits for `reloadResources` and returns KubeJS' own errors/warnings (`ConsoleJS`, all three script types); problems panel jumps to file and line. 19 unit tests green, in-game test passed. Open: client scripts still need F3+T, startup scripts a restart. |
+| 2026-11-27 | 1.6 | Per-player tokens (new link replaces old, offline = invalid); permission nodes checked live on the server thread per request, op level 2 fallback; added `files.write.other` for kubejs/ outside the script folders (`data/` → server, `assets/` → client); area decided on the real path; audit log `kjseditor/audit.log`; UI greys out what is not allowed. 24 unit tests green, in-game test passed. Open: `wiki.view` registered but unused until 2.5; audit log never rotates. |

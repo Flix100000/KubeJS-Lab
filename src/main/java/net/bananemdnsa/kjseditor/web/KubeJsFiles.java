@@ -268,8 +268,7 @@ public final class KubeJsFiles {
         if (id == null || !TRASH_ID.matcher(id).matches()) {
             throw new HttpError(400, "Invalid trash entry: " + id);
         }
-        TrashEntry entry = listTrash().stream().filter(e -> e.id().equals(id)).findFirst()
-                .orElseThrow(() -> new HttpError(404, "No such trash entry: " + id));
+        TrashEntry entry = trashEntry(id);
         Path folder = trash.resolve(id);
         Path source = folder.resolve(CONTENT).resolve(entry.path()).normalize();
         String destination = to == null || to.isBlank() ? entry.path() : to;
@@ -285,6 +284,30 @@ public final class KubeJsFiles {
         }
         deleteTree(folder);
         return restored;
+    }
+
+    public TrashEntry trashEntry(String id) throws IOException {
+        if (id == null || !TRASH_ID.matcher(id).matches()) {
+            throw new HttpError(400, "Invalid trash entry: " + id);
+        }
+        return listTrash().stream().filter(e -> e.id().equals(id)).findFirst()
+                .orElseThrow(() -> new HttpError(404, "No such trash entry: " + id));
+    }
+
+    /**
+     * Which write permission a path needs. Decided from the folder it really ends up in on disk,
+     * so neither {@code config/../server_scripts} nor a differently cased name on Windows gets
+     * past the check.
+     */
+    public Area area(String relative) throws IOException {
+        Path path = resolve(relative);
+        Path existing = path;
+        while (!Files.exists(existing, LinkOption.NOFOLLOW_LINKS)) {
+            existing = existing.getParent();
+        }
+        Path real = existing.toRealPath().resolve(existing.relativize(path));
+        Path inside = root.toRealPath().relativize(real);
+        return Area.ofFolder(inside.getNameCount() == 0 ? "" : inside.getName(0).toString());
     }
 
     public List<FileHistory.Version> versions(String relative) throws IOException {

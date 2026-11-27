@@ -11,7 +11,7 @@ const en = {
   'status.reloading': 'Reloading data and server scripts…',
   'status.unsaved': 'unsaved',
   'error.noToken': 'No access token. Open the editor with /kjseditor in game.',
-  'error.unauthorized': 'The access token is no longer valid. Run /kjseditor again.',
+  'error.unauthorized': 'The link is no longer valid (newer link, or you left the game). Run /kjseditor again.',
   'error.offline': 'The game is not reachable. Is the world still open?',
   'error.generic': 'Error: {message}',
   'confirm.leave': 'You have unsaved changes.',
@@ -81,6 +81,9 @@ const en = {
   'dialog.syntax.title': '{path} has syntax errors',
   'dialog.syntax.message': 'KubeJS cannot load this script until they are fixed. Line {line}: {message}',
   'dialog.saveAnyway': 'Save anyway',
+  'error.forbidden': 'Not allowed: {message}.',
+  'status.readOnly': 'read-only',
+  'user.title': 'Signed in as {name}. The link only works while you are in the game.',
 };
 
 type Key = keyof typeof en;
@@ -96,7 +99,7 @@ const de: Record<Key, string> = {
   'status.reloading': 'Daten und Server-Scripts werden neu geladen…',
   'status.unsaved': 'ungespeichert',
   'error.noToken': 'Kein Zugangs-Token. Öffne den Editor im Spiel mit /kjseditor.',
-  'error.unauthorized': 'Das Zugangs-Token ist nicht mehr gültig. Führe /kjseditor erneut aus.',
+  'error.unauthorized': 'Der Link gilt nicht mehr (neuerer Link, oder du hast das Spiel verlassen). Führe /kjseditor erneut aus.',
   'error.offline': 'Das Spiel ist nicht erreichbar. Ist die Welt noch offen?',
   'error.generic': 'Fehler: {message}',
   'confirm.leave': 'Du hast ungespeicherte Änderungen.',
@@ -166,6 +169,9 @@ const de: Record<Key, string> = {
   'dialog.syntax.title': '{path} hat Syntaxfehler',
   'dialog.syntax.message': 'KubeJS kann dieses Script erst laden, wenn sie behoben sind. Zeile {line}: {message}',
   'dialog.saveAnyway': 'Trotzdem speichern',
+  'error.forbidden': 'Nicht erlaubt: {message}.',
+  'status.readOnly': 'schreibgeschützt',
+  'user.title': 'Angemeldet als {name}. Der Link funktioniert nur, solange du im Spiel bist.',
 };
 
 const LANG_KEY = 'kjseditor.lang';

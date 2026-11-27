@@ -1,6 +1,8 @@
 // Talks to the mod's web server. The token arrives once in the URL fragment and is kept for the
 // tab only, so a bookmark or a shared screenshot of the address bar never carries it.
 
+import type { Me } from './permissions';
+
 const TOKEN_KEY = 'kjseditor.token';
 
 export interface FileEntry {
@@ -42,6 +44,11 @@ async function call(method: string, url: string, body?: string): Promise<Respons
 }
 
 const fileUrl = (path: string) => `/api/file?path=${encodeURIComponent(path)}`;
+
+/** Who the token belongs to and what they may do. */
+export async function getMe(): Promise<Me> {
+  return (await call('GET', '/api/me')).json();
+}
 
 export async function listFiles(): Promise<FileEntry[]> {
   const response = await call('GET', '/api/files');

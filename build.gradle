@@ -82,6 +82,8 @@ dependencies {
 
     // KubeJS' JavaScript engine, for the syntax check tests. Plain Java, no Minecraft needed.
     testImplementation "dev.latvian.mods:rhino:${rhino_version}"
+    // The game ships slf4j; plain tests need it for classes that log (no binding: output dropped).
+    testImplementation 'org.slf4j:slf4j-api:2.0.9'
 
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'

@@ -8,6 +8,7 @@
     createFolder,
     deleteEntry,
     fileHashes,
+    getMe,
     hasToken,
     listFiles,
     listProblems,
@@ -32,6 +33,7 @@
   import TrashDialog from './lib/TrashDialog.svelte';
   import { formatTime, locale, t, toggleLang } from './lib/i18n.svelte';
   import { languageFor, monaco } from './lib/monaco';
+  import { canCreateIn, canWrite, type Me } from './lib/permissions';
   import { buildTree, isEditable, type TreeNode } from './lib/tree';
 
   interface OpenFile {
@@ -73,6 +75,8 @@
   let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
   let historyOpen = $state(false);
   let trashOpen = $state(false);
+  let me = $state<Me | null>(null);
+  const readOnly = $derived(current !== null && !canWrite(me, current));
   let problems = $state<ScriptProblem[]>([]);
   let problemsOpen = $state(false);
   let reloading = $state(false);
@@ -276,16 +280,16 @@
   function openMenu(node: TreeNode | null, event: MouseEvent) {
     const folder = node === null ? '' : node.dir ? node.path : null;
     const items: MenuItem[] = [];
-    if (folder !== null) {
+    if (folder !== null && canCreateIn(me, folder)) {
       items.push({ label: t('menu.newFile'), action: () => newFile(folder) });
       items.push({ label: t('menu.newFolder'), action: () => newFolder(folder) });
     }
-    if (node) {
+    if (node && canWrite(me, node.path)) {
       // Only editable files can be renamed: the server keeps every file openable.
       if (node.dir || isEditable(node.path)) items.push({ label: t('menu.rename'), action: () => rename(node) });
       items.push({ label: t('menu.delete'), action: () => remove(node), danger: true });
     }
-    menu = { x: event.clientX, y: event.clientY, items };
+    if (items.length > 0) menu = { x: event.clientX, y: event.clientY, items };
   }
 
   /** Where the toolbar buttons create things: next to the open file, or at the top. */
@@ -294,6 +298,7 @@
   function showError(error: unknown) {
     let text: string;
     if (error instanceof ApiError && error.status === 401) text = t('error.unauthorized');
+    else if (error instanceof ApiError && error.status === 403) text = t('error.forbidden', { message: error.message });
     else if (error instanceof TypeError) text = t('error.offline');
     else text = t('error.generic', { message: error instanceof Error ? error.message : String(error) });
     status = { error: true, text };
@@ -562,8 +567,15 @@
     }, DISK_CHECK_MS);
 
     if (hasToken()) {
-      refreshFiles();
-      loadProblems();
+      getMe()
+        .then((who) => {
+          me = who;
+          if (who.read) {
+            refreshFiles();
+            loadProblems();
+          }
+        })
+        .catch(showError);
     } else status = { error: true, text: t('error.noToken') };
 
     return () => {
@@ -572,6 +584,11 @@
       clearInterval(timer);
       editor?.dispose();
     };
+  });
+
+  // Files the player may not change open read-only, so nothing is typed that cannot be saved.
+  $effect(() => {
+    editor?.updateOptions({ readOnly });
   });
 
   $effect(() => {
@@ -585,10 +602,12 @@
     <span class="path">
       {current ?? ''}
       {#if current && dirty.has(current)}<span class="unsaved">({t('status.unsaved')})</span>{/if}
+      {#if readOnly}<span class="read-only">({t('status.readOnly')})</span>{/if}
     </span>
-    <button onclick={save} disabled={!current || busy || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
+    {#if me}<span class="user" title={t('user.title', { name: me.name })}>{me.name}</span>{/if}
+    <button onclick={save} disabled={!current || busy || readOnly || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
     <button class:active={historyOpen} onclick={() => (historyOpen = !historyOpen)} disabled={!current}>{t('action.history')}</button>
-    <button onclick={reloadScripts} disabled={reloading}>{reloading ? t('action.reloading') : t('action.reload')}</button>
+    <button onclick={reloadScripts} disabled={reloading || !me?.reload}>{reloading ? t('action.reloading') : t('action.reload')}</button>
     <button
       class="quiet"
       class:has-errors={errorCount > 0}
@@ -608,8 +627,8 @@
   >
     <div class="aside-head">
       <span class="aside-title">{t('files.title')}</span>
-      <button class="icon" onclick={() => newFile(targetFolder())} title={t('action.newFile')} aria-label={t('action.newFile')}>+</button>
-      <button class="icon" onclick={() => newFolder(targetFolder())} title={t('action.newFolder')} aria-label={t('action.newFolder')}>⊞</button>
+      <button class="icon" onclick={() => newFile(targetFolder())} disabled={!canCreateIn(me, targetFolder())} title={t('action.newFile')} aria-label={t('action.newFile')}>+</button>
+      <button class="icon" onclick={() => newFolder(targetFolder())} disabled={!canCreateIn(me, targetFolder())} title={t('action.newFolder')} aria-label={t('action.newFolder')}>⊞</button>
       <button class="icon" onclick={refreshFiles} title={t('action.refresh')} aria-label={t('action.refresh')}>⟳</button>
       <button class="icon" onclick={() => (trashOpen = true)} title={t('action.trash')} aria-label={t('action.trash')}>🗑</button>
     </div>
@@ -709,6 +728,13 @@
   header button.active {
     background: #1177bb;
     outline: 1px solid var(--accent);
+  }
+  .read-only {
+    margin-left: 6px;
+  }
+  .user {
+    color: var(--muted);
+    font-size: 12px;
   }
   .unsaved {
     margin-left: 6px;

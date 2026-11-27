@@ -15,6 +15,7 @@ public class KjsEditor {
 
     public KjsEditor() {
         NeoForge.EVENT_BUS.addListener(EditorCommand::register);
+        NeoForge.EVENT_BUS.addListener(EditorPermissions::register);
         // The token is only valid for one server session, so the web server goes with it.
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> EditorWebServer.stop());
     }
