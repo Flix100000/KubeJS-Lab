@@ -32,6 +32,8 @@
   import Wiki from './lib/wiki/Wiki.svelte';
   import HistoryPanel from './lib/HistoryPanel.svelte';
   import { expectedKind } from './lib/context';
+  import { registerHover } from './lib/hover';
+  import { registerSnippets } from './lib/snippets';
   import { insertId, registerIdCompletion, stringAt } from './lib/ids';
   import Picker, { pickKindFor, type PickKind } from './lib/Picker.svelte';
   import ProblemsPanel from './lib/ProblemsPanel.svelte';
@@ -586,6 +588,8 @@
       },
     });
     registerIdCompletion();
+    registerHover();
+    registerSnippets();
 
     const warnUnsaved = (event: BeforeUnloadEvent) => {
       if (dirty.size > 0) event.preventDefault();
