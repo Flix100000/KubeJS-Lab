@@ -8,6 +8,9 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@blockly/field-multilineinput": "^13.5.0",
+    "acorn": "^8.19.0",
+    "blockly": "^13.5.0",
     "monaco-editor": "^0.57.0"
   },
   "devDependencies": {

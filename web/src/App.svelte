@@ -24,6 +24,7 @@
     type TrashEntry,
     type Version,
   } from './lib/api';
+  import BlockView from './lib/BlockView.svelte';
   import ConflictPanel from './lib/ConflictPanel.svelte';
   import ContextMenu, { type MenuItem } from './lib/ContextMenu.svelte';
   import Dialog, { type DialogRequest } from './lib/Dialog.svelte';
@@ -88,6 +89,15 @@
   /** Open files in the order of their tabs. */
   let openOrder = $state<string[]>([]);
   let asideView = $state<'files' | 'search'>('files');
+  /** Open scripts shown as blocks, with the code beside them. */
+  const blockFiles = new SvelteSet<string>();
+  const showBlocks = $derived(current !== null && blockFiles.has(current) && openFiles.has(current));
+  const canShowBlocks = (path: string | null) => path !== null && path.endsWith('.js');
+  function toggleBlocks() {
+    if (!current) return;
+    if (blockFiles.has(current)) blockFiles.delete(current);
+    else blockFiles.add(current);
+  }
   let pickerOpen = $state(false);
   let pickerKind = $state<PickKind>('item');
 
@@ -262,6 +272,7 @@
     openFiles.delete(path);
     dirty.delete(path);
     conflicts.delete(path);
+    blockFiles.delete(path);
     if (current === path) {
       editor?.setModel(null);
       current = null;
@@ -772,7 +783,8 @@
 
   // Files the player may not change open read-only, so nothing is typed that cannot be saved.
   $effect(() => {
-    editor?.updateOptions({ readOnly });
+    // In the block view the blocks write the code; typing beside them would be overwritten.
+    editor?.updateOptions({ readOnly: readOnly || showBlocks });
   });
 
   $effect(() => {
@@ -794,6 +806,9 @@
     </span>
     {#if me}<span class="user" title={t('user.title', { name: me.name })}>{me.name}</span>{/if}
     {#if !inWiki}
+      <button class="quiet" class:active={showBlocks} onclick={toggleBlocks} disabled={!canShowBlocks(current) || readOnly} title={t('action.blocks.title')}>
+        {showBlocks ? t('action.code') : t('action.blocks')}
+      </button>
       <button class="quiet" onclick={openPicker} disabled={!current || readOnly} title="Ctrl+Alt+I">{t('action.insertId')}</button>
       <button onclick={save} disabled={!current || busy || readOnly || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
       <button class:active={historyOpen} onclick={() => (historyOpen = !historyOpen)} disabled={!current}>{t('action.history')}</button>
@@ -860,7 +875,18 @@
       <TabBar {tabs} {current} onselect={openFile} onclose={requestClose} />
     {/if}
     <div class="stage">
-    <div class="editor" bind:this={container}></div>
+    {#if showBlocks && current}
+      {#key current}
+        <BlockView
+          path={current}
+          model={openFiles.get(current)!.model}
+          ask={(message, value) => ask({ title: t('blocks.dialog.title'), message, value, confirmLabel: t('blocks.dialog.ok') })}
+          onsave={save}
+          onerror={showError}
+        />
+      {/key}
+    {/if}
+    <div class="editor" class:beside={showBlocks} bind:this={container}></div>
     {#if !current}
       <p class="placeholder">{t('editor.placeholder')}</p>
     {/if}
@@ -1057,6 +1083,10 @@
   .editor {
     position: absolute;
     inset: 0;
+  }
+  .editor.beside {
+    left: 60%;
+    border-left: 1px solid var(--border);
   }
   .placeholder {
     position: absolute;
