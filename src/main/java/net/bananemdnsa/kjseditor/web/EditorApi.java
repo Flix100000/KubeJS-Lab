@@ -8,6 +8,7 @@ import net.bananemdnsa.kjseditor.dump.ClassDump;
 import net.bananemdnsa.kjseditor.dump.ClassReflector;
 import net.bananemdnsa.kjseditor.dump.DumpCache;
 import net.bananemdnsa.kjseditor.dump.GameDump;
+import net.bananemdnsa.kjseditor.dump.RecipeDump;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.repository.PackRepository;
@@ -211,6 +212,20 @@ public final class EditorApi {
                 return dumps.respond("package:" + name, () -> Map.of("name", name, "classes", classes),
                         request.header("If-None-Match"));
             }
+            case "GET /api/dump/recipes" -> {
+                requireWikiOrRead(caller);
+                return dumps.respond("recipes", () -> {
+                    try {
+                        return RecipeDump.recipes(server);
+                    } catch (Exception e) {
+                        throw new IllegalStateException("Recipe dump failed: " + e.getMessage(), e);
+                    }
+                }, request.header("If-None-Match"));
+            }
+            case "GET /api/dump/wrappers" -> {
+                requireWikiOrRead(caller);
+                return dumps.respond("wrappers", RecipeDump::wrappers, request.header("If-None-Match"));
+            }
             case "POST /api/reload" -> {
                 if (!caller.access().reload()) {
                     deny(caller, EditorPermissions.RELOAD.getNodeName(), "reload");
@@ -219,6 +234,8 @@ public final class EditorApi {
                 long started = System.currentTimeMillis();
                 reloadAndWait();
                 lastReload = started;
+                // Addons and scripts may register recipe schemas on reload.
+                dumps.forget("recipes");
                 return json(problems());
             }
             default -> throw new HttpError(404, "Unknown endpoint: " + request.method() + " " + request.path());

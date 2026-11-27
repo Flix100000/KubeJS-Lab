@@ -52,6 +52,18 @@ class DumpCacheTest {
     }
 
     @Test
+    void aForgottenPartIsBuiltAgain() {
+        DumpCache cache = new DumpCache();
+        AtomicInteger builds = new AtomicInteger();
+        cache.respond("recipes", () -> Map.of("n", builds.incrementAndGet()), null);
+        cache.respond("recipes", () -> Map.of("n", builds.incrementAndGet()), null);
+        cache.forget("recipes");
+        ApiResponse rebuilt = cache.respond("recipes", () -> Map.of("n", builds.incrementAndGet()), null);
+        assertEquals(2, builds.get());
+        assertTrue(new String(rebuilt.body(), StandardCharsets.UTF_8).contains("2"));
+    }
+
+    @Test
     void etagsFollowTheContent() {
         String a = DumpCache.etag("{\"a\":1}".getBytes(StandardCharsets.UTF_8));
         assertEquals(a, DumpCache.etag("{\"a\":1}".getBytes(StandardCharsets.UTF_8)));

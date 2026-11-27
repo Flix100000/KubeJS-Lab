@@ -47,6 +47,11 @@ public final class DumpCache {
         entries.clear();
     }
 
+    /** Drops one part, so it is built again on next use. */
+    public void forget(String area) {
+        entries.remove(area);
+    }
+
     /** A strong ETag: quoted, from the content itself, so equal content always gets the same one. */
     static String etag(byte[] json) {
         try {
