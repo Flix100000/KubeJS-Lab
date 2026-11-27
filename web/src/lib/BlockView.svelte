@@ -110,6 +110,10 @@
     padding: 16px;
     color: var(--muted);
   }
+  /* Notes are yellow paper; the app's light text colour would vanish on them. */
+  :global(.blocklyCommentText) {
+    color: #1e1e1e;
+  }
   /* Blockly's widgets live outside this component. */
   :global(.blocklyWidgetDiv .blocklyHtmlInput),
   :global(.blocklyHtmlTextAreaInput) {

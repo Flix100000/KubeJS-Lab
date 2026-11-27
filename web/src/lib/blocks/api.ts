@@ -19,6 +19,7 @@ import {
   shortName,
   shortType,
   type Binding,
+  type EventEntry,
   type EventGroup,
   type MethodEntry,
   type RecipeKey,
@@ -73,7 +74,7 @@ function checkFor(type: string): string[] | null {
 }
 
 /** The picker tab for a Java type that KubeJS builds from an id string, if any. */
-function pickKindOf(type: string): PickKind | null {
+export function pickKindOf(type: string): PickKind | null {
   const kind = kindOfType(type);
   if (!kind) return null;
   return kind === 'ingredient' ? 'item' : (kind as PickKind);
@@ -91,13 +92,13 @@ function shadowFor(type: string): Blockly.serialization.blocks.State | null {
 
 // ---------------------------------------------------------------- methods
 
-interface Overload {
+export interface Overload {
   params: { name?: string; type: string }[];
   returns: string;
   varargs: boolean;
 }
 
-interface CallState {
+export interface CallState {
   /** Short owner class, for the tooltip. */
   owner: string;
   name: string;
@@ -146,9 +147,10 @@ function isValue(name: string, overloads: MethodEntry[], statics: boolean): bool
   return /^(get|is|has|can)[A-Z]/.test(name) || overloads.every((m) => m.params.length === 0);
 }
 
-function callBlocks(owner: string, methods: Map<string, MethodEntry[]>, receiver: Blockly.serialization.blocks.State, receiverText: string, statics: boolean) {
-  return [...methods.entries()].map(([name, overloads]) => {
-    const state: CallState = {
+function callStates(owner: string, methods: Map<string, MethodEntry[]>, receiver: string, statics: boolean): Map<string, CallState> {
+  const out = new Map<string, CallState>();
+  for (const [name, overloads] of methods) {
+    out.set(name, {
       owner,
       name,
       property: overloads.find((m) => m.params.length === 0 && m.property)?.property,
@@ -157,11 +159,41 @@ function callBlocks(owner: string, methods: Map<string, MethodEntry[]>, receiver
         .sort((a, b) => a.params.length - b.params.length)
         .map((m) => ({ params: m.params, returns: m.returns, varargs: m.varargs })),
       value: isValue(name, overloads, statics),
-      receiver: receiverText,
-    };
-    return { kind: 'block', type: CALL, extraState: state, inputs: { OBJ: { shadow: receiver } } };
-  });
+      receiver,
+    });
+  }
+  return out;
 }
+
+const callBlocks = (states: Iterable<CallState>, receiver: Blockly.serialization.blocks.State) =>
+  [...states].map((state) => ({ kind: 'block', type: CALL, extraState: state, inputs: { OBJ: { shadow: receiver } } }));
+
+/** Each lookup runs once per page; the toolbox and the code reader share it. */
+const memo = new Map<string, Promise<unknown>>();
+function once<T>(key: string, load: () => Promise<T>): Promise<T> {
+  let promise = memo.get(key) as Promise<T> | undefined;
+  if (!promise) {
+    promise = load();
+    promise.catch(() => memo.delete(key));
+    memo.set(key, promise);
+  }
+  return promise;
+}
+
+/** The methods of an event object, by name. */
+export const eventCalls = (eventClass: string) =>
+  once(`event:${eventClass}`, async () => {
+    const { owner, methods } = await methodsOf(eventClass, false);
+    return callStates(owner, methods, 'event', false);
+  });
+
+/** The methods of a global binding: static ones for a class, instance ones for an object. */
+export const bindingCalls = (binding: Binding) =>
+  once(`binding:${binding.name}`, async () => {
+    const statics = binding.kind === 'class';
+    const { owner, methods } = await methodsOf(binding.type!, statics);
+    return callStates(owner, methods, binding.name, statics);
+  });
 
 // ---------------------------------------------------------------- recipes
 
@@ -179,37 +211,51 @@ function componentType(key: RecipeKey): string {
   return key.type ?? c;
 }
 
-/** Every recipe type the game knows, as `event.recipes.<mod>.<type>(...)`, one overload per constructor. */
-async function recipeBlocks(): Promise<object[]> {
-  const namespaces = await loadRecipes();
-  const out: object[] = [];
-  for (const namespace of namespaces) {
-    const types = namespace.types.filter((type) => !type.hidden && type.constructors.length > 0);
-    if (types.length === 0) continue;
-    out.push({ kind: 'label', text: t('blocks.recipes', { mod: namespace.name }) });
-    for (const type of types) {
-      const path = type.id.split(':')[1];
-      const keys = new Map(type.keys.map((key) => [key.names[0], key]));
-      const state: CallState = {
-        owner: type.id,
-        name: `recipes.${namespace.name}.${path}`,
-        overloads: type.constructors.map((names) => ({
-          params: names.map((name) => ({ name, type: keys.has(name) ? componentType(keys.get(name)!) : 'java.lang.Object' })),
-          returns: 'void',
-          varargs: false,
-        })),
-        value: false,
-        receiver: 'event',
-      };
-      out.push({ kind: 'block', type: CALL, extraState: state, inputs: { OBJ: { shadow: { type: EVENT_VAR } } } });
+/**
+ * Every recipe type the game knows, as `event.recipes.<mod>.<type>(...)`, one overload per
+ * constructor. Keyed `<mod>.<type>`, grouped by mod.
+ */
+export const recipeCalls = () =>
+  once('recipes', async () => {
+    const out = new Map<string, CallState>();
+    for (const namespace of await loadRecipes()) {
+      for (const type of namespace.types) {
+        if (type.hidden || type.constructors.length === 0) continue;
+        const path = type.id.split(':')[1];
+        const keys = new Map(type.keys.map((key) => [key.names[0], key]));
+        out.set(`${namespace.name}.${path}`, {
+          owner: type.id,
+          name: `recipes.${namespace.name}.${path}`,
+          overloads: type.constructors.map((names) => ({
+            params: names.map((name) => ({ name, type: keys.has(name) ? componentType(keys.get(name)!) : 'java.lang.Object' })),
+            returns: 'void',
+            varargs: false,
+          })),
+          value: false,
+          receiver: 'event',
+        });
+      }
     }
+    return out;
+  });
+
+async function recipeBlocks(): Promise<object[]> {
+  const out: object[] = [];
+  let mod = '';
+  for (const [key, state] of await recipeCalls()) {
+    const namespace = key.split('.')[0];
+    if (namespace !== mod) {
+      mod = namespace;
+      out.push({ kind: 'label', text: t('blocks.recipes', { mod }) });
+    }
+    out.push(...callBlocks([state], { type: EVENT_VAR }));
   }
   return out;
 }
 
 // ---------------------------------------------------------------- block types
 
-type StatefulBlock<S> = Blockly.Block & { kjs?: S };
+export type StatefulBlock<S> = Blockly.Block & { kjs?: S };
 
 /** Replaces the inputs from `from` on, keeping what was plugged in where it still fits. */
 function rebuildParams(block: Blockly.Block, overload: Overload) {
@@ -300,9 +346,11 @@ function defineCall() {
   };
 }
 
-interface EventState {
+export interface EventState {
   group: string;
   name: string;
+  /** The callback's parameter, `event` unless the script named it otherwise. */
+  param?: string;
   /** What the optional first argument names; absent if the event takes none. */
   target?: PickKind | 'text';
   targetRequired?: boolean;
@@ -339,18 +387,26 @@ function defineEvent() {
     // An empty optional target means "every one": leave it out.
     const args = target && target !== "''" ? `${target}, ` : '';
     const body = javascriptGenerator.statementToCode(block, 'DO');
-    return `${state.group}.${state.name}(${args}event => {\n${body}})\n`;
+    return `${state.group}.${state.name}(${args}${state.param ?? 'event'} => {\n${body}})\n`;
   };
 
   Blockly.Blocks[EVENT_VAR] = {
-    init(this: Blockly.Block) {
-      this.appendDummyInput().appendField('event');
+    init(this: StatefulBlock<{ name: string }>) {
+      this.appendDummyInput().appendField(new Blockly.FieldLabel('event'), 'NAME');
       this.setOutput(true);
       this.setColour(EVENT_COLOUR);
       this.setTooltip(() => t('blocks.eventVar.tooltip'));
     },
+    // Named like the callback's parameter, which a script may call `e` or anything else.
+    saveExtraState(this: StatefulBlock<{ name: string }>) {
+      return this.kjs ?? null;
+    },
+    loadExtraState(this: StatefulBlock<{ name: string }>, state: { name: string }) {
+      this.kjs = state;
+      this.setFieldValue(state.name, 'NAME');
+    },
   };
-  javascriptGenerator.forBlock[EVENT_VAR] = () => ['event', Order.ATOMIC];
+  javascriptGenerator.forBlock[EVENT_VAR] = (block) => [(block as StatefulBlock<{ name: string }>).kjs?.name ?? 'event', Order.ATOMIC];
 
   Blockly.Blocks[GLOBAL] = {
     init(this: StatefulBlock<{ name: string }>) {
@@ -427,6 +483,19 @@ export function defineApiBlocks(context: () => ApiContext | null) {
 const EVENT_METHODS = 'KJS_EVENT_METHODS';
 const bindingKey = (name: string) => `KJS_BINDING_${name}`;
 
+/** How an event block describes an event of the dump. */
+export function eventState(group: string, event: EventEntry, param?: string): EventState {
+  const kind = event.target ? targetKind(event.target) : null;
+  return {
+    group,
+    name: event.name,
+    param: param && param !== 'event' ? param : undefined,
+    eventClass: event.eventClass,
+    target: kind === null ? undefined : kind === 'id' || kind === 'text' || kind === 'other' ? 'text' : kind,
+    targetRequired: event.targetRequired,
+  };
+}
+
 /** The categories that depend on the file: events and bindings of its script type. */
 export function apiCategories(ctx: ApiContext): object[] {
   const events = {
@@ -437,17 +506,7 @@ export function apiCategories(ctx: ApiContext): object[] {
       kind: 'category',
       name: group.name,
       colour: EVENT_COLOUR,
-      contents: group.events.map((event) => {
-        const kind = event.target ? targetKind(event.target) : null;
-        const state: EventState = {
-          group: group.name,
-          name: event.name,
-          eventClass: event.eventClass,
-          target: kind === null ? undefined : kind === 'id' || kind === 'text' || kind === 'other' ? 'text' : kind,
-          targetRequired: event.targetRequired,
-        };
-        return { kind: 'block', type: EVENT, extraState: state };
-      }),
+      contents: group.events.map((event) => ({ kind: 'block', type: EVENT, extraState: eventState(group.name, event) })),
     })),
   };
   const globals = {
@@ -498,9 +557,9 @@ export function registerApiCallbacks(workspace: Blockly.WorkspaceSvg, ctx: ApiCo
     if (classes.size === 0) return [{ kind: 'label', text: t('blocks.methods.none') }];
     return [...classes.entries()].flatMap(([eventClass, label]) =>
       cached(eventClass, async () => {
-        const { owner, methods } = await methodsOf(eventClass, false);
+        const calls = await eventCalls(eventClass);
         const recipes = /RecipesKubeEvent$/.test(eventClass) ? await recipeBlocks() : [];
-        return [{ kind: 'label', text: label }, ...callBlocks(owner, methods, { type: EVENT_VAR }, 'event', false), ...recipes];
+        return [{ kind: 'label', text: label }, ...callBlocks(calls.values(), { type: EVENT_VAR }), ...recipes];
       }),
     ) as Blockly.utils.toolbox.FlyoutItemInfoArray;
   });
@@ -508,11 +567,9 @@ export function registerApiCallbacks(workspace: Blockly.WorkspaceSvg, ctx: ApiCo
   for (const binding of ctx.bindings) {
     workspace.registerToolboxCategoryCallback(bindingKey(binding.name), () =>
       cached(`binding:${binding.name}`, async () => {
-        const statics = binding.kind === 'class';
-        const { owner, methods } = await methodsOf(binding.type!, statics);
-        const receiver = { type: GLOBAL, extraState: { name: binding.name } };
-        if (methods.size === 0) return [{ kind: 'label', text: t('blocks.methods.empty') }];
-        return callBlocks(owner, methods, receiver, binding.name, statics);
+        const calls = await bindingCalls(binding);
+        if (calls.size === 0) return [{ kind: 'label', text: t('blocks.methods.empty') }];
+        return callBlocks(calls.values(), { type: GLOBAL, extraState: { name: binding.name } });
       }) as Blockly.utils.toolbox.FlyoutItemInfoArray,
     );
   }

@@ -10,12 +10,11 @@ import { javascriptGenerator, Order } from 'blockly/javascript';
 import * as En from 'blockly/msg/en';
 import * as De from 'blockly/msg/de';
 import { FieldMultilineInput, registerFieldMultilineInput } from '@blockly/field-multilineinput';
-import { parse } from 'acorn';
 import { t } from '../i18n.svelte';
 import { apiCategories, defineApiBlocks, registerApiCallbacks, type ApiContext } from './api';
+import { codeToBlocks, plainCode } from './fromCode';
+import { CODE, CODE_VALUE } from './names';
 
-const CODE = 'kjs_code';
-const CODE_VALUE = 'kjs_code_value';
 const CODE_COLOUR = '#5b6770';
 
 let ready = false;
@@ -50,10 +49,8 @@ function setUp() {
   };
 
   javascriptGenerator.forBlock[CODE] = (block) => {
-    // Blank lines that stood before this statement in the file, so a round trip keeps them.
-    const gap = Number(block.data ?? 0) || 0;
     const text = block.getFieldValue('CODE') as string;
-    return '\n'.repeat(gap) + (text.endsWith('\n') ? text : `${text}\n`);
+    return text.endsWith('\n') ? text : `${text}\n`;
   };
   javascriptGenerator.forBlock[CODE_VALUE] = (block) => [block.getFieldValue('CODE') as string, Order.ATOMIC];
 
@@ -77,6 +74,23 @@ function readableCode() {
     const header = Object.values(definitions()).join('\n\n');
     const out = finish(code);
     return header && out.startsWith(`${header}\n\n\n`) ? `${header}\n\n${out.slice(header.length + 3)}` : out;
+  };
+
+  // Blank lines that stood before a statement in the file, so a round trip keeps them.
+  const scrub = gen.scrub_.bind(gen);
+  gen.scrub_ = (block, code, thisOnly) => {
+    const out = scrub(block, code, thisOnly);
+    const gap = block.outputConnection ? 0 : Number(block.data ?? 0) || 0;
+    return '\n'.repeat(gap) + out;
+  };
+  // Notes become comment lines as they were written, not re-wrapped.
+  gen.COMMENT_WRAP = 10000;
+
+  // Strict comparison, as modern scripts write it.
+  gen.forBlock.logic_compare = (block) => {
+    const op = ({ EQ: '===', NEQ: '!==', LT: '<', LTE: '<=', GT: '>', GTE: '>=' } as Record<string, string>)[block.getFieldValue('OP')];
+    const order = op === '===' || op === '!==' ? Order.EQUALITY : Order.RELATIONAL;
+    return [`${gen.valueToCode(block, 'A', order) || '0'} ${op} ${gen.valueToCode(block, 'B', order) || '0'}`, order];
   };
 
   // "x += 1" rather than a type check around it.
@@ -147,48 +161,9 @@ function toolbox(api: ApiContext | null): Blockly.utils.toolbox.ToolboxDefinitio
   } as Blockly.utils.toolbox.ToolboxDefinition;
 }
 
-/** Splits a script into one raw code block per top-level statement, keeping comments and gaps. */
-function codeToState(code: string): object {
-  const blocks: { type: string; data?: string; fields: { CODE: string } }[] = [];
-  const push = (text: string, gap: number) => blocks.push({ type: CODE, data: gap ? String(gap) : undefined, fields: { CODE: text } });
-  let statements: { start: number; end: number }[];
-  try {
-    statements = parse(code, { ecmaVersion: 'latest', sourceType: 'script', allowReturnOutsideFunction: true }).body;
-  } catch {
-    // Not valid JavaScript (yet): keep it whole rather than guess.
-    statements = [];
-  }
-  if (statements.length === 0) {
-    if (code.trim()) push(code.replace(/\s+$/, ''), 0);
-  } else {
-    let from = 0;
-    statements.forEach((statement, i) => {
-      // Comments before a statement belong to it; the last one also takes what follows it.
-      // A comment on the same line after the statement stays with it.
-      const sameLine = code.slice(statement.end).match(/^[ \t]*(?:\/\/[^\n]*)?/)![0].length;
-      const to = i === statements.length - 1 ? code.length : statement.end + sameLine;
-      const slice = code.slice(from, to);
-      const leading = slice.match(/^\s*/)![0];
-      push(slice.slice(leading.length).replace(/\s+$/, ''), i === 0 ? 0 : Math.max(0, leading.split('\n').length - 2));
-      from = to;
-    });
-  }
-  if (blocks.length === 0) return { blocks: { languageVersion: 0, blocks: [] } };
-  // One stack, so the code keeps its order.
-  type Serialized = { type: string; data?: string; fields: { CODE: string }; x?: number; y?: number; next?: { block: Serialized } };
-  const stack: Serialized = { ...blocks[0], x: 20, y: 20 };
-  let tail: Serialized = stack;
-  for (const block of blocks.slice(1)) {
-    const next: Serialized = { ...block };
-    tail.next = { block: next };
-    tail = next;
-  }
-  return { blocks: { languageVersion: 0, blocks: [stack] } };
-}
-
 export interface BlockEditor {
   /** Builds the blocks: from a saved layout if there is one, else from the code. */
-  load(code: string, state?: object): void;
+  load(code: string, state?: object): Promise<void>;
   /** The current blocks, to come back to them later. */
   state(): object;
   code(): string;
@@ -221,6 +196,9 @@ export function createBlockEditor(
   Blockly.setLocale((lang === 'de' ? De : En) as unknown as { [key: string]: string });
   let workspace = inject();
   let loading = false;
+  let disposed = false;
+  /** The code the blocks stand for right now; the file follows it only when it changes. */
+  let shown = '';
 
   function inject() {
     const ws = Blockly.inject(host, {
@@ -235,7 +213,12 @@ export function createBlockEditor(
     });
     ws.addChangeListener((event) => {
       if (loading || event.isUiEvent) return;
-      onchange(generate());
+      // Events that change nothing in the code (a note resized, a block re-rendered after
+      // loading) must not touch the file: only a real change marks it as unsaved.
+      const code = generate();
+      if (code === shown) return;
+      shown = code;
+      onchange(code);
     });
     if (api) registerApiCallbacks(ws, api);
     return ws;
@@ -245,10 +228,24 @@ export function createBlockEditor(
     return javascriptGenerator.workspaceToCode(workspace);
   }
 
-  function load(code: string, state?: object) {
+  /** Counts loads, so a slow conversion does not overwrite a newer one. */
+  let loads = 0;
+  async function load(code: string, state?: object) {
+    const mine = ++loads;
+    let blocks = state;
+    if (!blocks) {
+      try {
+        blocks = await codeToBlocks(code, api);
+      } catch (error) {
+        console.warn('Reading the script into blocks failed, showing it as code blocks', error);
+        blocks = plainCode(code);
+      }
+    }
+    if (mine !== loads || disposed) return;
     loading = true;
     try {
-      Blockly.serialization.workspaces.load(state ?? codeToState(code), workspace);
+      Blockly.serialization.workspaces.load(blocks, workspace);
+      shown = generate();
     } finally {
       // Change events fire after the current task, so wait before listening again.
       setTimeout(() => (loading = false));
@@ -264,9 +261,12 @@ export function createBlockEditor(
       Blockly.setLocale((next === 'de' ? De : En) as unknown as { [key: string]: string });
       workspace.dispose();
       workspace = inject();
-      load('', saved);
+      void load('', saved);
     },
     resize: () => Blockly.svgResize(workspace),
-    dispose: () => workspace.dispose(),
+    dispose: () => {
+      disposed = true;
+      workspace.dispose();
+    },
   };
 }
