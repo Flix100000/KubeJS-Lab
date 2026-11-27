@@ -44,6 +44,10 @@ export interface ApiContext {
   bindings: Binding[];
   /** Opens the app's picker; resolves with the choice, or null if it was closed. */
   pick: (kind: PickKind) => Promise<Pick | null>;
+  /** Opens the recipe form for a recipe's code (server scripts only). */
+  recipeForm?: (code: string, receiver: string) => Promise<string | null>;
+  /** Set by the block editor: edits a recipe block with the form. */
+  editRecipe?: (block: Blockly.Block) => void;
 }
 
 /** Loads the parts of the dump the toolbox is built from. */
@@ -291,8 +295,13 @@ function signature(state: CallState, overload: Overload): string {
   return `${state.owner}.${state.name}(${params.join(', ')}) → ${shortType(overload.returns)}`;
 }
 
-function defineCall() {
+function defineCall(context: () => ApiContext | null) {
   Blockly.Blocks[CALL] = {
+    customContextMenu(this: StatefulBlock<CallState>, options: Blockly.ContextMenuRegistry.LegacyContextMenuOption[]) {
+      const ctx = context();
+      if (!this.kjs?.name.startsWith('recipes.') || !ctx?.editRecipe || this.isInFlyout) return;
+      options.unshift({ text: t('blocks.menu.recipeForm'), enabled: true, callback: () => ctx.editRecipe?.(this) });
+    },
     init(this: StatefulBlock<CallState>) {
       this.setColour(CALL_COLOUR);
       this.setTooltip(() => {
@@ -475,7 +484,7 @@ let defined = false;
 export function defineApiBlocks(context: () => ApiContext | null) {
   if (defined) return;
   defined = true;
-  defineCall();
+  defineCall(context);
   defineEvent();
   defineId(context);
 }

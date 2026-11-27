@@ -1,0 +1,365 @@
+<script lang="ts" module>
+  import type { RecipeCall } from './model';
+
+  /** What the form opens with: a recipe read from the script, or nothing for a new one. */
+  export interface RecipeFormRequest {
+    call: RecipeCall | null;
+    /** The event variable for a new recipe. */
+    receiver: string;
+    /** Indentation of the line the code goes on, for chained calls on lines of their own. */
+    indent: string;
+    resolve: (code: string | null) => void;
+  }
+</script>
+
+<script lang="ts">
+  import { itemIcon } from '../api';
+  import { t } from '../i18n.svelte';
+  import type { Pick, PickKind } from '../Picker.svelte';
+  import type { RecipeType } from '../wiki/data';
+  import type { RecipeCatalog } from './catalog';
+  import ValueField from './ValueField.svelte';
+  import { emptyValue, gridFrom, gridToValues, hasGrid, newCall, writeCall, type Grid } from './model';
+
+  interface Props {
+    request: RecipeFormRequest;
+    catalog: RecipeCatalog;
+    pick: (kind: PickKind) => Promise<Pick | null>;
+  }
+
+  let { request, catalog, pick }: Props = $props();
+
+  // The form is mounted fresh per request, so the start values are read once on purpose.
+  // svelte-ignore state_referenced_locally
+  let call = $state<RecipeCall | null>(request.call ? structuredClone($state.snapshot(request.call) as RecipeCall) : null);
+  // svelte-ignore state_referenced_locally
+  const editing = request.call !== null;
+  let filter = $state('');
+  let filterInput: HTMLInputElement | undefined = $state();
+  let dialog: HTMLDivElement | undefined = $state();
+  // Take the focus from the code editor, so typing goes into the form.
+  $effect(() => {
+    if (filterInput) filterInput.focus();
+    else dialog?.focus();
+  });
+
+  /** The grid of a shaped recipe, or null to show pattern and key as plain fields. */
+  let grid = $state<Grid | null>(null);
+  function setUpGrid() {
+    grid = call && hasGrid(call.type) ? gridFrom(call.values.pattern, call.values.key) : null;
+  }
+  setUpGrid();
+
+  const visible = $derived.by(() => {
+    const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
+    return catalog.types.filter((type) => words.every((w) => type.id.includes(w)));
+  });
+
+  function chooseType(type: RecipeType) {
+    const before = call;
+    const next = newCall(type, before?.receiver ?? request.receiver, catalog.keyWidget);
+    // Keep what was filled in for keys of the same name.
+    if (before) {
+      for (const key of type.keys) {
+        const name = key.names[0];
+        const old = before.values[name];
+        if (old && old.kind === emptyValue(catalog.keyWidget(key)).kind) next.values[name] = old;
+      }
+      next.id = before.id;
+    }
+    call = next;
+    setUpGrid();
+  }
+
+  /** The call with the grid written into pattern and key. */
+  const effective = $derived.by(() => {
+    if (!call) return null;
+    if (!grid) return call;
+    const { pattern, key } = gridToValues(grid);
+    return { ...call, values: { ...call.values, pattern, key } };
+  });
+  const written = $derived(effective ? writeCall(effective, request.indent) : null);
+  const keys = $derived(call ? call.type.keys.filter((k) => !k.excluded && !(grid && (k.names[0] === 'pattern' || k.names[0] === 'key'))) : []);
+
+  async function pickCell(i: number) {
+    const chosen = await pick('item');
+    if (chosen && grid) grid.cells[i] = chosen.prefix + chosen.id;
+  }
+  function resize(size: number) {
+    if (!grid) return;
+    const cells = new Array<string>(size * size).fill('');
+    for (let r = 0; r < Math.min(size, grid.size); r++) for (let c = 0; c < Math.min(size, grid.size); c++) cells[r * size + c] = grid.cells[r * grid.size + c];
+    grid = { size, cells };
+  }
+  const cellIcon = (id: string) => (id && !/^[#@]/.test(id) ? itemIcon(id) : null);
+
+  function apply() {
+    if (!written || written.missing.length > 0) return;
+    request.resolve(written.code);
+  }
+  const cancel = () => request.resolve(null);
+</script>
+
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="backdrop" onmousedown={cancel} onkeydown={(e) => e.key === 'Escape' && cancel()}>
+  <div class="recipe-form" bind:this={dialog} role="dialog" aria-modal="true" aria-label={t('recipe.form.title')} tabindex="-1" onmousedown={(e) => e.stopPropagation()}>
+    <header>
+      <h2>{editing ? t('recipe.form.edit') : t('recipe.form.title')}</h2>
+      {#if call}
+        <code class="type">{call.type.id}</code>
+        <button type="button" class="quiet small" onclick={() => (call = null)}>{t('recipe.form.changeType')}</button>
+      {/if}
+    </header>
+
+    {#if !call}
+      <input class="filter" bind:this={filterInput} bind:value={filter} placeholder={t('recipe.form.searchType')} spellcheck="false" />
+      <ul class="types">
+        {#each visible as type (type.id)}
+          <li>
+            <button type="button" class="type-row" onclick={() => chooseType(type)}>
+              <code>{type.id}</code>
+              <span class="muted">{type.keys.filter((k) => !k.excluded && !k.optional).map((k) => k.names[0]).join(', ')}</span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      <div class="fields">
+        {#if grid}
+          <div class="field">
+            <span class="label">
+              {t('recipe.form.grid')}
+              <select value={grid.size} onchange={(e) => resize(Number((e.currentTarget as HTMLSelectElement).value))} aria-label={t('recipe.form.gridSize')}>
+                {#each [1, 2, 3, 4, 5, 6, 7, 8, 9] as n (n)}<option value={n}>{n}×{n}</option>{/each}
+              </select>
+            </span>
+            <div class="grid" style:grid-template-columns={`repeat(${grid.size}, 40px)`}>
+              {#each grid.cells as id, i (i)}
+                {@const icon = cellIcon(id)}
+                <button
+                  type="button"
+                  class="cell"
+                  title={id || t('recipe.form.emptyCell')}
+                  onclick={() => pickCell(i)}
+                  oncontextmenu={(e) => {
+                    e.preventDefault();
+                    if (grid) grid.cells[i] = '';
+                  }}
+                >
+                  {#if icon}<img src={icon} alt={id} />{:else if id}<span class="tag">{id.replace(/^.*[:/]/, '')}</span>{/if}
+                </button>
+              {/each}
+            </div>
+            <span class="hint">{t('recipe.form.gridHint')}</span>
+          </div>
+        {/if}
+        {#each keys as key (key.names[0])}
+          {@const name = key.names[0]}
+          <div class="field">
+            <span class="label">
+              {name}
+              <span class="role {key.role}">{t(`recipe.form.role.${key.role}` as const)}</span>
+              {#if key.optional}<span class="muted">{t('recipe.form.optional')}{key.defaultValue ? ` (${key.defaultValue})` : ''}</span>{/if}
+            </span>
+            <ValueField widget={catalog.keyWidget(key)} bind:value={call.values[name]} {pick} enums={catalog.enums} />
+          </div>
+        {/each}
+        <div class="field">
+          <span class="label">{t('recipe.form.id')} <span class="muted">{t('recipe.form.optional')}</span></span>
+          <input class="id-input" bind:value={call.id} placeholder={t('recipe.form.idHint')} spellcheck="false" />
+        </div>
+        {#if call.extra.length}
+          <div class="field">
+            <span class="label">{t('recipe.form.extra')}</span>
+            <code class="extra">{call.extra.join('')}</code>
+          </div>
+        {/if}
+      </div>
+
+      {#if written}
+        <pre class="preview">{written.code}</pre>
+        {#if written.missing.length}<p class="warn">{t('recipe.form.missing', { keys: written.missing.join(', ') })}</p>{/if}
+        {#if written.dropped.length}<p class="warn">{t('recipe.form.dropped', { keys: written.dropped.join(', ') })}</p>{/if}
+      {/if}
+    {/if}
+
+    <div class="buttons">
+      <button type="button" class="quiet" onclick={cancel}>{t('dialog.cancel')}</button>
+      <button type="button" onclick={apply} disabled={!written || written.missing.length > 0}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    display: grid;
+    place-items: start center;
+    padding-top: 6vh;
+    z-index: 25;
+  }
+  .recipe-form {
+    width: min(680px, calc(100vw - 32px));
+    max-height: 86vh;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .type {
+    color: var(--accent);
+  }
+  .filter,
+  .id-input {
+    font: inherit;
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 8px;
+  }
+  .types {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    min-height: 120px;
+  }
+  .type-row {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    width: 100%;
+    text-align: left;
+    background: none;
+    border-radius: 3px;
+    padding: 4px 6px;
+  }
+  .type-row:hover {
+    background: var(--hover);
+  }
+  .muted {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .fields {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: auto;
+    padding-right: 4px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+  }
+  .label select {
+    font: inherit;
+    font-weight: normal;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+  }
+  .role {
+    font-size: 11px;
+    font-weight: normal;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: var(--selected);
+    color: var(--muted);
+  }
+  .role.input {
+    color: #9cdcfe;
+  }
+  .role.output {
+    color: #b5cea8;
+  }
+  .grid {
+    display: grid;
+    gap: 4px;
+  }
+  .cell {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+  }
+  .cell:hover {
+    border-color: var(--accent);
+    background: var(--hover);
+  }
+  .cell img {
+    width: 32px;
+    height: 32px;
+    image-rendering: pixelated;
+  }
+  .tag {
+    font-size: 9px;
+    line-height: 1.1;
+    word-break: break-all;
+    color: var(--text);
+  }
+  .hint {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .extra {
+    color: var(--muted);
+  }
+  .preview {
+    margin: 0;
+    padding: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 120px;
+    overflow: auto;
+  }
+  .warn {
+    margin: 0;
+    color: var(--error);
+    font-size: 12px;
+  }
+  .buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .small {
+    padding: 2px 8px;
+  }
+</style>

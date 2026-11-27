@@ -11,7 +11,7 @@ import * as En from 'blockly/msg/en';
 import * as De from 'blockly/msg/de';
 import { FieldMultilineInput, registerFieldMultilineInput } from '@blockly/field-multilineinput';
 import { t } from '../i18n.svelte';
-import { apiCategories, defineApiBlocks, ID, registerApiCallbacks, type ApiContext, type StatefulBlock } from './api';
+import { apiCategories, defineApiBlocks, EVENT, ID, registerApiCallbacks, type ApiContext, type StatefulBlock } from './api';
 import type { Pick, PickKind } from '../Picker.svelte';
 import { codeToBlocks, plainCode } from './fromCode';
 import { CODE, CODE_VALUE } from './names';
@@ -20,6 +20,17 @@ const CODE_COLOUR = '#5b6770';
 
 let ready = false;
 
+/** Code that looks like a recipe call: event.recipes.<mod>.<type>(...) or a shortcut like event.shaped(...). */
+const RECIPE_CALL = /^\s*[A-Za-z_$][\w$]*\.(recipes\.[\w$]+\.[\w$]+|[\w$]+)\s*\(/;
+
+/** The parameter name of the event block around a block, `event` if there is none. */
+function eventParam(block: Blockly.Block): string {
+  for (let parent = block.getSurroundParent(); parent; parent = parent.getSurroundParent()) {
+    if (parent.type === EVENT) return (parent as StatefulBlock<{ param?: string }>).kjs?.param ?? 'event';
+  }
+  return 'event';
+}
+
 function setUp() {
   if (ready) return;
   ready = true;
@@ -27,6 +38,20 @@ function setUp() {
 
   // Layer 0: anything the other blocks cannot say. Its text goes into the file as it is.
   Blockly.Blocks[CODE] = {
+    // A recipe written as code (with chained calls or a shortcut like event.shaped) opens in the form too.
+    customContextMenu(this: Blockly.Block, options: Blockly.ContextMenuRegistry.LegacyContextMenuOption[]) {
+      const api = currentApi;
+      const text = this.getFieldValue('CODE') as string;
+      if (!api?.recipeForm || this.isInFlyout || !RECIPE_CALL.test(text)) return;
+      options.unshift({
+        text: t('blocks.menu.recipeForm'),
+        enabled: true,
+        callback: async () => {
+          const next = await api.recipeForm!(text, eventParam(this));
+          if (next !== null && !this.isDisposed()) this.setFieldValue(next, 'CODE');
+        },
+      });
+    },
     init(this: Blockly.Block) {
       const field = new FieldMultilineInput('', undefined, { spellcheck: false });
       // Code lines should show whole, not cut off after 50 characters.
@@ -203,6 +228,7 @@ export function createBlockEditor(
   Blockly.dialog.setAlert((message, callback) => void ask(message).then(() => callback?.()));
   Blockly.setLocale((lang === 'de' ? De : En) as unknown as { [key: string]: string });
   let workspace = inject();
+  if (api) api.editRecipe = (block) => void editRecipe(block);
   let loading = false;
   let disposed = false;
   /** The code the blocks stand for right now; the file follows it only when it changes. */
@@ -280,6 +306,47 @@ export function createBlockEditor(
 
   function generate() {
     return javascriptGenerator.workspaceToCode(workspace);
+  }
+
+  /** Opens a recipe block in the form and puts the result in its place. */
+  async function editRecipe(block: Blockly.Block) {
+    if (!api?.recipeForm) return;
+    javascriptGenerator.init(workspace);
+    const generated = javascriptGenerator.blockToCode(block, true);
+    const code = (Array.isArray(generated) ? generated[0] : generated).trim();
+    const receiver = (block.getInputTargetBlock('OBJ') as StatefulBlock<{ name: string }> | null)?.kjs?.name ?? 'event';
+    const next = await api.recipeForm(code, receiver);
+    if (next === null || block.isDisposed()) return;
+    // Read back like a file: inside a recipes event, so the call maps to a block again.
+    const read = await codeToBlocks(`ServerEvents.recipes(${receiver} => {\n${next}\n})\n`, api);
+    const inner = read.blocks.blocks[0]?.inputs?.DO?.block as Blockly.serialization.blocks.State | undefined;
+    if (!inner || block.isDisposed()) return;
+    delete inner.next;
+    replaceBlock(block as Blockly.BlockSvg, inner);
+  }
+
+  /** Swaps a statement block for a new one in the same spot of its stack, as one undo step. */
+  function replaceBlock(old: Blockly.BlockSvg, state: Blockly.serialization.blocks.State) {
+    Blockly.Events.setGroup(true);
+    try {
+      const parent = old.previousConnection?.targetConnection ?? null;
+      const next = old.getNextBlock();
+      const at = old.getRelativeToSurfaceXY();
+      old.unplug(true);
+      old.dispose(false);
+      const added = Blockly.serialization.blocks.append(state, workspace) as Blockly.BlockSvg;
+      if (parent && added.previousConnection) {
+        parent.connect(added.previousConnection);
+      } else {
+        added.moveTo(at);
+        if (next && added.nextConnection && next.previousConnection && !next.previousConnection.isConnected()) {
+          added.nextConnection.connect(next.previousConnection);
+        }
+      }
+      Blockly.common.setSelected(added);
+    } finally {
+      Blockly.Events.setGroup(false);
+    }
   }
 
   /** Counts loads, so a slow conversion does not overwrite a newer one. */

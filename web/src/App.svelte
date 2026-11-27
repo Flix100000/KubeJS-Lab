@@ -25,6 +25,9 @@
     type Version,
   } from './lib/api';
   import BlockView from './lib/BlockView.svelte';
+  import RecipeForm, { type RecipeFormRequest } from './lib/recipes/RecipeForm.svelte';
+  import { loadCatalog, type RecipeCatalog } from './lib/recipes/catalog';
+  import { findAt } from './lib/recipes/model';
   import ConflictPanel from './lib/ConflictPanel.svelte';
   import ContextMenu, { type MenuItem } from './lib/ContextMenu.svelte';
   import Dialog, { type DialogRequest } from './lib/Dialog.svelte';
@@ -131,11 +134,93 @@
     pickerOpen = true;
     return new Promise((resolve) => (pickerResolve = resolve));
   }
+  let recipeForm = $state<{ request: RecipeFormRequest; catalog: RecipeCatalog } | null>(null);
+  /** Opens the recipe form; resolves with the recipe's code, or null if it was closed. */
+  async function openRecipeForm(code: string | null, receiver: string, indent: string): Promise<string | null> {
+    const catalog = await loadCatalog();
+    const found = code ? findAt(code, 1, catalog.types, catalog.keyWidget).found : null;
+    if (code && !found) {
+      status = { error: true, text: t('recipe.form.notRecipe') };
+      return null;
+    }
+    return new Promise((resolve) => {
+      recipeForm = {
+        catalog,
+        request: {
+          call: found?.call ?? null,
+          receiver: found?.call.receiver ?? receiver,
+          indent,
+          resolve: (result) => {
+            recipeForm = null;
+            resolve(result);
+          },
+        },
+      };
+    });
+  }
+
+  /** Indentation for a new line of code at `line`: like the code above it, one deeper after `{`. */
+  function indentAt(model: monaco.editor.ITextModel, line: number): string {
+    const own = model.getLineContent(line);
+    if (own.trim()) return own.match(/^\s*/)![0];
+    for (let above = line - 1; above >= 1; above--) {
+      const text = model.getLineContent(above);
+      if (!text.trim()) continue;
+      const base = text.match(/^\s*/)![0];
+      return /[{(\[]\s*$/.test(text) ? `${base}  ` : base;
+    }
+    return '';
+  }
+
+  /** The recipe under the cursor in the form, or a new one at the cursor. */
+  async function recipeFormAtCursor() {
+    if (!editor || !recipesAllowed || showBlocks) return;
+    const model = editor.getModel();
+    const position = editor.getPosition();
+    if (!model || !position) return;
+    try {
+      const catalog = await loadCatalog();
+      const { found, receiver } = findAt(model.getValue(), model.getOffsetAt(position), catalog.types, catalog.keyWidget);
+      const line = found ? model.getPositionAt(found.start).lineNumber : position.lineNumber;
+      const indent = found ? model.getLineContent(line).match(/^\s*/)![0] : indentAt(model, line);
+      const code = await new Promise<string | null>((resolve) => {
+        recipeForm = {
+          catalog,
+          request: {
+            call: found?.call ?? null,
+            receiver: receiver ?? 'event',
+            indent,
+            resolve: (result) => {
+              recipeForm = null;
+              resolve(result);
+            },
+          },
+        };
+      });
+      if (code === null || model.isDisposed()) return;
+      if (found) {
+        const start = model.getPositionAt(found.start);
+        const end = model.getPositionAt(found.end);
+        editor.executeEdits('recipe-form', [{ range: new monaco.Range(start.lineNumber, start.column, end.lineNumber, end.column), text: code }]);
+      } else {
+        const text = model.getLineContent(line);
+        const range = new monaco.Range(line, 1, line, text.length + 1);
+        // On an empty line the recipe takes the line; otherwise it goes on a new line below.
+        editor.executeEdits('recipe-form', [{ range, text: text.trim() === '' ? `${indent}${code}` : `${text}\n${indent}${code}` }]);
+      }
+      editor.pushUndoStop();
+      editor.focus();
+    } catch (error) {
+      showError(error);
+    }
+  }
   let trashOpen = $state(false);
   let me = $state<Me | null>(null);
   const wikiAllowed = $derived(me !== null && (me.wiki || me.read));
   const inWiki = $derived(route.mode === 'wiki' && wikiAllowed);
   const readOnly = $derived(current !== null && !canWrite(me, current));
+  /** The recipe form works in server scripts, where recipes are. */
+  const recipesAllowed = $derived(current !== null && current.endsWith('.js') && scriptTypeOf(current) === 'server' && !readOnly);
   let problems = $state<ScriptProblem[]>([]);
   /** Files saved since KubeJS last reported: its findings there may no longer hold. */
   const stale = new SvelteSet<string>();
@@ -736,6 +821,16 @@
     });
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, save);
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyS, saveAndReload);
+    editor.addAction({
+      id: 'kjseditor.recipeForm',
+      label: t('action.recipeForm.title'),
+      keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Alt | monaco.KeyCode.KeyR],
+      contextMenuGroupId: 'navigation',
+      contextMenuOrder: 0.5,
+      run: () => {
+        recipeFormAtCursor();
+      },
+    });
     // Ctrl+Alt+I: Ctrl+Shift+I would open the browser's developer tools instead.
     editor.addAction({
       id: 'kjseditor.insertId',
@@ -826,6 +921,7 @@
       <button class="quiet" class:active={showBlocks} onclick={toggleBlocks} disabled={!canShowBlocks(current) || readOnly} title={t('action.blocks.title')}>
         {showBlocks ? t('action.code') : t('action.blocks')}
       </button>
+      <button class="quiet" onclick={recipeFormAtCursor} disabled={!recipesAllowed || showBlocks} title={t('action.recipeForm.title')}>{t('action.recipeForm')}</button>
       <button class="quiet" onclick={openPicker} disabled={!current || readOnly} title="Ctrl+Alt+I">{t('action.insertId')}</button>
       <button onclick={save} disabled={!current || busy || readOnly || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
       <button class:active={historyOpen} onclick={() => (historyOpen = !historyOpen)} disabled={!current}>{t('action.history')}</button>
@@ -900,6 +996,7 @@
           model={openFiles.get(current)!.model}
           ask={(message, value) => ask({ title: t('blocks.dialog.title'), message, value, confirmLabel: t('blocks.dialog.ok') })}
           pick={pickFor}
+          recipeForm={(code, receiver) => openRecipeForm(code, receiver, '')}
           onsave={save}
           onpickid={openPicker}
           onerror={showError}
@@ -947,6 +1044,9 @@
 
 {#if menu}
   <ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => (menu = null)} />
+{/if}
+{#if recipeForm}
+  <RecipeForm request={recipeForm.request} catalog={recipeForm.catalog} pick={pickFor} />
 {/if}
 {#if pickerOpen}
   <Picker

@@ -85,6 +85,8 @@ export interface RecipeKey {
   excluded: boolean;
   /** Builder methods that set this value on a created recipe, e.g. `.experience(0.5)`. */
   functions?: string[];
+  /** The component as a tree, e.g. `{ type: 'list', component: 'ingredient' }` or `{ type: 'float', min: 0 }`. */
+  definition?: string | Record<string, unknown>;
 }
 
 export interface RecipeType {

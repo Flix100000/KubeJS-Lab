@@ -21,10 +21,12 @@
     onsave: () => void;
     /** Ctrl+Alt+I, like in the code. */
     onpickid: () => void;
+    /** Opens the recipe form for a recipe block's code; resolves with the new code or null. */
+    recipeForm: (code: string, receiver: string) => Promise<string | null>;
     onerror: (error: unknown) => void;
   }
 
-  let { path, model, ask, pick, onsave, onpickid, onerror }: Props = $props();
+  let { path, model, ask, pick, onsave, onpickid, recipeForm, onerror }: Props = $props();
 
   /** The picker tab for "insert id", or null if it would add a new id block. */
   export function idKind(): PickKind | null {
@@ -58,6 +60,7 @@
       // Scripts get the events and globals of their kind; other files only the language blocks.
       const type = scriptTypeOf(path);
       const api = type ? await loadApi(type, pick).catch(() => null) : null;
+      if (api && type === 'server') api.recipeForm = recipeForm;
       if (!host) return;
       blocks = createBlockEditor(host, locale.lang, api, ask, write);
       const saved = layouts.get(path);
