@@ -83,6 +83,8 @@ export interface RecipeKey {
   optional: boolean;
   defaultValue?: string;
   excluded: boolean;
+  /** Builder methods that set this value on a created recipe, e.g. `.experience(0.5)`. */
+  functions?: string[];
 }
 
 export interface RecipeType {

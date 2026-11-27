@@ -48,10 +48,11 @@ public final class ClassReflector {
     }
 
     /**
-     * @param property for getters and setters: the property name scripts may use instead
+     * @param property   for getters and setters: the property name scripts may use instead
+     * @param isAbstract no body: an interface with one such method takes a JS function
      */
     public record MethodEntry(String name, boolean isStatic, List<Param> params, String returns, boolean varargs,
-                              String property) {
+                              String property, boolean isAbstract) {
     }
 
     public record FieldEntry(String name, String type, boolean isStatic, boolean isFinal) {
@@ -186,11 +187,11 @@ public final class ClassReflector {
             List<MethodEntry> methods = new ArrayList<>();
             for (Executable executable : visibleExecutables(type)) {
                 if (executable instanceof Constructor<?> constructor) {
-                    constructors.add(method("new", false, constructor, "", null));
+                    constructors.add(method("new", false, constructor, "", null, false));
                 } else if (executable instanceof Method m) {
                     String name = scriptName(m.getName(), m.getAnnotation(RemapForJS.class), prefix);
                     methods.add(method(name, Modifier.isStatic(m.getModifiers()), m,
-                            m.getGenericReturnType().getTypeName(), property(name, m)));
+                            m.getGenericReturnType().getTypeName(), property(name, m), Modifier.isAbstract(m.getModifiers())));
                 }
             }
             methods.sort(Comparator.comparing(MethodEntry::name).thenComparingInt(m -> m.params().size()));
@@ -215,7 +216,8 @@ public final class ClassReflector {
         }
     }
 
-    private static MethodEntry method(String name, boolean isStatic, Executable executable, String returns, String property) {
+    private static MethodEntry method(String name, boolean isStatic, Executable executable, String returns, String property,
+                                      boolean isAbstract) {
         List<Param> params = new ArrayList<>();
         Parameter[] parameters = executable.getParameters();
         Type[] types = executable.getGenericParameterTypes();
@@ -228,7 +230,7 @@ public final class ClassReflector {
             String type = generic ? types[i].getTypeName() : parameter.getType().getTypeName();
             params.add(new Param(parameter.isNamePresent() ? parameter.getName() : null, type));
         }
-        return new MethodEntry(name, isStatic, params, returns, executable.isVarArgs(), property);
+        return new MethodEntry(name, isStatic, params, returns, executable.isVarArgs(), property, isAbstract);
     }
 
     /** Public, declared here, not synthetic or bridge, not hidden from scripts. */

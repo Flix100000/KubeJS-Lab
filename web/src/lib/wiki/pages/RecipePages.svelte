@@ -17,6 +17,8 @@
   const ns = $derived(namespaces.find((n) => n.name === (kind === 'namespace' ? id : id.split(':')[0])));
   const type = $derived(kind === 'recipe' ? ns?.types.find((r) => r.id === id) : undefined);
   const example = $derived(type ? `ServerEvents.recipes(event => {\n  ${recipeExamples(type).join('\n  ')}\n})` : '');
+  /** Setters from the values plus the schema's own functions, each once. */
+  const builders = $derived(type ? [...new Set([...type.keys.filter((k) => !k.excluded).flatMap((k) => k.functions ?? []), ...type.functions])] : []);
 </script>
 
 <div class="wiki-page">
@@ -69,10 +71,10 @@
       </tbody>
     </table>
 
-    {#if type.functions.length > 0}
+    {#if builders.length > 0}
       <h2>{t('wiki.builderFunctions')}</h2>
-      <p class="muted">{t('wiki.builderHint')}</p>
-      <p>{#each type.functions as fn, i (fn)}{#if i > 0}{', '}{/if}<code>.{fn}()</code>{/each}</p>
+      <p class="muted">{t('wiki.builderHint', { example: `${recipeExamples(type)[0]}.${builders[0]}(…)` })}</p>
+      <p>{#each builders as fn, i (fn)}{#if i > 0}{', '}{/if}<code>.{fn}()</code>{/each}</p>
     {/if}
   {:else}
     <p class="muted">{t('wiki.notFound', { id })}</p>

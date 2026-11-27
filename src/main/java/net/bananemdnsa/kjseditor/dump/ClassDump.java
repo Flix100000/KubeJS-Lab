@@ -64,6 +64,11 @@ public final class ClassDump {
         return index;
     }
 
+    /** Every class in the dump, for the TypeScript declarations. */
+    public List<ClassReflector.ClassEntry> allClasses() {
+        return packages.values().stream().flatMap(List::stream).toList();
+    }
+
     /** Null for a package not in the dump. */
     public List<ClassReflector.ClassEntry> classesIn(String packageName) {
         return packages.get(packageName);
@@ -106,7 +111,7 @@ public final class ClassDump {
             return ClassReflector.describe(type, module.isNamed() ? modules.get(module.getName()) : null);
         });
         if (walk.truncated()) {
-            KjsEditor.LOGGER.warn("KubeJS Editor class dump stopped at {} classes", MAX_CLASSES);
+            KjsEditor.LOGGER.warn("KubeJS Lab class dump stopped at {} classes", MAX_CLASSES);
         }
 
         Map<String, List<ClassReflector.ClassEntry>> byPackage = new TreeMap<>();

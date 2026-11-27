@@ -47,9 +47,10 @@ public final class RecipeDump {
      * @param role      input, output or other
      * @param optional  may be left out
      * @param defaultValue what it becomes when left out, where KubeJS can tell without a recipe
+     * @param functions builder methods that set it on a created recipe, e.g. {@code .experience(0.5)}
      */
     public record Key(List<String> names, String component, JsonElement definition, String type, String role,
-                      boolean optional, String defaultValue, boolean excluded) {
+                      boolean optional, String defaultValue, boolean excluded, List<String> functions) {
     }
 
     /**
@@ -137,7 +138,15 @@ public final class RecipeDump {
         }
         return new Key(List.copyOf(key.names), component.toString(), definition,
                 key.typeInfo == null ? null : key.typeInfo.toString(), key.role.getSerializedName(),
-                key.optional(), defaultValue, key.excluded);
+                key.optional(), defaultValue, key.excluded, functionNames(key));
+    }
+
+    private static List<String> functionNames(RecipeKey<?> key) {
+        try {
+            return List.copyOf(key.getValidFunctionNames());
+        } catch (RuntimeException e) {
+            return List.of();
+        }
     }
 
     public static Wrappers wrappers() {

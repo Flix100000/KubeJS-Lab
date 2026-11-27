@@ -42,7 +42,7 @@ public final class ServerTunnel {
         stop();
         api = new EditorApi(server);
         executor = Executors.newFixedThreadPool(4, runnable -> {
-            Thread thread = new Thread(runnable, "KubeJS Editor API");
+            Thread thread = new Thread(runnable, "KubeJS Lab API");
             thread.setDaemon(true);
             return thread;
         });
@@ -78,7 +78,7 @@ public final class ServerTunnel {
             message = ASSEMBLERS.computeIfAbsent(uuid, id -> new ChunkAssembler(MAX_REQUEST_BYTES, MAX_UNFINISHED_PER_PLAYER))
                     .accept(chunk.id(), chunk.index(), chunk.total(), chunk.data());
         } catch (IllegalArgumentException e) {
-            KjsEditor.LOGGER.warn("Dropped a KubeJS Editor request from {}: {}", player.getGameProfile().getName(), e.getMessage());
+            KjsEditor.LOGGER.warn("Dropped a KubeJS Lab request from {}: {}", player.getGameProfile().getName(), e.getMessage());
             send(player, chunk.id(), ApiResponse.text(400, e.getMessage()));
             return;
         }
@@ -109,6 +109,10 @@ public final class ServerTunnel {
                     send(player, id, current.handle(request, new EditorHttpServer.Identity(uuid, name), true));
                 } catch (IOException e) {
                     send(player, id, ApiResponse.text(400, "Malformed request"));
+                } catch (RuntimeException | StackOverflowError e) {
+                    // Without an answer the player's browser would wait until it times out.
+                    KjsEditor.LOGGER.error("KubeJS Lab request from {} failed", name, e);
+                    send(player, id, ApiResponse.text(500, String.valueOf(e.getMessage())));
                 } finally {
                     running.decrementAndGet();
                 }

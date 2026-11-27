@@ -10,6 +10,7 @@ import net.bananemdnsa.kjseditor.dump.DumpCache;
 import net.bananemdnsa.kjseditor.dump.GameDump;
 import net.bananemdnsa.kjseditor.dump.RecipeDump;
 import net.bananemdnsa.kjseditor.dump.RegistryDump;
+import net.bananemdnsa.kjseditor.dump.Typings;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -89,7 +90,7 @@ public final class EditorApi {
         } catch (HttpError e) {
             return ApiResponse.text(e.status, e.getMessage());
         } catch (IOException | RuntimeException e) {
-            KjsEditor.LOGGER.error("KubeJS Editor request failed: {} {}", request.method(), request.path(), e);
+            KjsEditor.LOGGER.error("KubeJS Lab request failed: {} {}", request.method(), request.path(), e);
             return ApiResponse.text(500, String.valueOf(e.getMessage()));
         }
     }
@@ -249,6 +250,20 @@ public final class EditorApi {
                 return dumps.respond("recipe-ids", () -> onServer(() -> RegistryDump.recipeIds(server)),
                         request.header("If-None-Match"));
             }
+            case "GET /api/dump/typings" -> {
+                requireWikiOrRead(caller);
+                String type = request.query("type");
+                if (!List.of("startup", "server", "client").contains(type)) {
+                    throw new HttpError(400, "type must be startup, server or client");
+                }
+                ClassDump classes = classes();
+                return dumps.respondText("typings:" + type, () -> Typings.generate(type, classes.allClasses(),
+                        classes.index().bindings(), GameDump.events(),
+                        // event.recipes only exists in server scripts.
+                        type.equals("server") ? onServer(() -> RecipeDump.recipes(server)) : null,
+                        RecipeDump.wrappers().wrappers().stream().map(RecipeDump.Wrapper::type)
+                                .collect(java.util.stream.Collectors.toSet())), request.header("If-None-Match"));
+            }
             case "POST /api/reload" -> {
                 if (!caller.access().reload()) {
                     deny(caller, EditorPermissions.RELOAD.getNodeName(), "reload");
@@ -261,6 +276,7 @@ public final class EditorApi {
                 dumps.forget("recipes");
                 dumps.forget("recipe-ids");
                 dumps.forgetPrefix("registry:");
+                dumps.forget("typings:server");
                 return json(problems());
             }
             default -> throw new HttpError(404, "Unknown endpoint: " + request.method() + " " + request.path());

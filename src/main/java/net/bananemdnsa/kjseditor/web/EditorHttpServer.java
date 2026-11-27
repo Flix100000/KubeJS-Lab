@@ -83,7 +83,7 @@ public final class EditorHttpServer {
         hosts.add("127.0.0.1:" + port);
         extraHosts.forEach(host -> hosts.add(host.toLowerCase(Locale.ROOT)));
         this.executor = Executors.newFixedThreadPool(4, runnable -> {
-            Thread thread = new Thread(runnable, "KubeJS Editor web");
+            Thread thread = new Thread(runnable, "KubeJS Lab web");
             thread.setDaemon(true);
             return thread;
         });
@@ -92,7 +92,7 @@ public final class EditorHttpServer {
         http.createContext("/icons/", this::handleIcon);
         http.createContext("/", this::handleStatic);
         http.start();
-        LOGGER.info("KubeJS Editor listening on {}", http.getAddress());
+        LOGGER.info("KubeJS Lab listening on {}", http.getAddress());
     }
 
     public void stop() {
@@ -171,6 +171,11 @@ public final class EditorHttpServer {
                 send(exchange, ApiResponse.text(504, "The server did not answer in time"));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+            } catch (RuntimeException | StackOverflowError e) {
+                // Otherwise the web server drops the connection without a word, in the log or the browser.
+                LOGGER.error("KubeJS Lab request failed: {} {}", exchange.getRequestMethod(),
+                        exchange.getRequestURI().getPath(), e);
+                send(exchange, ApiResponse.text(500, String.valueOf(e.getMessage())));
             }
         }
     }

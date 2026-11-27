@@ -19,7 +19,7 @@ import java.util.function.Supplier;
 public final class DumpCache {
     private static final Gson GSON = new Gson();
 
-    private record Entry(byte[] json, String etag) {
+    private record Entry(byte[] body, String contentType, String etag) {
     }
 
     private final Map<String, Entry> entries = new ConcurrentHashMap<>();
@@ -30,16 +30,28 @@ public final class DumpCache {
      * @param ifNoneMatch the browser's If-None-Match header, or null
      */
     public ApiResponse respond(String area, Supplier<Object> build, String ifNoneMatch) {
-        Entry entry = entries.computeIfAbsent(area, key -> {
+        return respond(area, ifNoneMatch, () -> {
             byte[] json = GSON.toJson(build.get()).getBytes(StandardCharsets.UTF_8);
-            return new Entry(json, etag(json));
+            return new Entry(json, "application/json; charset=utf-8", etag(json));
         });
+    }
+
+    /** The same for a part that is plain text, e.g. TypeScript declarations. */
+    public ApiResponse respondText(String area, Supplier<String> build, String ifNoneMatch) {
+        return respond(area, ifNoneMatch, () -> {
+            byte[] text = build.get().getBytes(StandardCharsets.UTF_8);
+            return new Entry(text, "text/plain; charset=utf-8", etag(text));
+        });
+    }
+
+    private ApiResponse respond(String area, String ifNoneMatch, Supplier<Entry> build) {
+        Entry entry = entries.computeIfAbsent(area, key -> build.get());
         // no-cache: the browser may keep it, but must ask before using it again.
         Map<String, String> headers = Map.of("ETag", entry.etag(), "Cache-Control", "no-cache");
         if (matches(ifNoneMatch, entry.etag())) {
             return new ApiResponse(304, null, headers, new byte[0]);
         }
-        return new ApiResponse(200, "application/json; charset=utf-8", headers, entry.json());
+        return new ApiResponse(200, entry.contentType(), headers, entry.body());
     }
 
     /** Drops everything, for when the game's content may have changed. */

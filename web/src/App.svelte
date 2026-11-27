@@ -36,6 +36,7 @@
   import { formatTime, locale, t, toggleLang } from './lib/i18n.svelte';
   import { languageFor, monaco } from './lib/monaco';
   import { canCreateIn, canWrite, type Me } from './lib/permissions';
+  import { scriptTypeOf, useTypings } from './lib/typings';
   import { buildTree, isEditable, type TreeNode } from './lib/tree';
 
   interface OpenFile {
@@ -588,6 +589,16 @@
       clearInterval(timer);
       editor?.dispose();
     };
+  });
+
+  // Completion and checks follow the open file's folder: server scripts see server names, and so on.
+  // Other files in kubejs/ get the server's, the most complete set.
+  $effect(() => {
+    const path = current;
+    if (!path?.endsWith('.js') || !wikiAllowed) return;
+    useTypings(scriptTypeOf(path) ?? 'server').catch(() => {
+      // Without typings the editor still works, just without completion for KubeJS names.
+    });
   });
 
   // Files the player may not change open read-only, so nothing is typed that cannot be saved.
