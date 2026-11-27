@@ -56,6 +56,10 @@ Gate: files on a dedicated server can be read, written and restored safely.
 - [x] **2.5 Wiki UI** – vocabulary per addon, global search, entry page with signature and a
       generated call example, type cross links, filter by script type.
 - [ ] **2.6 Release prep** – pick the name, test in a large modpack, CurseForge/Modrinth page.
+      *Name: "KubeJS Studio" is taken (a similar in-game GUI/IDE for KubeJS, MC 26.1, ~5.9k
+      downloads). Free on Modrinth as of 2026-11-27 (CurseForge not checked): KubeJS Lens,
+      KubeJS Workshop, KubeJS Atelier, KubeJS Codex, KubeJS Desk, KubeLens, Kubeworks,
+      ScriptBench. Mod id stays `kjseditor` whatever the display name.*
 
 Gate: every addon in a large test modpack shows up completely in the wiki.
 
