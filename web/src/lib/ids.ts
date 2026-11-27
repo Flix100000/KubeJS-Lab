@@ -1,10 +1,11 @@
-// Ids in scripts: inserting what the picker chose, and suggesting item, fluid and tag ids while
-// typing inside a string, so scripts can be written without looking ids up in the game.
+// Ids in scripts: inserting what the picker chose, and suggesting ids while typing inside a
+// string, fitted to what the spot expects (see context.ts), so ids need no lookup in the game.
 
 import { itemIcon } from './api';
+import { expectedKind, type IdKind } from './context';
 import { monaco } from './monaco';
 import type { Pick } from './Picker.svelte';
-import { loadRegistry } from './wiki/data';
+import { loadRecipeIds, loadRegistry, loadDataIds } from './wiki/data';
 
 /** Where the string around the cursor starts, if the cursor is inside one on this line. */
 export function stringAt(line: string, column: number): { quote: string; start: number } | null {
@@ -34,7 +35,7 @@ export function insertId(editor: monaco.editor.IStandaloneCodeEditor, pick: Pick
   const model = editor.getModel();
   const selection = editor.getSelection();
   if (!model || !selection) return;
-  const value = (pick.tag ? '#' : '') + pick.id;
+  const value = pick.prefix + pick.id;
   const inString = stringAt(model.getLineContent(selection.startLineNumber), selection.startColumn) !== null;
   const text = inString ? value : `'${value}'`;
   editor.executeEdits('kjseditor-picker', [{ range: selection, text, forceMoveMarkers: true }]);
@@ -45,29 +46,60 @@ interface IdSuggestion {
   id: string;
   name?: string;
   icon?: string;
-  tag: boolean;
+  /** # for a tag, @ for all items of a mod. */
+  prefix: '' | '#' | '@';
 }
 
-let suggestions: Promise<IdSuggestion[]> | null = null;
+/** Registry and whether its tags fit too, per kind. Ingredients take tags, item stacks do not. */
+const SOURCES: Record<Exclude<IdKind, 'recipe' | 'loot'>, { registry: string; tags: boolean }> = {
+  item: { registry: 'minecraft:item', tags: false },
+  ingredient: { registry: 'minecraft:item', tags: true },
+  block: { registry: 'minecraft:block', tags: true },
+  fluid: { registry: 'minecraft:fluid', tags: true },
+  entity: { registry: 'minecraft:entity_type', tags: true },
+};
 
-/** Items, fluids and item tags: what strings in scripts name most often. Loaded on first use. */
-function loadSuggestions(): Promise<IdSuggestion[]> {
-  if (!suggestions) {
-    suggestions = Promise.all([loadRegistry('minecraft:item'), loadRegistry('minecraft:fluid')]).then(([items, fluids]) => {
-      const out: IdSuggestion[] = [];
-      for (const e of items.entries) out.push({ id: e.id, name: e.name, icon: e.icon, tag: false });
-      for (const e of fluids.entries) {
-        if (!items.entries.some((i) => i.id === e.id)) out.push({ id: e.id, name: e.name, icon: e.icon, tag: false });
-      }
-      const icons = new Map(items.entries.map((e) => [e.id, e.icon]));
-      for (const tag of items.tags) {
-        out.push({ id: tag.id, icon: tag.values.map((v) => icons.get(v)).find((i) => i), tag: true });
-      }
-      return out;
-    });
-    suggestions.catch(() => (suggestions = null)); // Try again next time, e.g. after a reconnect.
+const cache = new Map<string, Promise<IdSuggestion[]>>();
+
+function cached(key: string, build: () => Promise<IdSuggestion[]>): Promise<IdSuggestion[]> {
+  let list = cache.get(key);
+  if (!list) {
+    list = build();
+    list.catch(() => cache.delete(key)); // Try again next time, e.g. after a reconnect.
+    cache.set(key, list);
   }
-  return suggestions;
+  return list;
+}
+
+/** What to offer for a kind; with no kind known, items and item tags, the most common case. */
+function suggestionsFor(kind: IdKind | null): Promise<IdSuggestion[]> {
+  if (kind === 'recipe') {
+    return cached('recipe', async () => (await loadRecipeIds()).map((r) => ({ id: r.id, name: r.type, prefix: '' as const })));
+  }
+  if (kind === 'loot') {
+    return cached('loot', async () => (await loadDataIds()).lootTables.map((id) => ({ id, prefix: '' as const })));
+  }
+  const source = SOURCES[kind ?? 'ingredient'];
+  return cached(kind ?? 'ingredient', async () => {
+    const contents = await loadRegistry(source.registry);
+    const out: IdSuggestion[] = contents.entries.map((e) => ({ id: e.id, name: e.name, icon: e.icon, prefix: '' }));
+    if (source.tags) {
+      const icons = new Map(contents.entries.map((e) => [e.id, e.icon]));
+      for (const tag of contents.tags) {
+        out.push({ id: tag.id, icon: tag.values.map((v) => icons.get(v)).find((i) => i), prefix: '#' });
+      }
+    }
+    // Where items are matched (ingredients, filters), '@mod' stands for all items of a mod.
+    if (source.registry === 'minecraft:item' && source.tags) {
+      const mods = new Map<string, string | undefined>();
+      for (const e of contents.entries) {
+        const mod = e.id.split(':')[0];
+        if (!mods.has(mod)) mods.set(mod, e.icon);
+      }
+      for (const [mod, icon] of mods) out.push({ id: mod, icon, prefix: '@' });
+    }
+    return out;
+  });
 }
 
 let registered = false;
@@ -77,13 +109,13 @@ export function registerIdCompletion(): void {
   if (registered) return;
   registered = true;
   monaco.languages.registerCompletionItemProvider('javascript', {
-    triggerCharacters: ["'", '"', '`', ':', '#'],
+    triggerCharacters: ["'", '"', '`', ':', '#', '@'],
     async provideCompletionItems(model, position) {
       const string = stringAt(model.getLineContent(position.lineNumber), position.column);
       if (!string) return { suggestions: [] };
       let all: IdSuggestion[];
       try {
-        all = await loadSuggestions();
+        all = await suggestionsFor(await expectedKind(model, position, string.start));
       } catch {
         return { suggestions: [] };
       }
@@ -91,15 +123,17 @@ export function registerIdCompletion(): void {
       const range = new monaco.Range(position.lineNumber, string.start + 2, position.lineNumber, position.column);
       return {
         suggestions: all.map((s, i) => {
-          const text = (s.tag ? '#' : '') + s.id;
+          const text = s.prefix + s.id;
           return {
             label: { label: text, description: s.name },
-            kind: s.tag ? monaco.languages.CompletionItemKind.Folder : monaco.languages.CompletionItemKind.Value,
+            kind: s.prefix === '#' ? monaco.languages.CompletionItemKind.Folder
+              : s.prefix === '@' ? monaco.languages.CompletionItemKind.Module
+              : monaco.languages.CompletionItemKind.Value,
             insertText: text,
             // Lets "stone" find minecraft:stone and its display name.
             filterText: `${text} ${s.id.split(':')[1] ?? ''} ${s.name ?? ''}`,
-            // Items first, tags after, in registry order.
-            sortText: `${s.tag ? '1' : '0'}${String(i).padStart(6, '0')}`,
+            // Entries first, then tags, then mods, each in registry order.
+            sortText: `${s.prefix === '' ? '0' : s.prefix === '#' ? '1' : '2'}${String(i).padStart(6, '0')}`,
             documentation: s.icon ? { value: `![](${location.origin}${itemIcon(s.icon)})` } : undefined,
             range,
           };

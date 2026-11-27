@@ -1,107 +1,197 @@
 <script lang="ts" module>
-  export type PickKind = 'item' | 'block' | 'fluid' | 'entity' | 'tag' | 'recipe';
+  import type { IdKind } from './context';
 
-  /** What the picker hands back: the id, and whether it is a tag (written with #). */
+  export type PickKind = 'item' | 'block' | 'fluid' | 'entity' | 'tag' | 'mod' | 'recipe' | 'loot' | 'advancement' | 'other';
+
+  /**
+   * What the picker hands back. The prefix is how KubeJS writes it in a string: # for a tag, @ for
+   * every item of a mod.
+   */
   export interface Pick {
     id: string;
-    tag: boolean;
+    prefix: '' | '#' | '@';
   }
 
-  /** Which picker kind names the members of a tag registry. */
-  const REGISTRY_KIND: Record<string, 'item' | 'block' | 'fluid' | 'entity'> = {
-    'minecraft:item': 'item',
-    'minecraft:block': 'block',
-    'minecraft:fluid': 'fluid',
-    'minecraft:entity_type': 'entity',
+  /** The tab to open on for what the cursor's spot expects. */
+  export function pickKindFor(kind: IdKind | null): PickKind {
+    if (kind === null || kind === 'ingredient') return 'item';
+    return kind;
+  }
+
+  const REGISTRY: Record<'item' | 'block' | 'fluid' | 'entity', string> = {
+    item: 'minecraft:item',
+    block: 'minecraft:block',
+    fluid: 'minecraft:fluid',
+    entity: 'minecraft:entity_type',
   };
 </script>
 
 <script lang="ts">
   import { itemIcon } from './api';
   import { t } from './i18n.svelte';
-  import { loadRecipeIds, loadRegistry } from './wiki/data';
+  import { matches as matchesQuery, parseQuery, type Searchable } from './pickerSearch';
+  import { loadDataIds, loadRecipeIds, loadRegistries, loadRegistry, type RegistryInfo } from './wiki/data';
 
   interface Props {
+    initial?: PickKind;
     onpick: (pick: Pick) => void;
     onclose: () => void;
   }
 
-  let { onpick, onclose }: Props = $props();
+  let { initial = 'item', onpick, onclose }: Props = $props();
 
-  interface Row {
+  interface Row extends Searchable {
     id: string;
     name?: string;
     icon?: string;
     detail?: string;
+    /** For recipes: one picture per ingredient, to show what it is made of. */
+    inputs?: (string | undefined)[];
   }
 
-  const REGISTRY: Record<Exclude<PickKind, 'tag' | 'recipe'>, string> = {
-    item: 'minecraft:item',
-    block: 'minecraft:block',
-    fluid: 'minecraft:fluid',
-    entity: 'minecraft:entity_type',
-  };
-  /** Tags of these registries, the ones scripts use most. */
-  const TAG_REGISTRIES = ['minecraft:item', 'minecraft:block', 'minecraft:fluid', 'minecraft:entity_type'];
-  const LIMIT = 300;
+  const namespace = (id: string) => (id.includes(':') ? id.split(':')[0] : 'minecraft');
+  function row(id: string, extra: Partial<Row> = {}): Row {
+    return {
+      id,
+      mods: [namespace(id)],
+      members: [id],
+      text: `${id} ${extra.name ?? ''}`.toLowerCase(),
+      ...extra,
+    };
+  }
 
-  let kind = $state<PickKind>('item');
+  const LIMIT = 300;
+  const KINDS: PickKind[] = ['item', 'block', 'fluid', 'entity', 'tag', 'mod', 'recipe', 'loot', 'advancement', 'other'];
+
+  // The dialog is mounted fresh each time, so the starting tab is read once on purpose.
+  // svelte-ignore state_referenced_locally
+  let kind = $state<PickKind>(initial);
   let tagRegistry = $state('minecraft:item');
+  let otherRegistry = $state('minecraft:mob_effect');
+  let registries = $state<RegistryInfo[]>([]);
   let query = $state('');
   let rows = $state<Row[]>([]);
+  /** Tag → members of the registry the rows come from, for #tag in the search. */
+  let tagIndex = $state(new Map<string, Set<string>>());
+  let modFilter = $state('');
   let loading = $state(false);
   let failed = $state(false);
   let active = $state(0);
   let input: HTMLInputElement | undefined = $state();
   let list: HTMLUListElement | undefined = $state();
 
-  // Each kind is loaded when first shown; the dump cache keeps it for the next time.
+  loadRegistries()
+    .then((all) => (registries = all))
+    .catch(() => {});
+  const withTags = $derived(registries.filter((r) => r.tags > 0));
+  const prefix = $derived<Pick['prefix']>(kind === 'tag' ? '#' : kind === 'mod' ? '@' : '');
+
+  // Each list is loaded when first shown; the dump cache keeps it for the next time.
   $effect(() => {
     const current = kind;
     const tags = tagRegistry;
+    const other = otherRegistry;
     loading = true;
     failed = false;
-    load(current, tags)
+    load(current, tags, other)
       .then((result) => {
-        if (current === kind && tags === tagRegistry) rows = result;
+        if (current === kind && tags === tagRegistry && other === otherRegistry) {
+          rows = result.rows;
+          tagIndex = result.tags;
+        }
       })
       .catch(() => (failed = true))
       .finally(() => (loading = false));
   });
 
-  async function load(which: PickKind, tags: string): Promise<Row[]> {
-    if (which === 'recipe') {
-      return (await loadRecipeIds()).map((r) => ({ id: r.id, detail: r.type }));
-    }
+  const indexOf = (contents: { tags: { id: string; values: string[] }[] }) =>
+    new Map(contents.tags.map((tag) => [tag.id, new Set(tag.values)]));
+
+  async function load(which: PickKind, tags: string, other: string): Promise<{ rows: Row[]; tags: Map<string, Set<string>> }> {
+    const none = new Map<string, Set<string>>();
+    if (which === 'recipe') return recipeRows();
+    if (which === 'loot') return { rows: (await loadDataIds()).lootTables.map((id) => row(id)), tags: none };
+    if (which === 'advancement') return { rows: (await loadDataIds()).advancements.map((id) => row(id)), tags: none };
+    if (which === 'mod') return { rows: await modRows(), tags: none };
     if (which === 'tag') {
       const contents = await loadRegistry(tags);
       const icons = new Map(contents.entries.map((e) => [e.id, e.icon]));
-      return contents.tags.map((tag) => ({
-        id: tag.id,
-        detail: t('picker.tagSize', { count: String(tag.values.length) }),
-        // The first member with a picture stands for the tag.
-        icon: tag.values.map((v) => icons.get(v)).find((icon) => icon),
-      }));
+      return {
+        rows: contents.tags.map((tag) =>
+          row(tag.id, {
+            detail: t('picker.size', { count: String(tag.values.length) }),
+            // The first member with a picture stands for the tag.
+            icon: tag.values.map((v) => icons.get(v)).find((icon) => icon),
+            // Its members count for #tag and @mod in the search.
+            members: [...tag.values],
+            mods: [namespace(tag.id), ...new Set(tag.values.map(namespace))],
+          }),
+        ),
+        tags: indexOf(contents),
+      };
     }
-    const contents = await loadRegistry(REGISTRY[which]);
-    return contents.entries.map((e) => ({ id: e.id, name: e.name, icon: e.icon }));
+    const contents = await loadRegistry(which === 'other' ? other : REGISTRY[which]);
+    return { rows: contents.entries.map((e) => row(e.id, { name: e.name, icon: e.icon })), tags: indexOf(contents) };
   }
 
-  const matches = $derived.by(() => {
-    const q = query.trim().toLowerCase().replace(/^#/, '');
-    if (!q) return rows;
-    const words = q.split(/\s+/);
-    return rows.filter((row) => {
-      const text = `${row.id} ${row.name ?? ''}`.toLowerCase();
-      return words.every((word) => text.includes(word));
+  /** Recipes show what they make and from what, and are found by their result too. */
+  async function recipeRows(): Promise<{ rows: Row[]; tags: Map<string, Set<string>> }> {
+    const [recipes, items] = await Promise.all([loadRecipeIds(), loadRegistry('minecraft:item')]);
+    const byId = new Map(items.entries.map((e) => [e.id, e]));
+    const result = recipes.map((r) => {
+      const output = r.output ? byId.get(r.output) : undefined;
+      const amount = r.count && r.count > 1 ? `${r.count}× ` : '';
+      const name = output ? `${amount}${output.name ?? output.id}` : undefined;
+      return row(r.id, {
+        name,
+        icon: output?.icon,
+        detail: r.type?.replace(/^minecraft:/, ''),
+        inputs: (r.inputs ?? []).map((input) => (input ? byId.get(input)?.icon : undefined)),
+        mods: [namespace(r.id), ...(r.output ? [namespace(r.output)] : [])],
+        members: r.output ? [r.output] : [],
+        text: `${r.id} ${r.output ?? ''} ${name ?? ''}`.toLowerCase(),
+      });
     });
+    return { rows: result, tags: indexOf(items) };
+  }
+
+  /** Every mod with items, for '@mod': all items of that mod in one ingredient. */
+  async function modRows(): Promise<Row[]> {
+    const items = await loadRegistry('minecraft:item');
+    const mods = new Map<string, { count: number; icon?: string }>();
+    for (const entry of items.entries) {
+      const mod = entry.id.split(':')[0];
+      const known = mods.get(mod) ?? { count: 0, icon: entry.icon };
+      known.count++;
+      mods.set(mod, known);
+    }
+    return [...mods.entries()].map(([id, m]) =>
+      row(id, { icon: m.icon, detail: t('picker.size', { count: String(m.count) }), mods: [id] }),
+    );
+  }
+
+  /** Mods in the current list, for the filter dropdown, with how many rows each has. */
+  const mods = $derived.by(() => {
+    const counts = new Map<string, number>();
+    for (const r of rows) counts.set(r.mods[0], (counts.get(r.mods[0]) ?? 0) + 1);
+    return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  });
+
+  const matches = $derived.by(() => {
+    const parsed = parseQuery(query);
+    if (modFilter) parsed.mods.push(modFilter);
+    if (parsed.mods.length === 0 && parsed.tags.length === 0 && parsed.words.length === 0) return rows;
+    return rows.filter((r) => matchesQuery(r, parsed, tagIndex));
   });
   const shown = $derived(matches.slice(0, LIMIT));
 
   $effect(() => {
-    // A new search or kind starts at the top.
+    // A new search or list starts at the top.
     void query;
     void kind;
+    void tagRegistry;
+    void otherRegistry;
+    void modFilter;
     active = 0;
   });
 
@@ -110,7 +200,7 @@
   });
 
   function choose(row: Row | undefined) {
-    if (row) onpick({ id: row.id, tag: kind === 'tag' });
+    if (row) onpick({ id: row.id, prefix });
   }
 
   function keydown(event: KeyboardEvent) {
@@ -125,7 +215,7 @@
       event.preventDefault();
       active = Math.max(active - 1, 0);
       scrollToActive();
-    } else if (event.key === 'Enter') {
+    } else if (event.key === 'Enter' && event.target === input) {
       event.preventDefault();
       choose(shown[active]);
     }
@@ -134,8 +224,6 @@
   function scrollToActive() {
     queueMicrotask(() => list?.children[active]?.scrollIntoView({ block: 'nearest' }));
   }
-
-  const KINDS: PickKind[] = ['item', 'block', 'fluid', 'entity', 'tag', 'recipe'];
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -148,16 +236,32 @@
         </button>
       {/each}
     </div>
-    {#if kind === 'tag'}
-      <div class="kinds sub" role="group" aria-label={t('picker.tagOf')}>
-        {#each TAG_REGISTRIES as registry (registry)}
-          <button class="kind small" class:on={tagRegistry === registry} onclick={() => ((tagRegistry = registry), input?.focus())}>
-            {t(`picker.kind.${REGISTRY_KIND[registry]}` as const)}
-          </button>
-        {/each}
-      </div>
+    {#if kind === 'tag' || kind === 'other'}
+      <label class="registry">
+        {kind === 'tag' ? t('picker.tagOf') : t('picker.registry')}
+        {#if kind === 'tag'}
+          <select bind:value={tagRegistry}>
+            {#each withTags as r (r.name)}<option value={r.name}>{r.name} ({r.tags})</option>{/each}
+          </select>
+        {:else}
+          <select bind:value={otherRegistry}>
+            {#each registries as r (r.name)}<option value={r.name}>{r.name} ({r.entries})</option>{/each}
+          </select>
+        {/if}
+      </label>
     {/if}
-    <input bind:this={input} bind:value={query} class="search" placeholder={t('picker.search')} spellcheck="false" autocomplete="off" />
+    {#if kind === 'mod'}
+      <p class="muted top">{t('picker.modHint')}</p>
+    {/if}
+    <div class="searchbar">
+      <input bind:this={input} bind:value={query} class="search" placeholder={t('picker.search')} spellcheck="false" autocomplete="off" />
+      {#if kind !== 'mod'}
+        <select class="modfilter" bind:value={modFilter} aria-label={t('picker.modFilter')}>
+          <option value="">{t('picker.allMods')}</option>
+          {#each mods as [mod, count] (mod)}<option value={mod}>{mod} ({count})</option>{/each}
+        </select>
+      {/if}
+    </div>
 
     {#if loading && rows.length === 0}
       <p class="muted">{t('picker.loading')}</p>
@@ -173,8 +277,15 @@
               {:else}
                 <span class="noicon"></span>
               {/if}
-              <span class="id">{kind === 'tag' ? '#' : ''}{row.id}</span>
+              <span class="id">{prefix}{row.id}</span>
               {#if row.name}<span class="name">{row.name}</span>{/if}
+              {#if row.inputs && row.inputs.length > 0}
+                <span class="inputs" aria-hidden="true">
+                  {#each row.inputs.slice(0, 9) as input, n (n)}
+                    {#if input}<img src={itemIcon(input)} alt="" width="16" height="16" loading="lazy" />{:else}<span class="slot"></span>{/if}
+                  {/each}
+                </span>
+              {/if}
               {#if row.detail}<span class="detail">{row.detail}</span>{/if}
             </button>
           </li>
@@ -190,7 +301,6 @@
   </div>
 </div>
 
-
 <style>
   .backdrop {
     position: fixed;
@@ -202,7 +312,7 @@
     z-index: 30;
   }
   .picker {
-    width: min(640px, calc(100vw - 32px));
+    width: min(720px, calc(100vw - 32px));
     max-height: 78vh;
     display: flex;
     flex-direction: column;
@@ -218,22 +328,55 @@
     gap: 4px;
     margin-bottom: 8px;
   }
-  .kinds.sub {
-    margin-top: -4px;
-  }
   .kind {
     background: none;
     color: var(--muted);
     border: 1px solid var(--border);
   }
-  .kind.small {
-    font-size: 12px;
-    padding: 2px 8px;
-  }
   .kind.on {
     color: var(--text);
     border-color: var(--accent);
     background: #0e639c55;
+  }
+  .registry {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  select {
+    flex: 1;
+    font: inherit;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 4px;
+  }
+  .searchbar {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .searchbar .search {
+    flex: 1;
+    margin-bottom: 0;
+  }
+  .modfilter {
+    flex: 0 0 auto;
+    max-width: 40%;
+  }
+  .inputs {
+    display: flex;
+    gap: 1px;
+    flex: none;
+  }
+  .inputs img,
+  .slot {
+    width: 16px;
+    height: 16px;
   }
   .search {
     box-sizing: border-box;
@@ -299,5 +442,8 @@
     color: var(--muted);
     font-size: 12px;
     margin: 6px 0 0;
+  }
+  .muted.top {
+    margin: 0 0 8px;
   }
 </style>

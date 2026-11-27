@@ -1,5 +1,6 @@
 package net.bananemdnsa.kjseditor.dump;
 
+import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.Registry;
@@ -14,6 +15,9 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.Fluid;
@@ -50,10 +54,42 @@ public final class RegistryDump {
     public record Contents(String name, List<Entry> entries, List<Tag> tags) {
     }
 
-    public record RecipeId(String id, String type) {
+    /**
+     * @param output the item it makes, where the recipe has a fixed one
+     * @param count  how many of it
+     * @param inputs one item per ingredient (the first that matches), to show what it is made of;
+     *               null where an ingredient matches nothing
+     */
+    public record RecipeId(String id, String type, String output, int count, List<String> inputs) {
     }
 
     public record RecipeIds(List<RecipeId> recipes) {
+    }
+
+    /**
+     * Ids of data that datapacks load but that are no registry scripts see as one: loot tables
+     * (for loot modifications), predicates, item modifiers and advancements.
+     */
+    public record DataIds(List<String> lootTables, List<String> predicates, List<String> itemModifiers,
+                          List<String> advancements) {
+    }
+
+    public static DataIds dataIds(MinecraftServer server) throws Exception {
+        return server.submit(() -> {
+            var reloadable = server.reloadableRegistries();
+            List<String> advancements = new ArrayList<>();
+            for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
+                advancements.add(holder.id().toString());
+            }
+            advancements.sort(null);
+            return new DataIds(sorted(reloadable.getKeys(Registries.LOOT_TABLE)),
+                    sorted(reloadable.getKeys(Registries.PREDICATE)), sorted(reloadable.getKeys(Registries.ITEM_MODIFIER)),
+                    advancements);
+        }).get(30, TimeUnit.SECONDS);
+    }
+
+    private static List<String> sorted(java.util.Collection<ResourceLocation> ids) {
+        return ids.stream().map(ResourceLocation::toString).sorted().toList();
     }
 
     public static Index index(MinecraftServer server) throws Exception {
@@ -108,9 +144,25 @@ public final class RegistryDump {
         return server.submit(() -> {
             List<RecipeId> list = new ArrayList<>();
             for (RecipeHolder<?> holder : server.getRecipeManager().getRecipes()) {
-                ResourceLocation type = server.registryAccess().registryOrThrow(Registries.RECIPE_TYPE)
-                        .getKey(holder.value().getType());
-                list.add(new RecipeId(holder.id().toString(), type == null ? null : type.toString()));
+                Recipe<?> recipe = holder.value();
+                ResourceLocation type = server.registryAccess().registryOrThrow(Registries.RECIPE_TYPE).getKey(recipe.getType());
+                String output = null;
+                int count = 0;
+                List<String> inputs = new ArrayList<>();
+                try {
+                    ItemStack result = recipe.getResultItem(server.registryAccess());
+                    if (!result.isEmpty()) {
+                        output = BuiltInRegistries.ITEM.getKey(result.getItem()).toString();
+                        count = result.getCount();
+                    }
+                    for (Ingredient ingredient : recipe.getIngredients()) {
+                        ItemStack[] items = ingredient.getItems();
+                        inputs.add(items.length == 0 ? null : BuiltInRegistries.ITEM.getKey(items[0].getItem()).toString());
+                    }
+                } catch (RuntimeException e) {
+                    // Special recipes (map cloning, dyeing ...) have no fixed result or ingredients.
+                }
+                list.add(new RecipeId(holder.id().toString(), type == null ? null : type.toString(), output, count, inputs));
             }
             list.sort(Comparator.comparing(RecipeId::id));
             return new RecipeIds(list);

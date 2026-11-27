@@ -245,6 +245,11 @@ public final class EditorApi {
                     return contents;
                 }, request.header("If-None-Match"));
             }
+            case "GET /api/dump/data-ids" -> {
+                requireWikiOrRead(caller);
+                return dumps.respond("data-ids", () -> onServer(() -> RegistryDump.dataIds(server)),
+                        request.header("If-None-Match"));
+            }
             case "GET /api/dump/recipe-ids" -> {
                 requireWikiOrRead(caller);
                 return dumps.respond("recipe-ids", () -> onServer(() -> RegistryDump.recipeIds(server)),
@@ -275,6 +280,7 @@ public final class EditorApi {
                 // A reload replaces recipe schemas, recipes and tags.
                 dumps.forget("recipes");
                 dumps.forget("recipe-ids");
+                dumps.forget("data-ids");
                 dumps.forgetPrefix("registry:");
                 dumps.forget("typings:server");
                 return json(problems());

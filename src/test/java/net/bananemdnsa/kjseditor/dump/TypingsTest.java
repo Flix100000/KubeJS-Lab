@@ -144,6 +144,10 @@ class TypingsTest {
         assertFalse(server.contains("declare const ServerEvents"), "the group namespace replaces the binding");
         assertTrue(server.contains("function recipes(handler: (event: $J.net.bananemdnsa.kjseditor.dump.TypingsTest$Stack) => void): void;"), server);
         assertTrue(server.contains("function tick(target: string, handler: (event: any) => void): void;"), server);
+        assertEquals("$BlockId", Typings.targetType("net.minecraft.resources.ResourceKey<net.minecraft.world.level.block.Block>"));
+        assertEquals("$EntityId", Typings.targetType("net.minecraft.resources.ResourceKey<net.minecraft.world.entity.EntityType<?>>"));
+        assertEquals("$Id", Typings.targetType("net.minecraft.resources.ResourceLocation"));
+        assertTrue(server.contains("type $BlockId = string;"), server);
         assertTrue(server.contains("function tick(handler: (event: any) => void): void;"), "optional target");
         assertFalse(server.contains("startupOnly"), server);
         assertFalse(server.contains("ClientOnly"), server);

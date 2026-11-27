@@ -142,8 +142,12 @@ export const loadRecipes = () => load<{ namespaces: RecipeNamespace[] }>('recipe
 export const loadWrappers = () => load<{ wrappers: Wrapper[] }>('wrappers').then((d) => d.wrappers);
 export const loadRegistries = () => load<{ registries: RegistryInfo[] }>('registries').then((d) => d.registries);
 export const loadRegistry = (name: string) => load<RegistryContents>(`registry?name=${encodeURIComponent(name)}`);
+export const loadDataIds = () =>
+  load<{ lootTables: string[]; predicates: string[]; itemModifiers: string[]; advancements: string[] }>('data-ids');
 export const loadRecipeIds = () =>
-  load<{ recipes: { id: string; type?: string }[] }>('recipe-ids').then((d) => d.recipes);
+  load<{ recipes: { id: string; type?: string; output?: string; count?: number; inputs?: (string | null)[] }[] }>(
+    'recipe-ids',
+  ).then((d) => d.recipes);
 
 /** Loads the class a full name points at, from its package. */
 export async function loadClass(fullName: string): Promise<ClassEntry | undefined> {

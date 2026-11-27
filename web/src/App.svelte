@@ -31,8 +31,9 @@
   import { openEditor, openWiki, route } from './lib/wiki/route.svelte';
   import Wiki from './lib/wiki/Wiki.svelte';
   import HistoryPanel from './lib/HistoryPanel.svelte';
-  import { insertId, registerIdCompletion } from './lib/ids';
-  import Picker from './lib/Picker.svelte';
+  import { expectedKind } from './lib/context';
+  import { insertId, registerIdCompletion, stringAt } from './lib/ids';
+  import Picker, { pickKindFor, type PickKind } from './lib/Picker.svelte';
   import ProblemsPanel from './lib/ProblemsPanel.svelte';
   import TrashDialog from './lib/TrashDialog.svelte';
   import { formatTime, locale, t, toggleLang } from './lib/i18n.svelte';
@@ -80,6 +81,21 @@
   let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
   let historyOpen = $state(false);
   let pickerOpen = $state(false);
+  let pickerKind = $state<PickKind>('item');
+
+  /** Opens the picker on the list that fits where the cursor is, e.g. blocks in BlockEvents.broken(''). */
+  async function openPicker() {
+    if (!editor || readOnly) return;
+    const model = editor.getModel();
+    const position = editor.getPosition();
+    let kind = null;
+    if (model && position) {
+      const string = stringAt(model.getLineContent(position.lineNumber), position.column);
+      kind = await expectedKind(model, position, string?.start);
+    }
+    pickerKind = pickKindFor(kind);
+    pickerOpen = true;
+  }
   let trashOpen = $state(false);
   let me = $state<Me | null>(null);
   const wikiAllowed = $derived(me !== null && (me.wiki || me.read));
@@ -554,6 +570,8 @@
       minimap: { enabled: false },
       fontSize: 14,
       tabSize: 2,
+      // Ids live in strings, so suggestions there should come up while typing, not only on Ctrl+Space.
+      quickSuggestions: { other: true, comments: false, strings: true },
     });
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, save);
     // Ctrl+Alt+I: Ctrl+Shift+I would open the browser's developer tools instead.
@@ -564,7 +582,7 @@
       contextMenuGroupId: 'navigation',
       contextMenuOrder: 0,
       run: () => {
-        if (!readOnly) pickerOpen = true;
+        openPicker();
       },
     });
     registerIdCompletion();
@@ -640,7 +658,7 @@
     </span>
     {#if me}<span class="user" title={t('user.title', { name: me.name })}>{me.name}</span>{/if}
     {#if !inWiki}
-      <button class="quiet" onclick={() => (pickerOpen = true)} disabled={!current || readOnly} title="Ctrl+Alt+I">{t('action.insertId')}</button>
+      <button class="quiet" onclick={openPicker} disabled={!current || readOnly} title="Ctrl+Alt+I">{t('action.insertId')}</button>
       <button onclick={save} disabled={!current || busy || readOnly || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
       <button class:active={historyOpen} onclick={() => (historyOpen = !historyOpen)} disabled={!current}>{t('action.history')}</button>
     {/if}
@@ -727,6 +745,7 @@
 {/if}
 {#if pickerOpen}
   <Picker
+    initial={pickerKind}
     onpick={(pick) => {
       pickerOpen = false;
       if (editor) insertId(editor, pick);
