@@ -99,6 +99,8 @@ public final class ClassDump {
             }
         }
         bindings.sort(Comparator.comparing(Binding::name));
+        // What registry events create (item and block builders), for the startup forms.
+        roots.addAll(BuilderDump.builderClasses());
 
         Map<String, String> modules = new LinkedHashMap<>();
         for (IModFileInfo file : ModList.get().getModFiles()) {

@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import net.bananemdnsa.kjseditor.EditorPermissions;
 import net.bananemdnsa.kjseditor.KjsEditor;
+import net.bananemdnsa.kjseditor.dump.BuilderDump;
 import net.bananemdnsa.kjseditor.dump.ClassDump;
 import net.bananemdnsa.kjseditor.dump.ClassReflector;
 import net.bananemdnsa.kjseditor.dump.DumpCache;
@@ -247,6 +248,10 @@ public final class EditorApi {
                 requireWikiOrRead(caller);
                 return dumps.respond("wrappers", RecipeDump::wrappers, request.header("If-None-Match"));
             }
+            case "GET /api/dump/builders" -> {
+                requireWikiOrRead(caller);
+                return dumps.respond("builders", BuilderDump::builders, request.header("If-None-Match"));
+            }
             case "GET /api/dump/registries" -> {
                 requireWikiOrRead(caller);
                 return dumps.respond("registries", () -> onServer(() -> RegistryDump.index(server)),
@@ -290,7 +295,9 @@ public final class EditorApi {
                         // event.recipes only exists in server scripts.
                         type.equals("server") ? onServer(() -> RecipeDump.recipes(server)) : null,
                         RecipeDump.wrappers().wrappers().stream().map(RecipeDump.Wrapper::type)
-                                .collect(java.util.stream.Collectors.toSet())), request.header("If-None-Match"));
+                                .collect(java.util.stream.Collectors.toSet()),
+                        // Registry events only exist in startup scripts.
+                        type.equals("startup") ? BuilderDump.builders() : null), request.header("If-None-Match"));
             }
             case "POST /api/reload" -> {
                 if (!caller.access().reload()) {

@@ -1,0 +1,312 @@
+<script lang="ts" module>
+  import type { BuilderCall } from './model';
+
+  /** What the form opens with. */
+  export interface BuilderFormRequest {
+    /** The object read from the script, or null for a new one. */
+    call: BuilderCall | null;
+    /** The registry of the event around the cursor (fixed), or null to choose one. */
+    registry: string | null;
+    receiver: string;
+    indent: string;
+    /** Whether the result needs a `StartupEvents.registry(...)` around it (no event at the cursor). */
+    wrap: boolean;
+    resolve: (code: string | null) => void;
+  }
+</script>
+
+<script lang="ts">
+  import { t } from '../i18n.svelte';
+  import type { Pick, PickKind } from '../Picker.svelte';
+  import ValueField from '../recipes/ValueField.svelte';
+  import { isEmpty, type Value } from '../recipes/model';
+  import { builderType, type BuilderCatalog } from './catalog';
+  import { COMMON, emptyFieldValue, registryId, writeBuilder, type Field, type FieldValue } from './model';
+
+  interface Props {
+    request: BuilderFormRequest;
+    catalog: BuilderCatalog;
+    pick: (kind: PickKind) => Promise<Pick | null>;
+  }
+
+  let { request, catalog, pick }: Props = $props();
+
+  // Mounted fresh per request: the start values are read once on purpose.
+  // svelte-ignore state_referenced_locally
+  const start = request.call;
+  // svelte-ignore state_referenced_locally
+  const editing = start !== null;
+  // svelte-ignore state_referenced_locally
+  let registry = $state(start?.registry ?? request.registry ?? 'item');
+  let type = $state(start?.type ?? '');
+  let id = $state(start?.id ?? '');
+  let values = $state<Record<string, FieldValue>>(start ? structuredClone($state.snapshot(start.values) as Record<string, FieldValue>) : {});
+  const extra = start?.extra ?? [];
+  let fields = $state<Field[]>([]);
+  let moreOpen = $state(false);
+  let filter = $state('');
+  let idInput: HTMLInputElement | undefined = $state();
+
+  const entry = $derived(catalog.registries.find((r) => r.registry === registryId(registry)));
+  /** Registries as the event names them: `item` for minecraft:item. */
+  const registryName = (full: string) => (full.startsWith('minecraft:') ? full.slice(10) : full);
+  const typeName = (full: string) => (full.startsWith('kubejs:') ? full.slice(7) : full);
+
+  // Fields follow the chosen registry and type; what was filled in stays where the name matches.
+  $effect(() => {
+    const r = registryId(registry);
+    const tp = type;
+    catalog.fields(r, tp).then((list) => {
+      if (registryId(registry) !== r || type !== tp) return;
+      for (const field of list) if (!values[field.name] || values[field.name].kind !== emptyFieldValue(field).kind) values[field.name] = emptyFieldValue(field);
+      fields = list;
+    });
+  });
+  $effect(() => {
+    idInput?.focus();
+  });
+
+  const common = $derived.by(() => {
+    const names = COMMON[registryId(registry)] ?? [];
+    return names.map((name) => fields.find((f) => f.name === name)).filter((f): f is Field => !!f);
+  });
+  const rest = $derived(fields.filter((f) => !common.includes(f)));
+  const restShown = $derived.by(() => {
+    const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
+    // Fields with a value always show, so nothing set is hidden.
+    return rest.filter((f) => words.every((w) => f.name.toLowerCase().includes(w)) || isSetValue(values[f.name]));
+  });
+  const isSetValue = (v: FieldValue | undefined) =>
+    !!v && (v.kind === 'flag' ? v.state !== '' : v.kind === 'choice' ? v.option !== '' : v.values.some((x) => !isEmpty(x)));
+
+  const written = $derived.by(() => {
+    const call: BuilderCall = { registry, receiver: start?.receiver ?? request.receiver, id, type, values, extra };
+    const { code, missing } = writeBuilder(call, fields, request.wrap ? '  ' : request.indent);
+    if (!request.wrap) return { code, missing };
+    return { code: `StartupEvents.registry(${quoteJs(registry)}, ${call.receiver} => {\n  ${code}\n})`, missing };
+  });
+  const quoteJs = (text: string) => `'${text.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+
+  const choiceLabel = (option: string) => option.replace(/SoundType$/, '') || option;
+
+  function apply() {
+    if (written.missing) return;
+    request.resolve(written.code);
+  }
+  const cancel = () => request.resolve(null);
+</script>
+
+{#snippet field(f: Field)}
+  <div class="field">
+    <span class="label">{f.kind === 'choice' ? t('builder.form.sound') : f.name}</span>
+    {#if f.kind === 'flag' && values[f.name]?.kind === 'flag'}
+      {@const v = values[f.name] as { kind: 'flag'; state: '' | 'on' | 'off' }}
+      {#if f.withBoolean}
+        <select bind:value={v.state}>
+          <option value="">{t('recipe.form.unset')}</option>
+          <option value="on">{t('recipe.form.yes')}</option>
+          <option value="off">{t('recipe.form.no')}</option>
+        </select>
+      {:else}
+        <input type="checkbox" checked={v.state === 'on'} onchange={(e) => (v.state = (e.currentTarget as HTMLInputElement).checked ? 'on' : '')} />
+      {/if}
+    {:else if f.kind === 'choice' && values[f.name]?.kind === 'choice'}
+      {@const v = values[f.name] as { kind: 'choice'; option: string }}
+      <select bind:value={v.option}>
+        <option value="">{t('recipe.form.unset')}</option>
+        {#each f.options as option (option)}<option value={option}>{choiceLabel(option)}</option>{/each}
+      </select>
+    {:else if f.kind === 'args' && values[f.name]?.kind === 'args'}
+      {@const v = values[f.name] as { kind: 'args'; values: Value[] }}
+      <span class="params">
+        {#each f.params as param, i (i)}
+          <span class="param" title={param.name}>
+            <ValueField widget={param.widget} bind:value={v.values[i]} {pick} enums={catalog.enums} />
+          </span>
+        {/each}
+      </span>
+    {/if}
+  </div>
+{/snippet}
+
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="backdrop" onmousedown={cancel} onkeydown={(e) => e.key === 'Escape' && cancel()}>
+  <div class="builder-form" role="dialog" aria-modal="true" aria-label={t('builder.form.title')} tabindex="-1" onmousedown={(e) => e.stopPropagation()}>
+    <h2>{editing ? t('builder.form.edit') : t('builder.form.title')}</h2>
+    <div class="head">
+      <label>
+        {t('builder.form.registry')}
+        <select bind:value={registry} disabled={editing || request.registry !== null}>
+          {#each catalog.registries as r (r.registry)}<option value={registryName(r.registry)}>{registryName(r.registry)}</option>{/each}
+          {#if !catalog.registries.some((r) => registryName(r.registry) === registry)}<option value={registry}>{registry}</option>{/if}
+        </select>
+      </label>
+      <label>
+        {t('builder.form.type')}
+        <select bind:value={type}>
+          <option value="">{entry?.defaultType && typeName(entry.defaultType) !== 'default' ? `${typeName(entry.defaultType)} (${t('builder.form.default')})` : t('builder.form.default')}</option>
+          {#each entry?.types.filter((tp) => tp.type !== entry.defaultType) ?? [] as tp (tp.type)}<option value={typeName(tp.type)}>{typeName(tp.type)}</option>{/each}
+          {#if type && entry && !builderType(entry, type)}<option value={type}>{type}</option>{/if}
+        </select>
+      </label>
+      <label class="grow">
+        {t('builder.form.id')}
+        <input bind:this={idInput} bind:value={id} placeholder={t('builder.form.idHint')} spellcheck="false" />
+      </label>
+    </div>
+
+    <div class="fields">
+      {#if fields.length === 0}
+        <p class="muted">{entry ? t('blocks.loading') : t('builder.form.unknownRegistry')}</p>
+      {/if}
+      {#each common as f (f.name)}{@render field(f)}{/each}
+      {#if rest.length}
+        <button type="button" class="quiet more" onclick={() => (moreOpen = !moreOpen)} aria-expanded={moreOpen}>
+          {moreOpen ? '▾' : '▸'} {t('builder.form.more', { count: String(rest.length) })}
+        </button>
+        {#if moreOpen}
+          <input class="filter" bind:value={filter} placeholder={t('builder.form.filter')} spellcheck="false" />
+        {/if}
+        {#each moreOpen ? restShown : rest.filter((f) => isSetValue(values[f.name])) as f (f.name)}{@render field(f)}{/each}
+      {/if}
+      {#if extra.length}
+        <div class="field">
+          <span class="label">{t('recipe.form.extra')}</span>
+          <code class="extra">{extra.join(' ')}</code>
+        </div>
+      {/if}
+    </div>
+
+    <pre class="preview">{written.code}</pre>
+    {#if written.missing}<p class="warn">{t('builder.form.missingId')}</p>{/if}
+    <div class="buttons">
+      <button type="button" class="quiet" onclick={cancel}>{t('dialog.cancel')}</button>
+      <button type="button" onclick={apply} disabled={written.missing}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    display: grid;
+    place-items: start center;
+    padding-top: 6vh;
+    z-index: 25;
+  }
+  .builder-form {
+    width: min(640px, calc(100vw - 32px));
+    max-height: 86vh;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  }
+  h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .head {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .head label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .grow {
+    flex: 1;
+    min-width: 160px;
+  }
+  select,
+  input:not([type='checkbox']) {
+    font: inherit;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 4px 6px;
+  }
+  .grow input,
+  .filter {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  }
+  .fields {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow: auto;
+    padding-right: 4px;
+  }
+  .field {
+    display: grid;
+    grid-template-columns: 150px 1fr;
+    align-items: center;
+    gap: 8px;
+  }
+  .label {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .field input[type='checkbox'] {
+    justify-self: start;
+  }
+  .params {
+    display: flex;
+    gap: 4px;
+    min-width: 0;
+  }
+  .param {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+  }
+  .more {
+    align-self: flex-start;
+    padding: 2px 8px;
+  }
+  .muted {
+    color: var(--muted);
+    margin: 0;
+  }
+  .extra {
+    color: var(--muted);
+    word-break: break-all;
+  }
+  .preview {
+    margin: 0;
+    padding: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 140px;
+    overflow: auto;
+  }
+  .warn {
+    margin: 0;
+    color: var(--error);
+    font-size: 12px;
+  }
+  .buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+</style>

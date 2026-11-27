@@ -78,8 +78,24 @@ public final class Typings {
     public static String generate(String scriptType, Collection<ClassReflector.ClassEntry> classes,
                                   List<ClassDump.Binding> bindings, GameDump.Events events,
                                   RecipeDump.Recipes recipes, Set<String> wrapped) {
-        return new Typings(classes, wrapped).write(scriptType, bindings, events, recipes);
+        return generate(scriptType, classes, bindings, events, recipes, wrapped, null);
     }
+
+    /**
+     * @param builders what registry events create, so {@code event.create('x')} in
+     *                 {@code StartupEvents.registry('item', ...)} is typed as an ItemBuilder; may be null
+     */
+    public static String generate(String scriptType, Collection<ClassReflector.ClassEntry> classes,
+                                  List<ClassDump.Binding> bindings, GameDump.Events events,
+                                  RecipeDump.Recipes recipes, Set<String> wrapped, BuilderDump.Builders builders) {
+        Typings typings = new Typings(classes, wrapped);
+        typings.builders = builders;
+        return typings.write(scriptType, bindings, events, recipes);
+    }
+
+    static final String REGISTRY_EVENT = "dev.latvian.mods.kubejs.registry.RegistryKubeEvent";
+    private static final String BUILDER_BASE = "dev.latvian.mods.kubejs.registry.BuilderBase";
+    private BuilderDump.Builders builders;
 
     private String write(String scriptType, List<ClassDump.Binding> bindings, GameDump.Events events,
                          RecipeDump.Recipes recipes) {
@@ -169,7 +185,11 @@ public final class Typings {
             }
             // Static members cannot use the class's type parameters in TypeScript (nor in Java).
             Set<String> scope = method.isStatic() ? Set.of() : typeParams;
-            String returns = type(method.returns(), scope, false);
+            // A method returning its own class (builders: .displayName('x').hardness(5)) returns
+            // `this`, so a chain keeps the type of the subclass it started with.
+            String returns = !method.isStatic() && isSelfOrAncestor(entry, rawName(method.returns()))
+                    ? "this"
+                    : type(method.returns(), scope, false);
             methods.append("    ").append(method.isStatic() ? "static " : "").append(property(method.name()))
                     .append("(").append(params(method, scope)).append("): ").append(returns).append(";\n");
             String bean = method.property();
@@ -313,6 +333,10 @@ public final class Typings {
                     ? reference(event.eventClass(), Set.of()) : "any";
             String handler = "handler: (event: " + eventType + ") => void";
             String name = identifier(event.name());
+            if (event.target() != null && REGISTRY_EVENT.equals(event.eventClass()) && builders != null
+                    && classes.containsKey(REGISTRY_EVENT)) {
+                writeRegistryOverloads(out, name);
+            }
             if (event.target() != null) {
                 out.append("  function ").append(name).append("(target: ").append(targetType(event.target()))
                         .append(", ").append(handler).append("): void;\n");
@@ -322,6 +346,42 @@ public final class Typings {
             }
         }
         out.append("}\n");
+    }
+
+    /**
+     * One overload per registry KubeJS has builders for: {@code create} returns the builder of the
+     * default type, or of the type named in its second argument, instead of a bare BuilderBase.
+     */
+    private void writeRegistryOverloads(StringBuilder out, String name) {
+        String fallback = classes.containsKey(BUILDER_BASE) ? reference(BUILDER_BASE, Set.of()) : "any";
+        for (BuilderDump.RegistryEntry registry : builders.registries()) {
+            StringBuilder creates = new StringBuilder();
+            for (BuilderDump.TypeEntry type : registry.types()) {
+                if (!classes.containsKey(type.builderClass())) {
+                    continue;
+                }
+                String builder = reference(type.builderClass(), Set.of());
+                if (type.type().equals(registry.defaultType())) {
+                    creates.append("create(id: string): ").append(builder).append("; ");
+                }
+                creates.append("create(id: string, type: ").append(literals(type.type())).append("): ")
+                        .append(builder).append("; ");
+            }
+            if (creates.isEmpty()) {
+                continue;
+            }
+            creates.append("create(id: string, type?: string): ").append(fallback).append("; ");
+            String event = "Omit<" + reference(REGISTRY_EVENT, Set.of()) + ", 'create'> & { " + creates + "}";
+            out.append("  function ").append(name).append("(target: ").append(literals(registry.registry()))
+                    .append(", handler: (event: ").append(event).append(") => void): void;\n");
+        }
+    }
+
+    /** {@code minecraft:item} → {@code 'item' | 'minecraft:item'}: scripts may leave out the namespace. */
+    private static String literals(String id) {
+        String path = id.substring(id.indexOf(':') + 1);
+        boolean shortens = id.startsWith("minecraft:") || id.startsWith("kubejs:");
+        return shortens ? "'" + path + "' | '" + id + "'" : "'" + id + "'";
     }
 
     /** {@code ResourceKey<...Block>} → {@code $BlockId}; anything else that is an id → {@code $Id}. */
@@ -412,6 +472,12 @@ public final class Typings {
         if (lambda != null) {
             forms.add(lambda);
         }
+        // Rhino turns a constant's name into the enum value: .rarity('rare').
+        if (entry.kind().equals("enum")) {
+            for (String constant : entry.enumConstants()) {
+                forms.add("'" + constant.toLowerCase(java.util.Locale.ROOT) + "'");
+            }
+        }
         String joined = String.join(" | ", forms);
         return wrapped.contains(name) ? "$Wrap<" + joined + ">" : joined;
     }
@@ -477,6 +543,31 @@ public final class Typings {
     private String reference(String className, Set<String> typeParams) {
         ClassReflector.ClassEntry entry = classes.get(className);
         return qualified(className) + (entry == null ? "" : typeArguments(entry, List.of()));
+    }
+
+    /**
+     * Whether a class is {@code entry} itself or something it extends: BlockBuilder overrides
+     * displayName() but declares it as returning BuilderBase, and the chain still continues on
+     * the block builder.
+     */
+    private boolean isSelfOrAncestor(ClassReflector.ClassEntry entry, String className) {
+        java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>(List.of(entry.name()));
+        Set<String> seen = new java.util.HashSet<>();
+        while (!queue.isEmpty()) {
+            String name = rawName(queue.poll());
+            if (name.equals(className)) {
+                return true;
+            }
+            ClassReflector.ClassEntry current = classes.get(name);
+            if (current == null || !seen.add(name)) {
+                continue;
+            }
+            if (current.superclass() != null) {
+                queue.add(current.superclass());
+            }
+            queue.addAll(current.interfaces());
+        }
+        return false;
     }
 
     private static String rawName(String type) {

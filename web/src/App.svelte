@@ -28,6 +28,9 @@
   import RecipeForm, { type RecipeFormRequest } from './lib/recipes/RecipeForm.svelte';
   import { loadCatalog, type RecipeCatalog } from './lib/recipes/catalog';
   import { findAt } from './lib/recipes/model';
+  import BuilderForm, { type BuilderFormRequest } from './lib/builders/BuilderForm.svelte';
+  import { loadBuilderCatalog, readBuilderCall, type BuilderCatalog } from './lib/builders/catalog';
+  import { builderAt } from './lib/builders/model';
   import ConflictPanel from './lib/ConflictPanel.svelte';
   import ContextMenu, { type MenuItem } from './lib/ContextMenu.svelte';
   import Dialog, { type DialogRequest } from './lib/Dialog.svelte';
@@ -174,7 +177,7 @@
 
   /** The recipe under the cursor in the form, or a new one at the cursor. */
   async function recipeFormAtCursor() {
-    if (!editor || !recipesAllowed || showBlocks) return;
+    if (!editor || formKind !== 'recipe' || showBlocks) return;
     const model = editor.getModel();
     const position = editor.getPosition();
     if (!model || !position) return;
@@ -219,8 +222,85 @@
   const wikiAllowed = $derived(me !== null && (me.wiki || me.read));
   const inWiki = $derived(route.mode === 'wiki' && wikiAllowed);
   const readOnly = $derived(current !== null && !canWrite(me, current));
-  /** The recipe form works in server scripts, where recipes are. */
-  const recipesAllowed = $derived(current !== null && current.endsWith('.js') && scriptTypeOf(current) === 'server' && !readOnly);
+  /** Forms: recipes in server scripts, items and blocks in startup scripts. */
+  const formKind = $derived(
+    current === null || !current.endsWith('.js') || readOnly ? null : scriptTypeOf(current) === 'server' ? 'recipe' : scriptTypeOf(current) === 'startup' ? 'builder' : null,
+  );
+  let builderForm = $state<{ request: BuilderFormRequest; catalog: BuilderCatalog } | null>(null);
+  function showBuilderForm(catalog: BuilderCatalog, request: Omit<BuilderFormRequest, 'resolve'>): Promise<string | null> {
+    return new Promise((resolve) => {
+      builderForm = {
+        catalog,
+        request: {
+          ...request,
+          resolve: (result) => {
+            builderForm = null;
+            resolve(result);
+          },
+        },
+      };
+    });
+  }
+
+  /** The item or block under the cursor in the form, or a new one at the cursor. */
+  async function builderFormAtCursor() {
+    if (!editor || formKind !== 'builder' || showBlocks) return;
+    const model = editor.getModel();
+    const position = editor.getPosition();
+    if (!model || !position) return;
+    try {
+      const catalog = await loadBuilderCatalog();
+      const source = model.getValue();
+      const spot = builderAt(source, model.getOffsetAt(position));
+      const call = spot.found ? await readBuilderCall(catalog, spot.found.expression, source, spot.found.registry) : null;
+      const line = spot.found ? model.getPositionAt(spot.found.start).lineNumber : position.lineNumber;
+      const indent = spot.found ? model.getLineContent(line).match(/^\s*/)![0] : indentAt(model, line);
+      const code = await showBuilderForm(catalog, {
+        call,
+        registry: spot.event?.registry ?? null,
+        receiver: spot.event?.receiver ?? 'event',
+        indent,
+        wrap: !spot.event,
+      });
+      if (code === null || model.isDisposed()) return;
+      if (spot.found && call) {
+        const startAt = model.getPositionAt(spot.found.start);
+        const endAt = model.getPositionAt(spot.found.end);
+        editor.executeEdits('builder-form', [{ range: new monaco.Range(startAt.lineNumber, startAt.column, endAt.lineNumber, endAt.column), text: code }]);
+      } else {
+        const text = model.getLineContent(line);
+        const range = new monaco.Range(line, 1, line, text.length + 1);
+        const indented = code.split('\n').join(`\n${indent}`);
+        editor.executeEdits('builder-form', [{ range, text: text.trim() === '' ? `${indent}${indented}` : `${text}\n${indent}${indented}` }]);
+      }
+      editor.pushUndoStop();
+      editor.focus();
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  function formAtCursor() {
+    if (formKind === 'recipe') recipeFormAtCursor();
+    else if (formKind === 'builder') builderFormAtCursor();
+  }
+
+  /** The block view's "edit as form": a recipe or a create call, by the kind of script. */
+  async function openForm(code: string, receiver: string, target: string | null): Promise<string | null> {
+    if (formKind !== 'builder') return openRecipeForm(code, receiver, '');
+    const catalog = await loadBuilderCatalog();
+    const registry = target || 'item';
+    const head = `StartupEvents.registry('${registry.replace(/'/g, '')}', ${receiver} => {\n`;
+    const source = `${head}${code}\n})`;
+    const spot = builderAt(source, head.length + 1);
+    const call = spot.found ? await readBuilderCall(catalog, spot.found.expression, source, registry) : null;
+    if (!call) {
+      status = { error: true, text: t('builder.form.notBuilder') };
+      return null;
+    }
+    return showBuilderForm(catalog, { call, registry, receiver, indent: '', wrap: false });
+  }
+
   let problems = $state<ScriptProblem[]>([]);
   /** Files saved since KubeJS last reported: its findings there may no longer hold. */
   const stale = new SvelteSet<string>();
@@ -823,12 +903,12 @@
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyS, saveAndReload);
     editor.addAction({
       id: 'kjseditor.recipeForm',
-      label: t('action.recipeForm.title'),
+      label: t('action.form.title'),
       keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Alt | monaco.KeyCode.KeyR],
       contextMenuGroupId: 'navigation',
       contextMenuOrder: 0.5,
       run: () => {
-        recipeFormAtCursor();
+        formAtCursor();
       },
     });
     // Ctrl+Alt+I: Ctrl+Shift+I would open the browser's developer tools instead.
@@ -921,7 +1001,7 @@
       <button class="quiet" class:active={showBlocks} onclick={toggleBlocks} disabled={!canShowBlocks(current) || readOnly} title={t('action.blocks.title')}>
         {showBlocks ? t('action.code') : t('action.blocks')}
       </button>
-      <button class="quiet" onclick={recipeFormAtCursor} disabled={!recipesAllowed || showBlocks} title={t('action.recipeForm.title')}>{t('action.recipeForm')}</button>
+      <button class="quiet" onclick={formAtCursor} disabled={formKind === null || showBlocks} title={t('action.form.title')}>{t('action.form')}</button>
       <button class="quiet" onclick={openPicker} disabled={!current || readOnly} title="Ctrl+Alt+I">{t('action.insertId')}</button>
       <button onclick={save} disabled={!current || busy || readOnly || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
       <button class:active={historyOpen} onclick={() => (historyOpen = !historyOpen)} disabled={!current}>{t('action.history')}</button>
@@ -996,7 +1076,7 @@
           model={openFiles.get(current)!.model}
           ask={(message, value) => ask({ title: t('blocks.dialog.title'), message, value, confirmLabel: t('blocks.dialog.ok') })}
           pick={pickFor}
-          recipeForm={(code, receiver) => openRecipeForm(code, receiver, '')}
+          recipeForm={openForm}
           onsave={save}
           onpickid={openPicker}
           onerror={showError}
@@ -1047,6 +1127,9 @@
 {/if}
 {#if recipeForm}
   <RecipeForm request={recipeForm.request} catalog={recipeForm.catalog} pick={pickFor} />
+{/if}
+{#if builderForm}
+  <BuilderForm request={builderForm.request} catalog={builderForm.catalog} pick={pickFor} />
 {/if}
 {#if pickerOpen}
   <Picker

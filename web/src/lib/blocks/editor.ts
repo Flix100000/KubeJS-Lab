@@ -23,6 +23,17 @@ let ready = false;
 /** Code that looks like a recipe call: event.recipes.<mod>.<type>(...) or a shortcut like event.shaped(...). */
 const RECIPE_CALL = /^\s*[A-Za-z_$][\w$]*\.(recipes\.[\w$]+\.[\w$]+|[\w$]+)\s*\(/;
 
+/** The text target of the event block around a block, e.g. `item` in StartupEvents.registry('item', ...). */
+function eventTarget(block: Blockly.Block): string | null {
+  for (let parent = block.getSurroundParent(); parent; parent = parent.getSurroundParent()) {
+    if (parent.type !== EVENT) continue;
+    const target = parent.getInputTargetBlock('TARGET');
+    const value = target?.getField('TEXT') ? target.getFieldValue('TEXT') : target?.getField('ID') ? target.getFieldValue('ID') : null;
+    return typeof value === 'string' && value ? value : null;
+  }
+  return null;
+}
+
 /** The parameter name of the event block around a block, `event` if there is none. */
 function eventParam(block: Blockly.Block): string {
   for (let parent = block.getSurroundParent(); parent; parent = parent.getSurroundParent()) {
@@ -47,7 +58,7 @@ function setUp() {
         text: t('blocks.menu.recipeForm'),
         enabled: true,
         callback: async () => {
-          const next = await api.recipeForm!(text, eventParam(this));
+          const next = await api.recipeForm!(text, eventParam(this), eventTarget(this));
           if (next !== null && !this.isDisposed()) this.setFieldValue(next, 'CODE');
         },
       });
@@ -315,7 +326,7 @@ export function createBlockEditor(
     const generated = javascriptGenerator.blockToCode(block, true);
     const code = (Array.isArray(generated) ? generated[0] : generated).trim();
     const receiver = (block.getInputTargetBlock('OBJ') as StatefulBlock<{ name: string }> | null)?.kjs?.name ?? 'event';
-    const next = await api.recipeForm(code, receiver);
+    const next = await api.recipeForm(code, receiver, eventTarget(block));
     if (next === null || block.isDisposed()) return;
     // Read back like a file: inside a recipes event, so the call maps to a block again.
     const read = await codeToBlocks(`ServerEvents.recipes(${receiver} => {\n${next}\n})\n`, api);

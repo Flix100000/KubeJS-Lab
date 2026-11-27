@@ -12,7 +12,7 @@ import { t } from '../i18n.svelte';
 import type { Pick, PickKind } from '../Picker.svelte';
 import { targetKind } from '../wiki/examples';
 import {
-  loadClass,
+  methodsOf,
   loadClassIndex,
   loadEvents,
   loadRecipes,
@@ -44,8 +44,11 @@ export interface ApiContext {
   bindings: Binding[];
   /** Opens the app's picker; resolves with the choice, or null if it was closed. */
   pick: (kind: PickKind) => Promise<Pick | null>;
-  /** Opens the recipe form for a recipe's code (server scripts only). */
-  recipeForm?: (code: string, receiver: string) => Promise<string | null>;
+  /**
+   * Opens the form for a recipe (server scripts) or a `create` call (startup scripts). `target` is
+   * the first argument of the event around it, e.g. `item` for StartupEvents.registry('item', ...).
+   */
+  recipeForm?: (code: string, receiver: string, target: string | null) => Promise<string | null>;
   /** Set by the block editor: edits a recipe block with the form. */
   editRecipe?: (block: Blockly.Block) => void;
 }
@@ -113,35 +116,6 @@ export interface CallState {
   value: boolean;
   /** What the call goes to when nothing is plugged in, e.g. `event` or `console`. */
   receiver: string;
-}
-
-const OBJECT_METHODS = new Set(['equals', 'hashCode', 'toString', 'getClass', 'wait', 'notify', 'notifyAll']);
-
-/** Methods of a class and everything it extends, grouped by name; instance or static ones. */
-async function methodsOf(className: string, statics: boolean): Promise<{ owner: string; methods: Map<string, MethodEntry[]> }> {
-  const methods = new Map<string, MethodEntry[]>();
-  const seen = new Set<string>();
-  const queue = [className];
-  while (queue.length > 0) {
-    const name = queue.shift()!.replace(/<.*$/, '');
-    if (seen.has(name) || name === 'java.lang.Object') continue;
-    seen.add(name);
-    const entry = await loadClass(name).catch(() => undefined);
-    if (!entry) continue;
-    for (const method of entry.methods) {
-      if (method.isStatic !== statics || OBJECT_METHODS.has(method.name)) continue;
-      const list = methods.get(method.name) ?? [];
-      const signature = method.params.map((p) => p.type).join(',');
-      if (!list.some((m) => m.params.map((p) => p.type).join(',') === signature)) list.push(method);
-      methods.set(method.name, list);
-    }
-    // Static methods belong to the class itself; instance ones are inherited.
-    if (!statics) {
-      if (entry.superclass) queue.push(entry.superclass);
-      queue.push(...entry.interfaces);
-    }
-  }
-  return { owner: shortName(className), methods: new Map([...methods.entries()].sort(([a], [b]) => a.localeCompare(b))) };
 }
 
 /** Getters read as values; everything else is something the script does. */

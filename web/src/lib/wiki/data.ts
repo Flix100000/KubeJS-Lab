@@ -146,6 +146,13 @@ export const loadRegistries = () => load<{ registries: RegistryInfo[] }>('regist
 export const loadRegistry = (name: string) => load<RegistryContents>(`registry?name=${encodeURIComponent(name)}`);
 export const loadDataIds = () =>
   load<{ lootTables: string[]; predicates: string[]; itemModifiers: string[]; advancements: string[] }>('data-ids');
+export interface BuilderRegistry {
+  registry: string;
+  defaultType: string | null;
+  types: { type: string; builderClass: string }[];
+}
+/** What startup registry events can create: per registry the builder types and their classes. */
+export const loadBuilders = () => load<{ registries: BuilderRegistry[] }>('builders').then((d) => d.registries);
 export const loadRecipeIds = () =>
   load<{ recipes: { id: string; type?: string; output?: string; count?: number; inputs?: (string | null)[] }[] }>(
     'recipe-ids',
@@ -157,6 +164,35 @@ export async function loadClass(fullName: string): Promise<ClassEntry | undefine
   const pkg = index.packages.find((p) => fullName.startsWith(`${p.name}.`) && p.classes.includes(fullName.slice(p.name.length + 1)));
   if (!pkg) return undefined;
   return (await loadPackage(pkg.name)).find((c) => c.name === fullName);
+}
+
+const OBJECT_METHODS = new Set(['equals', 'hashCode', 'toString', 'getClass', 'wait', 'notify', 'notifyAll']);
+
+/** Methods of a class and everything it extends, grouped by name; instance or static ones. */
+export async function methodsOf(className: string, statics: boolean): Promise<{ owner: string; methods: Map<string, MethodEntry[]> }> {
+  const methods = new Map<string, MethodEntry[]>();
+  const seen = new Set<string>();
+  const queue = [className];
+  while (queue.length > 0) {
+    const name = queue.shift()!.replace(/<.*$/, '');
+    if (seen.has(name) || name === 'java.lang.Object') continue;
+    seen.add(name);
+    const entry = await loadClass(name).catch(() => undefined);
+    if (!entry) continue;
+    for (const method of entry.methods) {
+      if (method.isStatic !== statics || OBJECT_METHODS.has(method.name)) continue;
+      const list = methods.get(method.name) ?? [];
+      const signature = method.params.map((p) => p.type).join(',');
+      if (!list.some((m) => m.params.map((p) => p.type).join(',') === signature)) list.push(method);
+      methods.set(method.name, list);
+    }
+    // Static methods belong to the class itself; instance ones are inherited.
+    if (!statics) {
+      if (entry.superclass) queue.push(entry.superclass);
+      queue.push(...entry.interfaces);
+    }
+  }
+  return { owner: shortName(className), methods: new Map([...methods.entries()].sort(([a], [b]) => a.localeCompare(b))) };
 }
 
 /** Full class names in the dump, for turning type names into links. */

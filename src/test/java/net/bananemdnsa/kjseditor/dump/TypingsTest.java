@@ -62,6 +62,29 @@ class TypingsTest {
         Chain next(Chain other);
     }
 
+    public enum Level {
+        LOW, HIGH
+    }
+
+    /** A builder: returns itself, takes an enum. */
+    public static class Tool {
+        public Tool level(Level level) {
+            return this;
+        }
+    }
+
+    /** Overrides a builder method but declares the base type, like BlockBuilder.displayName(). */
+    public static class Hammer extends Tool {
+        @Override
+        public Tool level(Level level) {
+            return this;
+        }
+
+        public Hammer heavy() {
+            return this;
+        }
+    }
+
     public static class Box<T> {
         public T get() {
             return null;
@@ -76,7 +99,10 @@ class TypingsTest {
                 ClassReflector.describe(Stack.class, null),
                 ClassReflector.describe(Filter.class, null),
                 ClassReflector.describe(Box.class, null),
-                ClassReflector.describe(Chain.class, null));
+                ClassReflector.describe(Chain.class, null),
+                ClassReflector.describe(Level.class, null),
+                ClassReflector.describe(Tool.class, null),
+                ClassReflector.describe(Hammer.class, null));
         return Typings.generate(scriptType, classes, bindings, events, null, wrapped);
     }
 
@@ -182,7 +208,34 @@ class TypingsTest {
     void selfReferencingInterfacesDoNotLoopForever() {
         String out = classes();
         String chain = "$J.net.bananemdnsa.kjseditor.dump.TypingsTest$Chain";
-        assertTrue(out.contains("next(arg0: " + chain + " | ((arg0: " + chain + ") => " + chain + ")): " + chain + ";"), out);
+        assertTrue(out.contains("next(arg0: " + chain + " | ((arg0: " + chain + ") => " + chain + ")): this;"), out);
+    }
+
+    @Test
+    void methodsReturningTheirOwnClassReturnThis() {
+        // Builders: .displayName('x').hardness(5) must keep the subclass's type through the chain.
+        String out = classes();
+        assertTrue(out.contains("not(): this;"), out);
+        // Only the own class counts: Stack.split() returns Stack[] and stays as it is.
+        assertTrue(out.contains("split(arg0: number): ($J.net.bananemdnsa.kjseditor.dump.TypingsTest$Stack)[];"), out);
+    }
+
+    @Test
+    void enumParametersAlsoTakeTheConstantNames() {
+        // Rhino turns 'high' into Level.HIGH, as KubeJS scripts write it: .rarity('rare').
+        String out = classes();
+        assertTrue(out.contains("level(arg0: $J.net.bananemdnsa.kjseditor.dump.TypingsTest$Level | 'low' | 'high'): this;"), out);
+    }
+
+    @Test
+    void overridesReturningABaseClassStillReturnThis() {
+        // hammer.level('high').heavy() must type-check: level() keeps the Hammer type.
+        String out = classes();
+        int hammer = out.indexOf("class TypingsTest$Hammer");
+        assertTrue(hammer >= 0, out);
+        String body = out.substring(hammer, out.indexOf("}\n", hammer));
+        assertTrue(body.contains("level(arg0: $J.net.bananemdnsa.kjseditor.dump.TypingsTest$Level | 'low' | 'high'): this;"), body);
+        assertTrue(body.contains("heavy(): this;"), body);
     }
 
     @Test
