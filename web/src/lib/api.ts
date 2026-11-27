@@ -56,6 +56,25 @@ export async function writeFile(path: string, content: string): Promise<void> {
   await call('PUT', fileUrl(path), content);
 }
 
+const query = (params: Record<string, string>) => new URLSearchParams(params).toString();
+
+export async function createFile(path: string): Promise<void> {
+  await call('POST', `/api/file?${query({ path })}`);
+}
+
+export async function createFolder(path: string): Promise<void> {
+  await call('POST', `/api/folder?${query({ path })}`);
+}
+
+export async function move(from: string, to: string): Promise<void> {
+  await call('POST', `/api/move?${query({ from, to })}`);
+}
+
+/** Moves a file or folder to the trash outside kubejs/. */
+export async function deleteEntry(path: string): Promise<void> {
+  await call('DELETE', `/api/entry?${query({ path })}`);
+}
+
 export async function reload(): Promise<void> {
   await call('POST', '/api/reload');
 }

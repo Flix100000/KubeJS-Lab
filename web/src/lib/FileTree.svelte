@@ -7,10 +7,17 @@
     selected: string | null;
     dirty: Set<string>;
     onopen: (path: string) => void;
+    oncontext: (node: TreeNode, event: MouseEvent) => void;
     depth?: number;
   }
 
-  let { nodes, selected, dirty, onopen, depth = 0 }: Props = $props();
+  let { nodes, selected, dirty, onopen, oncontext, depth = 0 }: Props = $props();
+
+  const context = (node: TreeNode) => (event: MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    oncontext(node, event);
+  };
 
   // The three folders KubeJS reads scripts from start open, everything else closed.
   const OPEN_BY_DEFAULT = new Set(['server_scripts', 'startup_scripts', 'client_scripts']);
@@ -23,19 +30,25 @@
   {#each nodes as node (node.path)}
     <li>
       {#if node.dir}
-        <button class="row" style:padding-left="{depth * 14 + 8}px" onclick={() => (open[node.path] = !isOpen(node))}>
+        <button
+          class="row"
+          style:padding-left="{depth * 14 + 8}px"
+          onclick={() => (open[node.path] = !isOpen(node))}
+          oncontextmenu={context(node)}
+        >
           <span class="chevron">{isOpen(node) ? '▾' : '▸'}</span>{node.name}
         </button>
         {#if isOpen(node)}
-          <FileTree nodes={node.children} {selected} {dirty} {onopen} depth={depth + 1} />
+          <FileTree nodes={node.children} {selected} {dirty} {onopen} {oncontext} depth={depth + 1} />
         {/if}
       {:else}
         <button
           class="row"
           class:selected={node.path === selected}
-          disabled={!isEditable(node.path)}
+          class:locked={!isEditable(node.path)}
           style:padding-left="{depth * 14 + 22}px"
-          onclick={() => onopen(node.path)}
+          onclick={() => isEditable(node.path) && onopen(node.path)}
+          oncontextmenu={context(node)}
         >
           {node.name}{#if dirty.has(node.path)}<span class="dot">●</span>{/if}
         </button>
@@ -64,10 +77,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .row:hover:not(:disabled) {
+  .row:hover {
     background: var(--hover);
   }
-  .row:disabled {
+  /* Not openable, but still a target for the context menu (delete, move into a folder). */
+  .locked {
     color: var(--muted);
     cursor: default;
   }

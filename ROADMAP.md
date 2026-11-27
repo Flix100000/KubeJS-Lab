@@ -1,0 +1,97 @@
+# KubeJS Editor – Roadmap
+
+Working title, final name still open. Concept and all design decisions:
+[concept doc](https://claude.ai/artifact/EsW4NR8JCWuoUUgH2tnas8).
+
+Side project: built in small steps over many sessions. Each milestone below is sized for one or
+two sessions and ends in something that can be tried in the dev client.
+
+## How we work
+
+1. At the start of a session: read this file, pick the first unchecked milestone (or the one the
+   maintainer names).
+2. Build it, then test it in the dev client (`./gradlew runClient`, world with cheats, `/kjseditor`).
+3. Tick the boxes, add a line to the session log at the bottom, note anything left open.
+4. Commit only after the maintainer says so. One milestone = one commit (or a few).
+
+Fixed decisions: MC 1.21.1 · NeoForge · KubeJS 7 (`2101.7.x`) · GPL-3.0 · Svelte 5 + Vite +
+Monaco (later Blockly) · UI in English and German · wiki = generated vocabulary list only, no
+written docs · code ↔ blocks round trip "functionally equal".
+
+Build notes: `./gradlew build` also runs `npm install` + `npm run build` in `web/` and ships the
+result under `kjseditor_web/` in the jar. Minecraft makes Java prefer IPv6, so anything that binds
+a socket must name `127.0.0.1` explicitly.
+
+## Phase 1 · Foundation
+
+- [x] **1.1 Prototype** – `/kjseditor` link with per-session token, local web server on
+      127.0.0.1, file tree of `kubejs/`, Monaco, save (Ctrl+S), trigger `/reload`, EN/DE.
+- [x] **1.2 File operations** – new file, new folder, rename/move, delete. Deleted items go to a
+      trash outside `kubejs/` (so KubeJS never loads them). Open editor models follow a rename.
+- [ ] **1.3 History** – every save keeps the previous version; UI lists versions per file,
+      shows a diff (Monaco diff editor) and restores one. Restore from trash.
+- [ ] **1.4 Conflicts** – file hash on read, checked on write; a stale save shows a diff instead
+      of overwriting. Detect files changed on disk by other editors.
+- [ ] **1.5 Reload feedback** – collect KubeJS script errors/warnings after a reload and show
+      them in the UI with file and line; Rhino syntax check before saving.
+- [ ] **1.6 Permissions** – NeoForge permission nodes (`wiki.view`, `files.read`,
+      `files.write.server|startup|client`, `reload`), op level fallback; audit log file.
+- [ ] **1.7 Dedicated servers** – packet tunnel: client-side web server forwards API calls to the
+      server over custom payloads (chunked); optional direct web port for admins.
+
+Gate: files on a dedicated server can be read, written and restored safely.
+
+## Phase 2 · Dump and wiki (first public release)
+
+- [ ] **2.1 Dump skeleton** – meta (versions, mods), KubeJS plugins, event groups and events with
+      script type; served as JSON, split by area, cached with ETag.
+- [ ] **2.2 Classes** – reflection over event and binding types, recursively: methods with all
+      overloads, parameter/return types, fields; loaded lazily per package.
+- [ ] **2.3 Recipe schemas and type wrappers** – every recipe type with its keys (component
+      type, optional, default); which Java types accept strings (item, ingredient, fluid, id).
+- [ ] **2.4 Registries and icons** – items, blocks, fluids, entities, tags, recipe ids; item
+      icons rendered on the client (fallback: flat textures from jars).
+- [ ] **2.5 Wiki UI** – vocabulary per addon, global search, entry page with signature and a
+      generated call example, type cross links, filter by script type.
+- [ ] **2.6 Release prep** – pick the name, test in a large modpack, CurseForge/Modrinth page.
+
+Gate: every addon in a large test modpack shows up completely in the wiki.
+
+## Phase 3 · Code editor
+
+- [ ] **3.1 Types** – generate `.d.ts` from the dump, feed Monaco's TS service (JS with
+      `checkJs`): autocomplete and error markers.
+- [ ] **3.2 Pickers** – item/block/fluid/tag/recipe search with icons, inserts at the cursor.
+- [ ] **3.3 Hover and presets** – hover shows the wiki entry; shipped templates plus examples
+      generated from recipe schemas.
+- [ ] **3.4 Validation** – server-side Rhino parse on save, runtime errors from 1.5 as markers.
+- [ ] **3.5 Workspace** – tabs, search and replace across files, new-file templates per folder.
+
+Gate: a recipe script can be written without looking anything up in the wiki or the game.
+
+## Phase 4 · Visual editor, layers 0–2
+
+- [ ] **4.1 Blockly base** – workspace next to Monaco, language blocks (layer 1), raw code
+      block (layer 0).
+- [ ] **4.2 Blocks → JS** – readable, formatted code generation.
+- [ ] **4.3 API blocks** – generated from the dump: event blocks, method blocks with overload
+      dropdown, typed sockets, context toolbox, pickers from type wrappers.
+- [ ] **4.4 JS → blocks** – acorn parse, map nodes to blocks, unknown code becomes a code block,
+      comments become notes; switch views on the same file.
+
+Gate: example scripts survive code → blocks → code and behave the same.
+
+## Phase 5 · Visual editor, comfort (layer 3)
+
+- [ ] **5.1 Recipe forms** – one widget per schema component type, so every recipe type of every
+      addon gets a form; nicer layouts for common ones (3×3 grid for `shaped`).
+- [ ] **5.2 Startup forms** – custom items and blocks.
+- [ ] **5.3 More forms** – loot, tooltips, tags.
+
+## Session log
+
+| Date | Milestone | Result |
+| --- | --- | --- |
+| 2026-11-01 | 1.1 | Prototype done and tested in game. Fixed: server bound to `::1` instead of `127.0.0.1`. |
+| 2026-11-01 | Roadmap, 1.2 | Roadmap written. 1.2 built with `KubeJsFilesTest` (6 tests green); in-game test postponed. |
+| 2026-11-27 | 1.2 | In-game test passed (context menu, dialogs, rename of an open file, delete to trash). |

@@ -1,11 +1,25 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
-  import { ApiError, hasToken, listFiles, readFile, reload, writeFile, type FileEntry } from './lib/api';
+  import {
+    ApiError,
+    createFile,
+    createFolder,
+    deleteEntry,
+    hasToken,
+    listFiles,
+    move,
+    readFile,
+    reload,
+    writeFile,
+    type FileEntry,
+  } from './lib/api';
+  import ContextMenu, { type MenuItem } from './lib/ContextMenu.svelte';
+  import Dialog, { type DialogRequest } from './lib/Dialog.svelte';
   import FileTree from './lib/FileTree.svelte';
   import { locale, t, toggleLang } from './lib/i18n.svelte';
   import { languageFor, monaco } from './lib/monaco';
-  import { buildTree } from './lib/tree';
+  import { buildTree, isEditable, type TreeNode } from './lib/tree';
 
   interface OpenFile {
     model: monaco.editor.ITextModel;
@@ -23,6 +37,146 @@
   let editor: monaco.editor.IStandaloneCodeEditor | undefined;
 
   const tree = $derived(buildTree(entries));
+
+  let dialog = $state<DialogRequest | null>(null);
+  let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
+
+  /** Shows the dialog and resolves with the entered name, '' for a plain confirm, or null. */
+  function ask(request: Omit<DialogRequest, 'resolve' | 'cancelLabel'>): Promise<string | null> {
+    return new Promise((resolve) => {
+      dialog = {
+        ...request,
+        cancelLabel: t('dialog.cancel'),
+        resolve: (result) => {
+          dialog = null;
+          resolve(result);
+        },
+      };
+    });
+  }
+
+  const parentOf = (path: string) => path.slice(0, Math.max(path.lastIndexOf('/'), 0));
+  const join = (folder: string, name: string) => (folder ? `${folder}/${name}` : name);
+  const folderLabel = (folder: string) => `kubejs/${folder}`;
+  /** Open files at this path or, for a folder, below it. */
+  const openUnder = (path: string) =>
+    [...openFiles.keys()].filter((open) => open === path || open.startsWith(`${path}/`));
+
+  function closeFile(path: string) {
+    openFiles.get(path)?.model.dispose();
+    openFiles.delete(path);
+    dirty.delete(path);
+    if (current === path) {
+      editor?.setModel(null);
+      current = null;
+    }
+  }
+
+  async function newFile(folder: string) {
+    let name = await ask({
+      title: t('dialog.newFile.title', { folder: folderLabel(folder) }),
+      message: t('dialog.newFile.hint'),
+      value: '',
+      confirmLabel: t('dialog.create'),
+    });
+    if (!name) return;
+    if (!/\.[^/]+$/.test(name)) name += '.js';
+    const path = join(folder, name);
+    try {
+      await createFile(path);
+      await refreshFiles();
+      status = { error: false, text: t('status.created', { path }) };
+      await openFile(path);
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  async function newFolder(folder: string) {
+    const name = await ask({
+      title: t('dialog.newFolder.title', { folder: folderLabel(folder) }),
+      value: '',
+      confirmLabel: t('dialog.create'),
+    });
+    if (!name) return;
+    const path = join(folder, name);
+    try {
+      await createFolder(path);
+      await refreshFiles();
+      status = { error: false, text: t('status.created', { path }) };
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  async function rename(node: TreeNode) {
+    const unsaved = openUnder(node.path).find((path) => dirty.has(path));
+    if (unsaved) {
+      status = { error: true, text: t('error.unsavedRename', { path: unsaved }) };
+      return;
+    }
+    const name = await ask({
+      title: t('dialog.rename.title', { name: node.name }),
+      message: t('dialog.rename.hint'),
+      value: node.name,
+      confirmLabel: t('dialog.rename'),
+    });
+    if (!name || name === node.name) return;
+    const target = join(parentOf(node.path), name);
+    try {
+      await move(node.path, target);
+      // Models are keyed by path, so they are reopened under the new one. Nothing is lost: only
+      // files without unsaved changes get this far.
+      const wasCurrent = current;
+      const moved = openUnder(node.path);
+      moved.forEach(closeFile);
+      await refreshFiles();
+      if (wasCurrent && moved.includes(wasCurrent)) {
+        await openFile(target + wasCurrent.slice(node.path.length));
+      }
+      status = { error: false, text: t('status.renamed', { path: target }) };
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  async function remove(node: TreeNode) {
+    const hasUnsaved = openUnder(node.path).some((path) => dirty.has(path));
+    const confirmed = await ask({
+      title: t('dialog.delete.title', { name: node.name }),
+      message: t('dialog.delete.message') + (hasUnsaved ? ` ${t('dialog.delete.dirty')}` : ''),
+      confirmLabel: t('dialog.delete'),
+      danger: true,
+    });
+    if (confirmed === null) return;
+    try {
+      await deleteEntry(node.path);
+      openUnder(node.path).forEach(closeFile);
+      await refreshFiles();
+      status = { error: false, text: t('status.deleted', { path: node.path }) };
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  /** node null = the empty space below the tree, which stands for kubejs/ itself. */
+  function openMenu(node: TreeNode | null, event: MouseEvent) {
+    const folder = node === null ? '' : node.dir ? node.path : null;
+    const items: MenuItem[] = [];
+    if (folder !== null) {
+      items.push({ label: t('menu.newFile'), action: () => newFile(folder) });
+      items.push({ label: t('menu.newFolder'), action: () => newFolder(folder) });
+    }
+    if (node) {
+      // Only editable files can be renamed: the server keeps every file openable.
+      if (node.dir || isEditable(node.path)) items.push({ label: t('menu.rename'), action: () => rename(node) });
+      items.push({ label: t('menu.delete'), action: () => remove(node), danger: true });
+    }
+    menu = { x: event.clientX, y: event.clientY, items };
+  }
+
+  /** Where the toolbar buttons create things: next to the open file, or at the top. */
+  const targetFolder = () => (current ? parentOf(current) : '');
 
   function showError(error: unknown) {
     let text: string;
@@ -133,15 +287,22 @@
     <button class="quiet" onclick={toggleLang}>{t('lang.switch')}</button>
   </header>
 
-  <aside>
+  <aside
+    oncontextmenu={(event) => {
+      event.preventDefault();
+      openMenu(null, event);
+    }}
+  >
     <div class="aside-head">
-      <span>{t('files.title')}</span>
+      <span class="aside-title">{t('files.title')}</span>
+      <button class="icon" onclick={() => newFile(targetFolder())} title={t('action.newFile')} aria-label={t('action.newFile')}>+</button>
+      <button class="icon" onclick={() => newFolder(targetFolder())} title={t('action.newFolder')} aria-label={t('action.newFolder')}>⊞</button>
       <button class="icon" onclick={refreshFiles} title={t('action.refresh')} aria-label={t('action.refresh')}>⟳</button>
     </div>
     {#if entries.length === 0 && hasToken()}
       <p class="empty">{t('files.empty')}</p>
     {:else}
-      <FileTree nodes={tree} selected={current} {dirty} onopen={openFile} />
+      <FileTree nodes={tree} selected={current} {dirty} onopen={openFile} oncontext={openMenu} />
     {/if}
   </aside>
 
@@ -154,6 +315,15 @@
 
   <footer class:error={status?.error}>{status?.text ?? ''}</footer>
 </div>
+
+{#if menu}
+  <ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => (menu = null)} />
+{/if}
+{#if dialog}
+  {#key dialog}
+    <Dialog request={dialog} />
+  {/key}
+{/if}
 
 <style>
   .app {
@@ -196,9 +366,12 @@
     background: var(--panel);
     border-right: 1px solid var(--border);
   }
+  .aside-title {
+    flex: 1;
+  }
   .aside-head {
     display: flex;
-    justify-content: space-between;
+    gap: 2px;
     align-items: center;
     padding: 8px 8px 4px 12px;
     color: var(--muted);

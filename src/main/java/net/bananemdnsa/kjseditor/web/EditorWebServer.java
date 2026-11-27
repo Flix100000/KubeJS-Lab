@@ -13,6 +13,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.HexFormat;
@@ -37,7 +38,8 @@ public final class EditorWebServer {
 
     private EditorWebServer(MinecraftServer server) throws IOException {
         this.server = server;
-        this.files = new KubeJsFiles(FMLPaths.GAMEDIR.get().resolve("kubejs"));
+        Path gameDir = FMLPaths.GAMEDIR.get();
+        this.files = new KubeJsFiles(gameDir.resolve("kubejs"), gameDir.resolve(KjsEditor.MOD_ID).resolve("trash"));
 
         byte[] secret = new byte[32];
         new SecureRandom().nextBytes(secret);
@@ -121,6 +123,22 @@ public final class EditorWebServer {
                     files.read(query(exchange, "path")).getBytes(StandardCharsets.UTF_8));
             case "PUT /api/file" -> {
                 files.write(query(exchange, "path"), readBody(exchange));
+                send(exchange, 204, null, new byte[0]);
+            }
+            case "POST /api/file" -> {
+                files.createFile(query(exchange, "path"));
+                send(exchange, 201, null, new byte[0]);
+            }
+            case "POST /api/folder" -> {
+                files.createFolder(query(exchange, "path"));
+                send(exchange, 201, null, new byte[0]);
+            }
+            case "POST /api/move" -> {
+                files.move(query(exchange, "from"), query(exchange, "to"));
+                send(exchange, 204, null, new byte[0]);
+            }
+            case "DELETE /api/entry" -> {
+                files.delete(query(exchange, "path"));
                 send(exchange, 204, null, new byte[0]);
             }
             case "POST /api/reload" -> {

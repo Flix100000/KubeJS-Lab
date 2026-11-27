@@ -1,0 +1,125 @@
+<script lang="ts" module>
+  export interface DialogRequest {
+    title: string;
+    message?: string;
+    /** Present = the dialog asks for a name, prefilled with this value. */
+    value?: string;
+    confirmLabel: string;
+    cancelLabel: string;
+    danger?: boolean;
+    resolve: (result: string | null) => void;
+  }
+</script>
+
+<script lang="ts">
+  interface Props {
+    request: DialogRequest;
+  }
+
+  let { request }: Props = $props();
+  // The app mounts a fresh dialog per request, so the starting value is read once on purpose.
+  // svelte-ignore state_referenced_locally
+  let value = $state(request.value ?? '');
+  let input: HTMLInputElement | undefined = $state();
+
+  $effect(() => {
+    if (!input) return;
+    input.focus();
+    // Select the name without its extension, the part people usually want to change.
+    const dot = value.lastIndexOf('.');
+    input.setSelectionRange(0, dot > 0 ? dot : value.length);
+  });
+
+  const asksForValue = $derived(request.value !== undefined);
+  const confirm = () => {
+    if (asksForValue && value.trim() === '') return;
+    request.resolve(asksForValue ? value.trim() : '');
+  };
+  const cancel = () => request.resolve(null);
+</script>
+
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="backdrop" onmousedown={cancel} onkeydown={(event) => event.key === 'Escape' && cancel()}>
+  <div
+    class="dialog"
+    role="dialog"
+    tabindex="-1"
+    aria-modal="true"
+    aria-label={request.title}
+    onmousedown={(event) => event.stopPropagation()}
+  >
+    <form
+      onsubmit={(event) => {
+        event.preventDefault();
+        confirm();
+      }}
+    >
+      <h2>{request.title}</h2>
+      {#if request.message}<p>{request.message}</p>{/if}
+      {#if asksForValue}
+        <input bind:this={input} bind:value spellcheck="false" autocomplete="off" />
+      {/if}
+      <div class="buttons">
+        <button type="button" class="quiet" onclick={cancel}>{request.cancelLabel}</button>
+        <!-- svelte-ignore a11y_autofocus -->
+        <button type="submit" class:danger={request.danger} autofocus={!asksForValue}>{request.confirmLabel}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<style>
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    display: grid;
+    place-items: start center;
+    padding-top: 15vh;
+    z-index: 20;
+  }
+  .dialog {
+    width: min(420px, calc(100vw - 32px));
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  }
+  h2 {
+    margin: 0 0 8px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  p {
+    margin: 0 0 12px;
+    color: var(--muted);
+    word-break: break-word;
+  }
+  input {
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 8px;
+    margin-bottom: 12px;
+  }
+  input:focus {
+    outline: 1px solid var(--accent);
+  }
+  .buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .danger {
+    background: #a1260d;
+  }
+  .danger:hover {
+    background: #c72e0f;
+  }
+</style>
