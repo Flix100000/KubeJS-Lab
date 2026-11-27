@@ -94,3 +94,85 @@ button.icon {
   display: flex;
   min-height: 0;
 }
+
+/* Wiki pages: headings, tables and small badges shared by every page. */
+.wiki-page h1 {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.wiki-page h2 {
+  margin: 20px 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.wiki-page .subtitle {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+
+.wiki-page table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.wiki-page th,
+.wiki-page td {
+  padding: 4px 8px 4px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.wiki-page th {
+  color: var(--muted);
+  font-weight: normal;
+  font-size: 12px;
+}
+
+.wiki-page a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.wiki-page a:hover {
+  text-decoration: underline;
+}
+
+.wiki-page code {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+}
+
+.badge {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 18px;
+  background: var(--selected);
+  color: var(--text);
+}
+
+.badge.startup {
+  background: #6a4c93;
+}
+
+.badge.server {
+  background: #2d6a4f;
+}
+
+.badge.client {
+  background: #1d4e89;
+}
+
+.badge.input {
+  background: #2d6a4f;
+}
+
+.badge.output {
+  background: #8a5a00;
+}

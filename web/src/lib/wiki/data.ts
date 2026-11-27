@@ -1,0 +1,198 @@
+// The shapes of the dump parts the server sends, and helpers to show them.
+
+import { getDump } from '../api';
+
+export type ScriptType = 'startup' | 'server' | 'client';
+
+export interface Meta {
+  minecraft: string;
+  neoforge: string;
+  kubejs: string;
+  editor: string;
+  mods: { id: string; name: string; version: string }[];
+  plugins: { className: string; mod?: string }[];
+}
+
+export interface EventEntry {
+  name: string;
+  scriptTypes: ScriptType[];
+  eventClass?: string;
+  mod?: string;
+  hasResult: boolean;
+  target?: string;
+  targetRequired: boolean;
+}
+
+export interface EventGroup {
+  name: string;
+  mod?: string;
+  events: EventEntry[];
+}
+
+export interface Binding {
+  name: string;
+  scriptTypes: ScriptType[];
+  kind: 'class' | 'object' | 'value';
+  type?: string;
+}
+
+export interface ClassIndex {
+  bindings: Binding[];
+  eventClasses: string[];
+  packages: { name: string; classes: string[] }[];
+  classCount: number;
+  truncated: boolean;
+}
+
+export interface Param {
+  name?: string;
+  type: string;
+}
+
+export interface MethodEntry {
+  name: string;
+  isStatic: boolean;
+  params: Param[];
+  returns: string;
+  varargs: boolean;
+  property?: string;
+}
+
+export interface ClassEntry {
+  name: string;
+  packageName: string;
+  simpleName: string;
+  kind: 'class' | 'interface' | 'enum' | 'record' | 'annotation';
+  isAbstract: boolean;
+  typeParams: string[];
+  superclass?: string;
+  interfaces: string[];
+  enumConstants: string[];
+  constructors: MethodEntry[];
+  fields: { name: string; type: string; isStatic: boolean; isFinal: boolean }[];
+  methods: MethodEntry[];
+  mod?: string;
+  error?: string;
+}
+
+export interface RecipeKey {
+  names: string[];
+  component: string;
+  type?: string;
+  role: 'input' | 'output' | 'other';
+  optional: boolean;
+  defaultValue?: string;
+  excluded: boolean;
+}
+
+export interface RecipeType {
+  id: string;
+  parent?: string;
+  hidden: boolean;
+  keys: RecipeKey[];
+  constructors: string[][];
+  functions: string[];
+}
+
+export interface RecipeNamespace {
+  name: string;
+  types: RecipeType[];
+}
+
+export interface Wrapper {
+  type: string;
+  string?: string;
+  description?: string;
+}
+
+export interface RegistryInfo {
+  name: string;
+  entries: number;
+  tags: number;
+}
+
+export interface RegistryContents {
+  name: string;
+  entries: { id: string; name?: string; icon?: string }[];
+  tags: { id: string; values: string[] }[];
+}
+
+/** Each part is fetched once per page load; the browser revalidates it with the ETag. */
+const cache = new Map<string, Promise<unknown>>();
+
+function load<T>(part: string): Promise<T> {
+  let promise = cache.get(part) as Promise<T> | undefined;
+  if (!promise) {
+    promise = getDump<T>(part);
+    // A failed load may work on the next try, e.g. once the server is back.
+    promise.catch(() => cache.delete(part));
+    cache.set(part, promise);
+  }
+  return promise;
+}
+
+export const loadMeta = () => load<Meta>('meta');
+export const loadEvents = () => load<{ groups: EventGroup[] }>('events').then((d) => d.groups);
+export const loadClassIndex = () => load<ClassIndex>('classes');
+export const loadPackage = (name: string) =>
+  load<{ classes: ClassEntry[] }>(`classes/package?name=${encodeURIComponent(name)}`).then((d) => d.classes);
+export const loadRecipes = () => load<{ namespaces: RecipeNamespace[] }>('recipes').then((d) => d.namespaces);
+export const loadWrappers = () => load<{ wrappers: Wrapper[] }>('wrappers').then((d) => d.wrappers);
+export const loadRegistries = () => load<{ registries: RegistryInfo[] }>('registries').then((d) => d.registries);
+export const loadRegistry = (name: string) => load<RegistryContents>(`registry?name=${encodeURIComponent(name)}`);
+
+/** Loads the class a full name points at, from its package. */
+export async function loadClass(fullName: string): Promise<ClassEntry | undefined> {
+  const index = await loadClassIndex();
+  const pkg = index.packages.find((p) => fullName.startsWith(`${p.name}.`) && p.classes.includes(fullName.slice(p.name.length + 1)));
+  if (!pkg) return undefined;
+  return (await loadPackage(pkg.name)).find((c) => c.name === fullName);
+}
+
+/** Full class names in the dump, for turning type names into links. */
+export async function knownClasses(): Promise<Set<string>> {
+  const index = await loadClassIndex();
+  const set = new Set<string>();
+  for (const pkg of index.packages) for (const name of pkg.classes) set.add(`${pkg.name}.${name}`);
+  return set;
+}
+
+/** One piece of a type as shown: plain text, or a class name that may be a link. */
+export interface TypePart {
+  text: string;
+  className?: string;
+}
+
+/**
+ * Splits a Java type like `java.util.List<net.minecraft.world.item.ItemStack>` into readable
+ * pieces: `List`, `<`, `ItemStack`, `>`. Each class name keeps its full name for linking.
+ */
+export function typeParts(type: string): TypePart[] {
+  const parts: TypePart[] = [];
+  const pattern = /[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*/g;
+  let last = 0;
+  for (const match of type.matchAll(pattern)) {
+    const start = match.index ?? 0;
+    if (start > last) parts.push({ text: type.slice(last, start) });
+    const full = match[0];
+    const isQualified = full.includes('.');
+    parts.push({ text: shortName(full), className: isQualified ? full : undefined });
+    last = start + full.length;
+  }
+  if (last < type.length) parts.push({ text: type.slice(last) });
+  return parts;
+}
+
+/** `net.minecraft.world.item.ItemStack` → `ItemStack`; nested `Outer$Inner` → `Outer.Inner`. */
+export function shortName(name: string): string {
+  return name.slice(name.lastIndexOf('.') + 1).replaceAll('$', '.');
+}
+
+export function shortType(type: string): string {
+  return typeParts(type).map((p) => p.text).join('');
+}
+
+/** Which mod an id belongs to: the part before the colon. */
+export function namespaceOf(id: string): string {
+  return id.includes(':') ? id.split(':')[0] : 'minecraft';
+}

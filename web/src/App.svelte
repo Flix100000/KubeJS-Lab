@@ -28,6 +28,8 @@
   import ContextMenu, { type MenuItem } from './lib/ContextMenu.svelte';
   import Dialog, { type DialogRequest } from './lib/Dialog.svelte';
   import FileTree from './lib/FileTree.svelte';
+  import { openEditor, openWiki, route } from './lib/wiki/route.svelte';
+  import Wiki from './lib/wiki/Wiki.svelte';
   import HistoryPanel from './lib/HistoryPanel.svelte';
   import ProblemsPanel from './lib/ProblemsPanel.svelte';
   import TrashDialog from './lib/TrashDialog.svelte';
@@ -76,6 +78,8 @@
   let historyOpen = $state(false);
   let trashOpen = $state(false);
   let me = $state<Me | null>(null);
+  const wikiAllowed = $derived(me !== null && (me.wiki || me.read));
+  const inWiki = $derived(route.mode === 'wiki' && wikiAllowed);
   const readOnly = $derived(current !== null && !canWrite(me, current));
   let problems = $state<ScriptProblem[]>([]);
   let problemsOpen = $state(false);
@@ -599,14 +603,20 @@
 <div class="app">
   <header>
     <span class="brand">KubeJS Editor</span>
-    <span class="path">
+    <span class="tabs" role="tablist">
+      <button role="tab" class="tab" aria-selected={!inWiki} class:active={!inWiki} onclick={openEditor}>{t('tab.editor')}</button>
+      <button role="tab" class="tab" aria-selected={inWiki} class:active={inWiki} disabled={!wikiAllowed} onclick={() => openWiki()}>{t('tab.wiki')}</button>
+    </span>
+    <span class="path" class:hidden={inWiki}>
       {current ?? ''}
       {#if current && dirty.has(current)}<span class="unsaved">({t('status.unsaved')})</span>{/if}
       {#if readOnly}<span class="read-only">({t('status.readOnly')})</span>{/if}
     </span>
     {#if me}<span class="user" title={t('user.title', { name: me.name })}>{me.name}</span>{/if}
-    <button onclick={save} disabled={!current || busy || readOnly || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
-    <button class:active={historyOpen} onclick={() => (historyOpen = !historyOpen)} disabled={!current}>{t('action.history')}</button>
+    {#if !inWiki}
+      <button onclick={save} disabled={!current || busy || readOnly || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
+      <button class:active={historyOpen} onclick={() => (historyOpen = !historyOpen)} disabled={!current}>{t('action.history')}</button>
+    {/if}
     <button onclick={reloadScripts} disabled={reloading || !me?.reload}>{reloading ? t('action.reloading') : t('action.reload')}</button>
     <button
       class="quiet"
@@ -619,7 +629,14 @@
     <button class="quiet" onclick={toggleLang}>{t('lang.switch')}</button>
   </header>
 
+  {#if inWiki}
+    <section class="wiki-area">
+      <Wiki />
+    </section>
+  {/if}
+
   <aside
+    class:hidden={inWiki}
     oncontextmenu={(event) => {
       event.preventDefault();
       openMenu(null, event);
@@ -639,7 +656,7 @@
     {/if}
   </aside>
 
-  <main>
+  <main class:hidden={inWiki}>
     <div class="editor" bind:this={container}></div>
     {#if !current}
       <p class="placeholder">{t('editor.placeholder')}</p>
@@ -728,6 +745,33 @@
   header button.active {
     background: #1177bb;
     outline: 1px solid var(--accent);
+  }
+  .tabs {
+    display: flex;
+    gap: 2px;
+    margin-right: 8px;
+  }
+  .tab {
+    background: none;
+    color: var(--muted);
+    border-radius: 4px;
+  }
+  .tab:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .tab.active {
+    background: var(--selected);
+    color: var(--text);
+  }
+  .wiki-area {
+    grid-area: 2 / 1 / 3 / 3;
+    min-height: 0;
+    min-width: 0;
+  }
+  /* Kept in the page while the wiki is open, so open files and their undo history stay. */
+  .hidden {
+    display: none !important;
   }
   .read-only {
     margin-left: 6px;

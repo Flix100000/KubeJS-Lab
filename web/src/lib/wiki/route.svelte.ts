@@ -1,0 +1,34 @@
+// Where the app is, kept in the URL hash: `#/wiki/event/ServerEvents.recipes`. That way the back
+// button works and a wiki page can be shared as a link (the token never is: it leaves the hash on load).
+
+export type WikiKind = 'home' | 'addon' | 'group' | 'event' | 'binding' | 'recipe' | 'namespace' | 'registry' | 'class' | 'package' | 'search';
+
+export interface Route {
+  mode: 'editor' | 'wiki';
+  kind: WikiKind;
+  id: string;
+}
+
+function parse(hash: string): Route {
+  const match = hash.match(/^#\/wiki(?:\/([a-z]+)(?:\/(.*))?)?$/);
+  if (!match) return { mode: 'editor', kind: 'home', id: '' };
+  return { mode: 'wiki', kind: (match[1] as WikiKind) ?? 'home', id: match[2] ? decodeURIComponent(match[2]) : '' };
+}
+
+export const route = $state<Route>(parse(location.hash));
+
+addEventListener('hashchange', () => Object.assign(route, parse(location.hash)));
+
+/** The link to a wiki page, for href attributes. */
+export function wikiHref(kind: WikiKind, id = ''): string {
+  return id ? `#/wiki/${kind}/${encodeURIComponent(id)}` : `#/wiki/${kind}`;
+}
+
+export function openWiki(kind: WikiKind = 'home', id = ''): void {
+  location.hash = wikiHref(kind, id).slice(1);
+}
+
+export function openEditor(): void {
+  // Keeps the history entry, so the back button returns to the wiki page.
+  location.hash = '#/';
+}

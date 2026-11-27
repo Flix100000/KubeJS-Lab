@@ -1,0 +1,91 @@
+<script lang="ts">
+  import { t } from '../../i18n.svelte';
+  import CodeExample from '../CodeExample.svelte';
+  import type { RecipeNamespace } from '../data';
+  import { recipeExamples, recipeSignatures } from '../examples';
+  import { wikiHref } from '../route.svelte';
+  import TypeRef from '../TypeRef.svelte';
+
+  interface Props {
+    kind: 'namespace' | 'recipe';
+    id: string;
+    namespaces: RecipeNamespace[];
+  }
+
+  let { kind, id, namespaces }: Props = $props();
+
+  const ns = $derived(namespaces.find((n) => n.name === (kind === 'namespace' ? id : id.split(':')[0])));
+  const type = $derived(kind === 'recipe' ? ns?.types.find((r) => r.id === id) : undefined);
+  const example = $derived(type ? `ServerEvents.recipes(event => {\n  ${recipeExamples(type).join('\n  ')}\n})` : '');
+</script>
+
+<div class="wiki-page">
+  {#if kind === 'namespace' && ns}
+    <h1>{ns.name}</h1>
+    <p class="subtitle">{t('wiki.recipeNamespace')} · <a href={wikiHref('addon', ns.name)}>{t('wiki.kind.addon')}</a></p>
+    <table>
+      <thead><tr><th>{t('wiki.recipeType')}</th><th>{t('wiki.call')}</th></tr></thead>
+      <tbody>
+        {#each ns.types as r (r.id)}
+          <tr>
+            <td><a href={wikiHref('recipe', r.id)}>{r.id}</a></td>
+            <td><code class="muted">{recipeSignatures(r)[0] ?? ''}</code></td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  {:else if kind === 'recipe' && type}
+    <h1>{type.id}</h1>
+    <p class="subtitle">
+      {t('wiki.recipeType')} · <span class="badge server">server</span>
+      {#if type.parent} · {t('wiki.basedOn')} <a href={wikiHref('recipe', type.parent)}>{type.parent}</a>{/if}
+    </p>
+
+    <CodeExample code={example} />
+
+    <h2>{t('wiki.callForms')}</h2>
+    <ul class="forms">
+      {#each recipeSignatures(type) as form (form)}
+        <li><code>{form}</code></li>
+      {/each}
+    </ul>
+
+    <h2>{t('wiki.values')}</h2>
+    <table>
+      <thead><tr><th>{t('wiki.name')}</th><th>{t('wiki.component')}</th><th>{t('wiki.accepts')}</th><th>{t('wiki.default')}</th></tr></thead>
+      <tbody>
+        {#each type.keys.filter((key) => !key.excluded) as key (key.names[0])}
+          <tr>
+            <td>
+              <code>{key.names[0]}</code>
+              {#if key.role !== 'other'}<span class="badge {key.role}">{t(`wiki.role.${key.role}` as const)}</span>{/if}
+              {#if key.names.length > 1}<div class="muted">{t('wiki.alsoCalled', { names: key.names.slice(1).join(', ') })}</div>{/if}
+            </td>
+            <td><code>{key.component}</code></td>
+            <td>{#if key.type}<TypeRef type={key.type} />{/if}</td>
+            <td class="muted">{key.optional ? (key.defaultValue ?? t('wiki.optional')) : t('wiki.required')}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+
+    {#if type.functions.length > 0}
+      <h2>{t('wiki.builderFunctions')}</h2>
+      <p class="muted">{t('wiki.builderHint')}</p>
+      <p>{#each type.functions as fn, i (fn)}{#if i > 0}{', '}{/if}<code>.{fn}()</code>{/each}</p>
+    {/if}
+  {:else}
+    <p class="muted">{t('wiki.notFound', { id })}</p>
+  {/if}
+</div>
+
+<style>
+  .muted {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .forms {
+    margin: 0;
+    padding-left: 18px;
+  }
+</style>

@@ -178,6 +178,20 @@ export async function listProblems(): Promise<ScriptProblem[]> {
   return (await response.json()).problems;
 }
 
+/**
+ * A part of the dump, e.g. `meta` or `registry?name=minecraft:item`. The server sends an ETag, so
+ * the browser keeps its copy and only checks whether it is still current.
+ */
+export async function getDump<T>(part: string): Promise<T> {
+  return (await call('GET', `/api/dump/${part}`)).json();
+}
+
+/** Where the picture of an item is; works in an img tag, no token needed. */
+export function itemIcon(id: string): string {
+  const [namespace, path] = id.includes(':') ? id.split(':', 2) : ['minecraft', id];
+  return `/icons/item/${namespace}/${path}.png`;
+}
+
 /** Reloads data and server scripts like /reload, waits for it, and returns what KubeJS found. */
 export async function reload(): Promise<ScriptProblem[]> {
   const response = await call('POST', '/api/reload');
