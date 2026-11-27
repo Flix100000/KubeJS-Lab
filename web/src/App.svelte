@@ -31,6 +31,8 @@
   import { openEditor, openWiki, route } from './lib/wiki/route.svelte';
   import Wiki from './lib/wiki/Wiki.svelte';
   import HistoryPanel from './lib/HistoryPanel.svelte';
+  import { insertId, registerIdCompletion } from './lib/ids';
+  import Picker from './lib/Picker.svelte';
   import ProblemsPanel from './lib/ProblemsPanel.svelte';
   import TrashDialog from './lib/TrashDialog.svelte';
   import { formatTime, locale, t, toggleLang } from './lib/i18n.svelte';
@@ -77,6 +79,7 @@
   let dialog = $state<DialogRequest | null>(null);
   let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
   let historyOpen = $state(false);
+  let pickerOpen = $state(false);
   let trashOpen = $state(false);
   let me = $state<Me | null>(null);
   const wikiAllowed = $derived(me !== null && (me.wiki || me.read));
@@ -553,6 +556,18 @@
       tabSize: 2,
     });
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, save);
+    // Ctrl+Alt+I: Ctrl+Shift+I would open the browser's developer tools instead.
+    editor.addAction({
+      id: 'kjseditor.insertId',
+      label: t('action.insertId'),
+      keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Alt | monaco.KeyCode.KeyI],
+      contextMenuGroupId: 'navigation',
+      contextMenuOrder: 0,
+      run: () => {
+        if (!readOnly) pickerOpen = true;
+      },
+    });
+    registerIdCompletion();
 
     const warnUnsaved = (event: BeforeUnloadEvent) => {
       if (dirty.size > 0) event.preventDefault();
@@ -625,6 +640,7 @@
     </span>
     {#if me}<span class="user" title={t('user.title', { name: me.name })}>{me.name}</span>{/if}
     {#if !inWiki}
+      <button class="quiet" onclick={() => (pickerOpen = true)} disabled={!current || readOnly} title="Ctrl+Alt+I">{t('action.insertId')}</button>
       <button onclick={save} disabled={!current || busy || readOnly || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
       <button class:active={historyOpen} onclick={() => (historyOpen = !historyOpen)} disabled={!current}>{t('action.history')}</button>
     {/if}
@@ -708,6 +724,18 @@
 
 {#if menu}
   <ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => (menu = null)} />
+{/if}
+{#if pickerOpen}
+  <Picker
+    onpick={(pick) => {
+      pickerOpen = false;
+      if (editor) insertId(editor, pick);
+    }}
+    onclose={() => {
+      pickerOpen = false;
+      editor?.focus();
+    }}
+  />
 {/if}
 {#if trashOpen}
   <TrashDialog onrestore={restoreTrashEntry} onclose={() => (trashOpen = false)} onerror={showError} />
