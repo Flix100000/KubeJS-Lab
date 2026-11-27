@@ -3,7 +3,6 @@
   "kjseditor.command.open.link": "[Im Browser öffnen]",
   "kjseditor.command.open.hover": "Öffnet den Editor in deinem Browser. Nur du kannst diesen Link nutzen.",
   "kjseditor.command.failed": "Der Editor konnte nicht gestartet werden: %s",
-  "kjseditor.command.dedicated": "Der Editor-Prototyp funktioniert bisher nur im Einzelspieler.",
   "kjseditor.command.playerOnly": "Nur Spieler können den Editor öffnen: Der Link gehört zu dem, der ihn angefordert hat.",
   "kjseditor.permission.wiki.view": "KubeJS-Wiki ansehen",
   "kjseditor.permission.wiki.view.description": "Das generierte Wiki mit allem öffnen, was KubeJS und seine Addons anbieten.",
@@ -18,5 +17,6 @@
   "kjseditor.permission.files.write.other": "Andere KubeJS-Dateien bearbeiten",
   "kjseditor.permission.files.write.other.description": "Alles andere in kubejs/ anlegen, ändern, verschieben, löschen und wiederherstellen, z. B. config/.",
   "kjseditor.permission.reload": "Scripts neu laden",
-  "kjseditor.permission.reload.description": "Daten und Server-Scripts aus dem Editor neu laden, wie /reload."
+  "kjseditor.permission.reload.description": "Daten und Server-Scripts aus dem Editor neu laden, wie /reload.",
+  "kjseditor.command.clientMissing": "Installiere die KubeJS-Editor-Mod auch in deinem Spiel: Der Editor läuft dort und spricht über deine Verbindung mit dem Server."
 }

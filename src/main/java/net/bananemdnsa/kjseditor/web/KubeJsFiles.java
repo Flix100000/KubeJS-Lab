@@ -30,7 +30,7 @@ import java.util.stream.Stream;
  * relative to that folder and use forward slashes.
  */
 public final class KubeJsFiles {
-    static final int MAX_FILE_BYTES = 2 * 1024 * 1024;
+    public static final int MAX_FILE_BYTES = 2 * 1024 * 1024;
     private static final int MAX_ENTRIES = 10_000;
     // Text files only: the editor has nothing useful to show for a texture or a sound.
     private static final Set<String> EDITABLE = Set.of("js", "json", "txt", "md");

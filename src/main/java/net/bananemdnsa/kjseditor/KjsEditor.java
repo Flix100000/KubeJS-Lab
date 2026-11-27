@@ -1,10 +1,16 @@
 package net.bananemdnsa.kjseditor;
 
 import com.mojang.logging.LogUtils;
+import net.bananemdnsa.kjseditor.client.ClientEditor;
 import net.bananemdnsa.kjseditor.command.EditorCommand;
-import net.bananemdnsa.kjseditor.web.EditorWebServer;
+import net.bananemdnsa.kjseditor.net.EditorNetwork;
+import net.bananemdnsa.kjseditor.net.ServerTunnel;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import org.slf4j.Logger;
 
@@ -13,10 +19,16 @@ public class KjsEditor {
     public static final String MOD_ID = "kjseditor";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    public KjsEditor() {
+    public KjsEditor(IEventBus modBus) {
+        modBus.addListener(EditorNetwork::register);
         NeoForge.EVENT_BUS.addListener(EditorCommand::register);
         NeoForge.EVENT_BUS.addListener(EditorPermissions::register);
-        // The token is only valid for one server session, so the web server goes with it.
-        NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> EditorWebServer.stop());
+        NeoForge.EVENT_BUS.addListener((ServerStartingEvent event) -> ServerTunnel.start(event.getServer()));
+        NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> ServerTunnel.stop());
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) ->
+                ServerTunnel.forget(event.getEntity().getUUID()));
+        if (FMLEnvironment.dist.isClient()) {
+            ClientEditor.init();
+        }
     }
 }

@@ -36,8 +36,10 @@ a socket must name `127.0.0.1` explicitly.
       them in the UI with file and line; Rhino syntax check before saving.
 - [x] **1.6 Permissions** – NeoForge permission nodes (`wiki.view`, `files.read`,
       `files.write.server|startup|client|other`, `reload`), op level fallback; audit log file.
-- [ ] **1.7 Dedicated servers** – packet tunnel: client-side web server forwards API calls to the
-      server over custom payloads (chunked); optional direct web port for admins.
+- [x] **1.7 Dedicated servers** – packet tunnel: client-side web server forwards API calls to the
+      server over custom payloads (chunked). Singleplayer uses the same path.
+- [ ] **1.8 Direct web port** – optional: a dedicated server serves the editor itself on a
+      configured address, for admins who want it without a game client.
 
 Gate: files on a dedicated server can be read, written and restored safely.
 
@@ -101,3 +103,4 @@ Gate: example scripts survive code → blocks → code and behave the same.
 | 2026-11-27 | 1.4 | SHA-256 per file, saves checked against it (412 on mismatch); open files compared with disk every 5 s and on focus; clean files reload silently, dirty ones get a conflict view (keep mine / load disk). Diff view shared with history. 16 unit tests green, in-game test passed. |
 | 2026-11-27 | 1.5 | Live Rhino syntax check (`ScriptCheck`) with markers and a "save anyway" prompt; reload now waits for `reloadResources` and returns KubeJS' own errors/warnings (`ConsoleJS`, all three script types); problems panel jumps to file and line. 19 unit tests green, in-game test passed. Open: client scripts still need F3+T, startup scripts a restart. |
 | 2026-11-27 | 1.6 | Per-player tokens (new link replaces old, offline = invalid); permission nodes checked live on the server thread per request, op level 2 fallback; added `files.write.other` for kubejs/ outside the script folders (`data/` → server, `assets/` → client); area decided on the real path; audit log `kjseditor/audit.log`; UI greys out what is not allowed. 24 unit tests green, in-game test passed. Open: `wiki.view` registered but unused until 2.5; audit log never rotates. |
+| 2026-11-27 | 1.7 | Web server moved into the player's game; API calls travel as 30 KB request/response chunks (`EditorNetwork`, `ServerTunnel`, `ClientTunnel`), server logic in `EditorApi`. Limits per player: 3 MiB per request, 16 unfinished, 8 running. Payloads optional, `/kjseditor` tells players without the mod. Tested in singleplayer and on a local dedicated server (`runServer`, Dev in `run-server/ops.json`). 30 unit tests green. Split off: direct web port as 1.8. |

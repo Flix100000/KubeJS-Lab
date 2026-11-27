@@ -11,7 +11,7 @@ const en = {
   'status.reloading': 'Reloading data and server scripts…',
   'status.unsaved': 'unsaved',
   'error.noToken': 'No access token. Open the editor with /kjseditor in game.',
-  'error.unauthorized': 'The link is no longer valid (newer link, or you left the game). Run /kjseditor again.',
+  'error.unauthorized': 'The link is no longer valid: you left the server, or the game was closed. Run /kjseditor again.',
   'error.offline': 'The game is not reachable. Is the world still open?',
   'error.generic': 'Error: {message}',
   'confirm.leave': 'You have unsaved changes.',
@@ -83,7 +83,7 @@ const en = {
   'dialog.saveAnyway': 'Save anyway',
   'error.forbidden': 'Not allowed: {message}.',
   'status.readOnly': 'read-only',
-  'user.title': 'Signed in as {name}. The link only works while you are in the game.',
+  'user.title': 'Signed in as {name}. The link only works while you are on this server.',
 };
 
 type Key = keyof typeof en;
@@ -99,7 +99,7 @@ const de: Record<Key, string> = {
   'status.reloading': 'Daten und Server-Scripts werden neu geladen…',
   'status.unsaved': 'ungespeichert',
   'error.noToken': 'Kein Zugangs-Token. Öffne den Editor im Spiel mit /kjseditor.',
-  'error.unauthorized': 'Der Link gilt nicht mehr (neuerer Link, oder du hast das Spiel verlassen). Führe /kjseditor erneut aus.',
+  'error.unauthorized': 'Der Link gilt nicht mehr: Du hast den Server verlassen oder das Spiel geschlossen. Führe /kjseditor erneut aus.',
   'error.offline': 'Das Spiel ist nicht erreichbar. Ist die Welt noch offen?',
   'error.generic': 'Fehler: {message}',
   'confirm.leave': 'Du hast ungespeicherte Änderungen.',
@@ -171,7 +171,7 @@ const de: Record<Key, string> = {
   'dialog.saveAnyway': 'Trotzdem speichern',
   'error.forbidden': 'Nicht erlaubt: {message}.',
   'status.readOnly': 'schreibgeschützt',
-  'user.title': 'Angemeldet als {name}. Der Link funktioniert nur, solange du im Spiel bist.',
+  'user.title': 'Angemeldet als {name}. Der Link funktioniert nur, solange du auf diesem Server bist.',
 };
 
 const LANG_KEY = 'kjseditor.lang';

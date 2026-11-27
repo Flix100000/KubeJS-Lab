@@ -2,22 +2,20 @@ package net.bananemdnsa.kjseditor.command;
 
 import com.mojang.brigadier.context.CommandContext;
 import net.bananemdnsa.kjseditor.EditorPermissions;
-import net.bananemdnsa.kjseditor.KjsEditor;
-import net.bananemdnsa.kjseditor.web.EditorWebServer;
-import net.minecraft.ChatFormatting;
+import net.bananemdnsa.kjseditor.net.EditorNetwork;
+import net.bananemdnsa.kjseditor.net.ServerTunnel;
+import net.bananemdnsa.kjseditor.web.EditorApi;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
-
-import java.io.IOException;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * {@code /kjseditor}: starts the local web server and hands the calling player a link with their
- * own token. Open to every player with at least one editor permission.
+ * {@code /kjseditor}: tells the calling player's game to start its local web server and show a
+ * link. Open to every player with at least one editor permission. Works the same in singleplayer
+ * and on a dedicated server, since the editor reaches the server through the player's connection.
  */
 public final class EditorCommand {
     private EditorCommand() {
@@ -36,31 +34,16 @@ public final class EditorCommand {
             source.sendFailure(Component.translatable("kjseditor.command.playerOnly"));
             return 0;
         }
-
-        // The server binds to its own loopback address. On a dedicated server that is a machine
-        // the player cannot reach, so the link would lead nowhere until the packet tunnel exists.
-        if (source.getServer().isDedicatedServer()) {
-            source.sendFailure(Component.translatable("kjseditor.command.dedicated"));
+        // The web server runs in the player's game, so the mod must be installed there too.
+        if (!player.connection.hasChannel(EditorNetwork.OpenEditor.TYPE)) {
+            source.sendFailure(Component.translatable("kjseditor.command.clientMissing"));
             return 0;
         }
-
-        String url;
-        try {
-            url = EditorWebServer.start(source.getServer()).url(player);
-        } catch (IOException e) {
-            KjsEditor.LOGGER.error("Could not start the editor web server", e);
-            source.sendFailure(Component.translatable("kjseditor.command.failed", e.getMessage()));
-            return 0;
+        EditorApi api = ServerTunnel.api();
+        if (api != null) {
+            api.logOpen(player);
         }
-
-        Component link = Component.translatable("kjseditor.command.open.link").withStyle(style -> style
-                .withColor(ChatFormatting.AQUA)
-                .withUnderlined(true)
-                .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, url))
-                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                        Component.translatable("kjseditor.command.open.hover"))));
-        // Not broadcast: the link carries the token.
-        source.sendSuccess(() -> Component.translatable("kjseditor.command.open", link), false);
+        PacketDistributor.sendToPlayer(player, new EditorNetwork.OpenEditor());
         return 1;
     }
 }
