@@ -8,17 +8,21 @@
   import type { monaco } from './monaco';
   import type { Ask, BlockEditor } from './blocks/editor';
   import { locale, t } from './i18n.svelte';
+  import type { Pick, PickKind } from './Picker.svelte';
+  import { scriptTypeOf } from './typings';
 
   interface Props {
     path: string;
     model: monaco.editor.ITextModel;
     ask: Ask;
+    /** Opens the id picker for an id block. */
+    pick: (kind: PickKind) => Promise<Pick | null>;
     /** Ctrl+S, also while the blocks have the focus. */
     onsave: () => void;
     onerror: (error: unknown) => void;
   }
 
-  let { path, model, ask, onsave, onerror }: Props = $props();
+  let { path, model, ask, pick, onsave, onerror }: Props = $props();
 
   function onkeydown(event: KeyboardEvent) {
     if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 's') {
@@ -36,9 +40,12 @@
 
   onMount(async () => {
     try {
-      const { createBlockEditor } = await import('./blocks/editor');
+      const [{ createBlockEditor }, { loadApi }] = await Promise.all([import('./blocks/editor'), import('./blocks/api')]);
+      // Scripts get the events and globals of their kind; other files only the language blocks.
+      const type = scriptTypeOf(path);
+      const api = type ? await loadApi(type, pick).catch(() => null) : null;
       if (!host) return;
-      blocks = createBlockEditor(host, locale.lang, ask, write);
+      blocks = createBlockEditor(host, locale.lang, api, ask, write);
       const saved = layouts.get(path);
       const code = model.getValue();
       blocks.load(code, saved && saved.code === code ? saved.state : undefined);
@@ -94,6 +101,9 @@
   .blocks {
     position: absolute;
     inset: 0 40% 0 0;
+    /* Blockly's toolbox has a high z-index; keep it below the app's dialogs and the picker. */
+    isolation: isolate;
+    z-index: 0;
   }
   .loading {
     margin: 0;

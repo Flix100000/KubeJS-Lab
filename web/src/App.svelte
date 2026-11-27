@@ -39,7 +39,7 @@
   import { registerHover } from './lib/hover';
   import { registerSnippets } from './lib/snippets';
   import { insertId, registerIdCompletion, stringAt } from './lib/ids';
-  import Picker, { pickKindFor, type PickKind } from './lib/Picker.svelte';
+  import Picker, { pickKindFor, type Pick, type PickKind } from './lib/Picker.svelte';
   import ProblemsPanel, { type PanelProblem } from './lib/ProblemsPanel.svelte';
   import TrashDialog from './lib/TrashDialog.svelte';
   import { formatTime, locale, t, toggleLang } from './lib/i18n.svelte';
@@ -113,6 +113,14 @@
     }
     pickerKind = pickKindFor(kind);
     pickerOpen = true;
+  }
+  /** Set while an id block waits for the picker: the pick goes there instead of into the code. */
+  let pickerResolve: ((pick: Pick | null) => void) | null = null;
+  function pickFor(kind: PickKind): Promise<Pick | null> {
+    pickerResolve?.(null);
+    pickerKind = kind;
+    pickerOpen = true;
+    return new Promise((resolve) => (pickerResolve = resolve));
   }
   let trashOpen = $state(false);
   let me = $state<Me | null>(null);
@@ -881,6 +889,7 @@
           path={current}
           model={openFiles.get(current)!.model}
           ask={(message, value) => ask({ title: t('blocks.dialog.title'), message, value, confirmLabel: t('blocks.dialog.ok') })}
+          pick={pickFor}
           onsave={save}
           onerror={showError}
         />
@@ -933,11 +942,17 @@
     initial={pickerKind}
     onpick={(pick) => {
       pickerOpen = false;
-      if (editor) insertId(editor, pick);
+      if (pickerResolve) {
+        pickerResolve(pick);
+        pickerResolve = null;
+      } else if (editor) insertId(editor, pick);
     }}
     onclose={() => {
       pickerOpen = false;
-      editor?.focus();
+      if (pickerResolve) {
+        pickerResolve(null);
+        pickerResolve = null;
+      } else editor?.focus();
     }}
   />
 {/if}

@@ -12,6 +12,7 @@ import * as De from 'blockly/msg/de';
 import { FieldMultilineInput, registerFieldMultilineInput } from '@blockly/field-multilineinput';
 import { parse } from 'acorn';
 import { t } from '../i18n.svelte';
+import { apiCategories, defineApiBlocks, registerApiCallbacks, type ApiContext } from './api';
 
 const CODE = 'kjs_code';
 const CODE_VALUE = 'kjs_code_value';
@@ -127,10 +128,11 @@ const category = (name: string, colour: string, types: string[]) => ({
   contents: types.map((type) => ({ kind: 'block', type })),
 });
 
-function toolbox(): Blockly.utils.toolbox.ToolboxDefinition {
+function toolbox(api: ApiContext | null): Blockly.utils.toolbox.ToolboxDefinition {
   return {
     kind: 'categoryToolbox',
     contents: [
+      ...(api ? [...apiCategories(api), { kind: 'sep' }] : []),
       category(t('blocks.cat.code'), CODE_COLOUR, [CODE, CODE_VALUE]),
       { kind: 'sep' },
       category(t('blocks.cat.logic'), '%{BKY_LOGIC_HUE}', ['controls_if', 'logic_compare', 'logic_operation', 'logic_negate', 'logic_boolean', 'logic_null', 'logic_ternary']),
@@ -199,8 +201,19 @@ export interface BlockEditor {
 /** Asks in the app's own dialog: resolves with the text, '' for a plain OK, or null. */
 export type Ask = (message: string, value?: string) => Promise<string | null>;
 
-export function createBlockEditor(host: HTMLElement, lang: 'en' | 'de', ask: Ask, onchange: (code: string) => void): BlockEditor {
+/** The file open in the block view; id blocks use it to open the picker. */
+let currentApi: ApiContext | null = null;
+
+export function createBlockEditor(
+  host: HTMLElement,
+  lang: 'en' | 'de',
+  api: ApiContext | null,
+  ask: Ask,
+  onchange: (code: string) => void,
+): BlockEditor {
   setUp();
+  defineApiBlocks(() => currentApi);
+  currentApi = api;
   // Blockly asks for variable and function names with the browser's prompt otherwise.
   Blockly.dialog.setPrompt((message, value, callback) => void ask(message, value).then(callback));
   Blockly.dialog.setConfirm((message, callback) => void ask(message).then((result) => callback(result !== null)));
@@ -211,7 +224,7 @@ export function createBlockEditor(host: HTMLElement, lang: 'en' | 'de', ask: Ask
 
   function inject() {
     const ws = Blockly.inject(host, {
-      toolbox: toolbox(),
+      toolbox: toolbox(api),
       theme: theme(),
       renderer: 'thrasos',
       trashcan: true,
@@ -224,6 +237,7 @@ export function createBlockEditor(host: HTMLElement, lang: 'en' | 'de', ask: Ask
       if (loading || event.isUiEvent) return;
       onchange(generate());
     });
+    if (api) registerApiCallbacks(ws, api);
     return ws;
   }
 
