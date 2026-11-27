@@ -4,6 +4,8 @@ import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import net.bananemdnsa.kjseditor.EditorPermissions;
 import net.bananemdnsa.kjseditor.KjsEditor;
+import net.bananemdnsa.kjseditor.dump.ClassDump;
+import net.bananemdnsa.kjseditor.dump.ClassReflector;
 import net.bananemdnsa.kjseditor.dump.DumpCache;
 import net.bananemdnsa.kjseditor.dump.GameDump;
 import net.minecraft.server.MinecraftServer;
@@ -54,6 +56,7 @@ public final class EditorApi {
     private final Path kubejs;
     /** Built once per server run: what KubeJS and the mods offer does not change meanwhile. */
     private final DumpCache dumps = new DumpCache();
+    private volatile ClassDump classDump;
     /** When the last reload from the editor started; its server problems are the current ones. */
     private volatile long lastReload;
 
@@ -193,6 +196,21 @@ public final class EditorApi {
                 requireWikiOrRead(caller);
                 return dumps.respond("events", GameDump::events, request.header("If-None-Match"));
             }
+            case "GET /api/dump/classes" -> {
+                requireWikiOrRead(caller);
+                ClassDump.Index index = classes().index();
+                return dumps.respond("classes", () -> index, request.header("If-None-Match"));
+            }
+            case "GET /api/dump/classes/package" -> {
+                requireWikiOrRead(caller);
+                String name = request.query("name");
+                List<ClassReflector.ClassEntry> classes = classes().classesIn(name);
+                if (classes == null) {
+                    throw new HttpError(404, "No such package in the dump: " + name);
+                }
+                return dumps.respond("package:" + name, () -> Map.of("name", name, "classes", classes),
+                        request.header("If-None-Match"));
+            }
             case "POST /api/reload" -> {
                 if (!caller.access().reload()) {
                     deny(caller, EditorPermissions.RELOAD.getNodeName(), "reload");
@@ -205,6 +223,25 @@ public final class EditorApi {
             }
             default -> throw new HttpError(404, "Unknown endpoint: " + request.method() + " " + request.path());
         }
+    }
+
+    /** Walking all reachable classes takes a moment, so it happens once, on first use. */
+    private ClassDump classes() throws IOException {
+        ClassDump dump = classDump;
+        if (dump == null) {
+            synchronized (this) {
+                dump = classDump;
+                if (dump == null) {
+                    try {
+                        dump = ClassDump.build(server);
+                    } catch (Exception e) {
+                        throw new IOException("Class dump failed: " + e.getMessage(), e);
+                    }
+                    classDump = dump;
+                }
+            }
+        }
+        return dump;
     }
 
     private static byte[] body(ApiRequest request) {
