@@ -8,12 +8,16 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Clock;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -25,18 +29,30 @@ public final class KubeJsFiles {
     private static final int MAX_ENTRIES = 10_000;
     // Text files only: the editor has nothing useful to show for a texture or a sound.
     private static final Set<String> EDITABLE = Set.of("js", "json", "txt", "md");
-    private static final DateTimeFormatter TRASH_STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
+    private static final Pattern TRASH_ID = Pattern.compile("\\d{8}-\\d{6}-\\d{3}(-\\d+)?");
+    // Inside each trash folder: the deleted item below CONTENT, its original path in PATH_FILE.
+    private static final String CONTENT = "content";
+    private static final String PATH_FILE = "path.txt";
 
     private final Path root;
     private final Path trash;
+    private final FileHistory history;
+    private final Clock clock;
 
     /**
-     * @param trash where deleted files go. It must lie outside {@code root}, or KubeJS would keep
-     *              loading the scripts that were just deleted.
+     * @param trash   where deleted files go. It must lie outside {@code root}, or KubeJS would keep
+     *                loading the scripts that were just deleted.
+     * @param history where earlier versions of saved files go, also outside {@code root}.
      */
-    public KubeJsFiles(Path root, Path trash) {
+    public KubeJsFiles(Path root, Path trash, Path history, Clock clock) {
         this.root = root.toAbsolutePath().normalize();
         this.trash = trash.toAbsolutePath().normalize();
+        this.history = new FileHistory(history, clock);
+        this.clock = clock;
+    }
+
+    public KubeJsFiles(Path root, Path trash, Path history) {
+        this(root, trash, history, Clock.systemDefaultZone());
     }
 
     public record Entry(String path, boolean dir) {
@@ -70,6 +86,13 @@ public final class KubeJsFiles {
         Path file = resolveFile(relative);
         if (Files.isDirectory(file)) {
             throw new HttpError(409, "Is a folder: " + relative);
+        }
+        if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            byte[] previous = Files.readAllBytes(file);
+            if (Arrays.equals(previous, content)) {
+                return;
+            }
+            history.record(relative(file), previous);
         }
         Files.createDirectories(file.getParent());
         // Written next to the target and moved over it, so a crash never leaves half a script.
@@ -115,22 +138,118 @@ public final class KubeJsFiles {
         }
         Files.createDirectories(target.getParent());
         Files.move(source, target);
+        history.move(relative(source), relative(target));
     }
 
-    /** Moves a file or folder into the trash, under a folder named after the current time. */
+    /**
+     * Moves a file or folder into the trash, under a folder named after the current time. Its
+     * history stays where it is, so it is there again once the file is restored.
+     */
     public void delete(String relative) throws IOException {
         Path source = resolve(relative);
         if (!Files.exists(source, LinkOption.NOFOLLOW_LINKS)) {
             throw new HttpError(404, "No such file or folder: " + relative);
         }
-        Path target = trash.resolve(LocalDateTime.now().format(TRASH_STAMP)).resolve(root.relativize(source));
+        String stamp = LocalDateTime.now(clock).format(FileHistory.STAMP);
+        Path folder = trash.resolve(stamp);
+        for (int n = 1; Files.exists(folder, LinkOption.NOFOLLOW_LINKS); n++) {
+            folder = trash.resolve(stamp + "-" + n);
+        }
+        Path target = folder.resolve(CONTENT).resolve(root.relativize(source));
         Files.createDirectories(target.getParent());
+        Files.writeString(folder.resolve(PATH_FILE), relative(source), StandardCharsets.UTF_8);
         try {
             Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
             // The trash may sit on another drive than kubejs/ if either is a link; a plain move
             // still works there for files, and for folders gives a clear error.
             Files.move(source, target);
+        }
+    }
+
+    /** @param time epoch milliseconds of the deletion */
+    public record TrashEntry(String id, String path, boolean dir, long time) {
+    }
+
+    /** Newest first. Trash folders without a recorded path (older ones, or emptied by hand) are skipped. */
+    public List<TrashEntry> listTrash() throws IOException {
+        List<TrashEntry> entries = new ArrayList<>();
+        if (!Files.isDirectory(trash)) {
+            return entries;
+        }
+        try (Stream<Path> folders = Files.list(trash)) {
+            for (Path folder : folders.toList()) {
+                String id = folder.getFileName().toString();
+                Path pathFile = folder.resolve(PATH_FILE);
+                if (!TRASH_ID.matcher(id).matches() || !Files.isRegularFile(pathFile, LinkOption.NOFOLLOW_LINKS)) {
+                    continue;
+                }
+                String original = Files.readString(pathFile, StandardCharsets.UTF_8).trim();
+                Path content = folder.resolve(CONTENT);
+                Path item = content.resolve(original).normalize();
+                if (original.isEmpty() || !item.startsWith(content) || item.equals(content)
+                        || !Files.exists(item, LinkOption.NOFOLLOW_LINKS)) {
+                    continue;
+                }
+                entries.add(new TrashEntry(id, original, Files.isDirectory(item, LinkOption.NOFOLLOW_LINKS), stampTime(id)));
+            }
+        }
+        entries.sort(Comparator.comparing(TrashEntry::id).reversed());
+        return entries;
+    }
+
+    /**
+     * Moves an item from the trash back into kubejs/: to {@code to}, or where it was deleted from
+     * if that is null. Never replaces anything.
+     *
+     * @return the path it was restored to
+     */
+    public String restoreFromTrash(String id, String to) throws IOException {
+        if (id == null || !TRASH_ID.matcher(id).matches()) {
+            throw new HttpError(400, "Invalid trash entry: " + id);
+        }
+        TrashEntry entry = listTrash().stream().filter(e -> e.id().equals(id)).findFirst()
+                .orElseThrow(() -> new HttpError(404, "No such trash entry: " + id));
+        Path folder = trash.resolve(id);
+        Path source = folder.resolve(CONTENT).resolve(entry.path()).normalize();
+        String destination = to == null || to.isBlank() ? entry.path() : to;
+        Path target = entry.dir() ? resolve(destination) : resolveFile(destination);
+        if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
+            throw new HttpError(409, "Already exists: " + destination);
+        }
+        Files.createDirectories(target.getParent());
+        Files.move(source, target);
+        String restored = relative(target);
+        if (!restored.equals(entry.path())) {
+            history.move(entry.path(), restored);
+        }
+        deleteTree(folder);
+        return restored;
+    }
+
+    public List<FileHistory.Version> versions(String relative) throws IOException {
+        return history.list(relative(resolveFile(relative)));
+    }
+
+    public String readVersion(String relative, String id) throws IOException {
+        return new String(history.read(relative(resolveFile(relative)), id), StandardCharsets.UTF_8);
+    }
+
+    private long stampTime(String id) {
+        try {
+            return LocalDateTime.parse(id.substring(0, 19), FileHistory.STAMP)
+                    .atZone(clock.getZone()).toInstant().toEpochMilli();
+        } catch (DateTimeParseException e) {
+            return 0;
+        }
+    }
+
+    /** Only used on what is left of a trash folder after its content was moved out. */
+    private static void deleteTree(Path folder) throws IOException {
+        try (Stream<Path> walk = Files.walk(folder)) {
+            for (Path path : walk.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(path);
+            }
         }
     }
 

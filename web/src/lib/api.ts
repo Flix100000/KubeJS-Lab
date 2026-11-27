@@ -75,6 +75,45 @@ export async function deleteEntry(path: string): Promise<void> {
   await call('DELETE', `/api/entry?${query({ path })}`);
 }
 
+export interface Version {
+  id: string;
+  /** Epoch milliseconds when this version was replaced by a newer save. */
+  time: number;
+  size: number;
+}
+
+/** Earlier versions of a file, newest first. */
+export async function listVersions(path: string): Promise<Version[]> {
+  const response = await call('GET', `/api/history?${query({ path })}`);
+  return (await response.json()).versions;
+}
+
+export async function readVersion(path: string, id: string): Promise<string> {
+  return (await call('GET', `/api/history/version?${query({ path, id })}`)).text();
+}
+
+export interface TrashEntry {
+  id: string;
+  /** Where it was deleted from, relative to kubejs/. */
+  path: string;
+  dir: boolean;
+  time: number;
+}
+
+/** Newest first. */
+export async function listTrash(): Promise<TrashEntry[]> {
+  const response = await call('GET', '/api/trash');
+  return (await response.json()).entries;
+}
+
+/** Restores to the original path, or to `to`. Resolves with the path it ended up at. */
+export async function restoreFromTrash(id: string, to?: string): Promise<string> {
+  const params: Record<string, string> = { id };
+  if (to) params.to = to;
+  const response = await call('POST', `/api/trash/restore?${query(params)}`);
+  return (await response.json()).path;
+}
+
 export async function reload(): Promise<void> {
   await call('POST', '/api/reload');
 }

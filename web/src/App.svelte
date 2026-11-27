@@ -11,13 +11,18 @@
     move,
     readFile,
     reload,
+    restoreFromTrash,
     writeFile,
     type FileEntry,
+    type TrashEntry,
+    type Version,
   } from './lib/api';
   import ContextMenu, { type MenuItem } from './lib/ContextMenu.svelte';
   import Dialog, { type DialogRequest } from './lib/Dialog.svelte';
   import FileTree from './lib/FileTree.svelte';
-  import { locale, t, toggleLang } from './lib/i18n.svelte';
+  import HistoryPanel from './lib/HistoryPanel.svelte';
+  import TrashDialog from './lib/TrashDialog.svelte';
+  import { formatTime, locale, t, toggleLang } from './lib/i18n.svelte';
   import { languageFor, monaco } from './lib/monaco';
   import { buildTree, isEditable, type TreeNode } from './lib/tree';
 
@@ -40,6 +45,8 @@
 
   let dialog = $state<DialogRequest | null>(null);
   let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
+  let historyOpen = $state(false);
+  let trashOpen = $state(false);
 
   /** Shows the dialog and resolves with the entered name, '' for a plain confirm, or null. */
   function ask(request: Omit<DialogRequest, 'resolve' | 'cancelLabel'>): Promise<string | null> {
@@ -218,10 +225,11 @@
     }
   }
 
-  async function save() {
+  /** Resolves true once the current file is saved. */
+  async function save(): Promise<boolean> {
     const path = current;
     const file = path ? openFiles.get(path) : undefined;
-    if (!path || !file || busy) return;
+    if (!path || !file || busy) return false;
     busy = true;
     try {
       const version = file.model.getAlternativeVersionId();
@@ -229,10 +237,58 @@
       file.savedVersion = version;
       if (file.model.getAlternativeVersionId() === version) dirty.delete(path);
       status = { error: false, text: t('status.saved', { path }) };
+      return true;
     } catch (error) {
       showError(error);
+      return false;
     } finally {
       busy = false;
+    }
+  }
+
+  /**
+   * Puts an earlier version into the editor and saves it. Done as an edit, so Ctrl+Z still brings
+   * back what was there, and the save keeps the replaced content in the history.
+   */
+  async function restoreVersion(text: string, version: Version): Promise<boolean> {
+    const path = current;
+    const file = path ? openFiles.get(path) : undefined;
+    if (!path || !file) return false;
+    const time = formatTime(version.time);
+    const confirmed = await ask({
+      title: t('dialog.restoreVersion.title', { time }),
+      message: t('dialog.restoreVersion.message') + (dirty.has(path) ? ` ${t('dialog.restoreVersion.dirty')}` : ''),
+      confirmLabel: t('dialog.restore'),
+    });
+    if (confirmed === null) return false;
+    file.model.pushEditOperations([], [{ range: file.model.getFullModelRange(), text }], () => null);
+    if (!(await save())) return false;
+    status = { error: false, text: t('status.versionRestored', { path, time }) };
+    return true;
+  }
+
+  async function restoreTrashEntry(entry: TrashEntry) {
+    trashOpen = false;
+    try {
+      let restored: string;
+      try {
+        restored = await restoreFromTrash(entry.id);
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 409)) throw error;
+        const name = await ask({
+          title: t('dialog.restoreAs.title', { path: entry.path }),
+          message: t('dialog.restoreAs.message'),
+          value: entry.path,
+          confirmLabel: t('dialog.restore'),
+        });
+        if (!name) return;
+        restored = await restoreFromTrash(entry.id, name);
+      }
+      await refreshFiles();
+      status = { error: false, text: t('status.restored', { path: restored }) };
+      if (!entry.dir) await openFile(restored);
+    } catch (error) {
+      showError(error);
     }
   }
 
@@ -283,6 +339,7 @@
       {#if current && dirty.has(current)}<span class="unsaved">({t('status.unsaved')})</span>{/if}
     </span>
     <button onclick={save} disabled={!current || busy || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
+    <button class:active={historyOpen} onclick={() => (historyOpen = !historyOpen)} disabled={!current}>{t('action.history')}</button>
     <button onclick={reloadScripts}>{t('action.reload')}</button>
     <button class="quiet" onclick={toggleLang}>{t('lang.switch')}</button>
   </header>
@@ -298,6 +355,7 @@
       <button class="icon" onclick={() => newFile(targetFolder())} title={t('action.newFile')} aria-label={t('action.newFile')}>+</button>
       <button class="icon" onclick={() => newFolder(targetFolder())} title={t('action.newFolder')} aria-label={t('action.newFolder')}>⊞</button>
       <button class="icon" onclick={refreshFiles} title={t('action.refresh')} aria-label={t('action.refresh')}>⟳</button>
+      <button class="icon" onclick={() => (trashOpen = true)} title={t('action.trash')} aria-label={t('action.trash')}>🗑</button>
     </div>
     {#if entries.length === 0 && hasToken()}
       <p class="empty">{t('files.empty')}</p>
@@ -311,6 +369,18 @@
     {#if !current}
       <p class="placeholder">{t('editor.placeholder')}</p>
     {/if}
+    {#if historyOpen && current && openFiles.has(current)}
+      {#key current}
+        <HistoryPanel
+          path={current}
+          model={openFiles.get(current)!.model}
+          onrestore={restoreVersion}
+          onsave={save}
+          onclose={() => (historyOpen = false)}
+          onerror={showError}
+        />
+      {/key}
+    {/if}
   </main>
 
   <footer class:error={status?.error}>{status?.text ?? ''}</footer>
@@ -318,6 +388,9 @@
 
 {#if menu}
   <ContextMenu x={menu.x} y={menu.y} items={menu.items} onclose={() => (menu = null)} />
+{/if}
+{#if trashOpen}
+  <TrashDialog onrestore={restoreTrashEntry} onclose={() => (trashOpen = false)} onerror={showError} />
 {/if}
 {#if dialog}
   {#key dialog}
@@ -355,6 +428,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  header button.active {
+    background: #1177bb;
+    outline: 1px solid var(--accent);
   }
   .unsaved {
     margin-left: 6px;

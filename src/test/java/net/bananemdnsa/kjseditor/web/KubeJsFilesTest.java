@@ -8,6 +8,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -21,13 +26,57 @@ class KubeJsFilesTest {
     Path gameDir;
     Path root;
     Path trash;
+    Path historyDir;
+    MutableClock clock;
     KubeJsFiles files;
 
     @BeforeEach
     void setUp() {
         root = gameDir.resolve("kubejs");
         trash = gameDir.resolve("kjseditor/trash");
-        files = new KubeJsFiles(root, trash);
+        historyDir = gameDir.resolve("kjseditor/history");
+        clock = new MutableClock(Instant.parse("2026-11-27T12:00:00Z"));
+        files = new KubeJsFiles(root, trash, historyDir, clock);
+    }
+
+    /** Moves on by a second after every read, so each save gets its own version name. */
+    static final class MutableClock extends Clock {
+        Instant now;
+
+        MutableClock(Instant now) {
+            this.now = now;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            Instant current = now;
+            now = now.plusSeconds(1);
+            return current;
+        }
+    }
+
+    private void save(String path, String content) throws IOException {
+        files.write(path, content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private List<String> versionTexts(String path) throws IOException {
+        return files.versions(path).stream().map(version -> {
+            try {
+                return files.readVersion(path, version.id());
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
+        }).toList();
     }
 
     private int status(ThrowingRunnable action) {
@@ -101,5 +150,92 @@ class KubeJsFilesTest {
             assertFalse(trashed.get(0).startsWith(root));
         }
         assertEquals(404, status(() -> files.delete("server_scripts")));
+    }
+
+    @Test
+    void savingKeepsThePreviousVersionNewestFirst() throws IOException {
+        save("a.js", "one");
+        assertTrue(files.versions("a.js").isEmpty());
+        save("a.js", "two");
+        save("a.js", "three");
+        assertEquals(List.of("two", "one"), versionTexts("a.js"));
+        assertFalse(historyDir.startsWith(root));
+    }
+
+    @Test
+    void unchangedSavesAddNoVersion() throws IOException {
+        save("a.js", "one");
+        save("a.js", "two");
+        save("a.js", "two");
+        assertEquals(List.of("one"), versionTexts("a.js"));
+    }
+
+    @Test
+    void oldVersionsArePrunedButTheNewestStay() throws IOException {
+        save("a.js", "v0");
+        for (int i = 1; i <= 30; i++) {
+            save("a.js", "v" + i);
+        }
+        // All 30 are younger than the limit, so all stay.
+        assertEquals(30, files.versions("a.js").size());
+
+        clock.now = clock.now.plus(Duration.ofDays(40));
+        save("a.js", "late");
+        List<String> kept = versionTexts("a.js");
+        assertEquals(FileHistory.KEEP_AT_LEAST, kept.size());
+        assertEquals("v30", kept.get(0));
+    }
+
+    @Test
+    void historyFollowsRenamesOfFilesAndFolders() throws IOException {
+        save("server_scripts/a.js", "one");
+        save("server_scripts/a.js", "two");
+        files.move("server_scripts/a.js", "server_scripts/b.js");
+        assertEquals(List.of("one"), versionTexts("server_scripts/b.js"));
+        assertTrue(files.versions("server_scripts/a.js").isEmpty());
+
+        files.move("server_scripts", "scripts");
+        assertEquals(List.of("one"), versionTexts("scripts/b.js"));
+    }
+
+    @Test
+    void versionIdsCannotLeaveTheHistory() throws IOException {
+        save("a.js", "one");
+        save("a.js", "two");
+        assertEquals(400, status(() -> files.readVersion("a.js", "../../kubejs/a.js")));
+        assertEquals(404, status(() -> files.readVersion("a.js", "20000101-000000-000")));
+        assertEquals(403, status(() -> files.versions("../a.js")));
+    }
+
+    @Test
+    void restoresFromTheTrashWithItsHistory() throws IOException {
+        save("server_scripts/a.js", "one");
+        save("server_scripts/a.js", "two");
+        files.delete("server_scripts/a.js");
+
+        List<KubeJsFiles.TrashEntry> entries = files.listTrash();
+        assertEquals(1, entries.size());
+        assertEquals("server_scripts/a.js", entries.get(0).path());
+        assertFalse(entries.get(0).dir());
+
+        assertEquals("server_scripts/a.js", files.restoreFromTrash(entries.get(0).id(), null));
+        assertEquals("two", files.read("server_scripts/a.js"));
+        assertEquals(List.of("one"), versionTexts("server_scripts/a.js"));
+        assertTrue(files.listTrash().isEmpty());
+    }
+
+    @Test
+    void restoreNeverOverwritesButCanTakeAnotherName() throws IOException {
+        save("lib/a.js", "old");
+        files.delete("lib");
+        save("lib/a.js", "new");
+
+        String id = files.listTrash().get(0).id();
+        assertTrue(files.listTrash().get(0).dir());
+        assertEquals(409, status(() -> files.restoreFromTrash(id, null)));
+        assertEquals("lib_old", files.restoreFromTrash(id, "lib_old"));
+        assertEquals("old", files.read("lib_old/a.js"));
+        assertEquals("new", files.read("lib/a.js"));
+        assertEquals(400, status(() -> files.restoreFromTrash("../history", null)));
     }
 }

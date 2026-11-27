@@ -38,6 +38,26 @@ const en = {
   'status.renamed': 'Renamed to {path}',
   'status.deleted': 'Moved {path} to the trash',
   'error.unsavedRename': 'Save or undo the changes in {path} first.',
+  'action.history': 'History',
+  'action.trash': 'Trash',
+  'history.title': 'History of {path}',
+  'history.empty': 'No earlier versions yet. Every save keeps the version it replaces.',
+  'history.hint': 'Left: the selected version. Right: the file as it is now in the editor.',
+  'history.restore': 'Restore this version',
+  'history.close': 'Close',
+  'history.size': '{size} bytes',
+  'dialog.restoreVersion.title': 'Restore the version from {time}?',
+  'dialog.restoreVersion.message': 'It is saved as the new content of the file. The current content stays in the history.',
+  'dialog.restoreVersion.dirty': 'Unsaved changes are replaced as well.',
+  'dialog.restore': 'Restore',
+  'status.versionRestored': 'Restored {path} to the version from {time}',
+  'trash.title': 'Trash',
+  'trash.empty': 'The trash is empty.',
+  'trash.restore': 'Restore',
+  'trash.deletedAt': 'deleted {time}',
+  'dialog.restoreAs.title': '{path} already exists',
+  'dialog.restoreAs.message': 'Pick another name to restore it under.',
+  'status.restored': 'Restored {path} from the trash',
 };
 
 type Key = keyof typeof en;
@@ -80,6 +100,26 @@ const de: Record<Key, string> = {
   'status.renamed': 'Umbenannt in {path}',
   'status.deleted': '{path} in den Papierkorb verschoben',
   'error.unsavedRename': 'Speichere oder verwirf zuerst die Änderungen in {path}.',
+  'action.history': 'Verlauf',
+  'action.trash': 'Papierkorb',
+  'history.title': 'Verlauf von {path}',
+  'history.empty': 'Noch keine früheren Versionen. Jedes Speichern hebt die Version auf, die es ersetzt.',
+  'history.hint': 'Links: die gewählte Version. Rechts: die Datei, wie sie jetzt im Editor steht.',
+  'history.restore': 'Diese Version wiederherstellen',
+  'history.close': 'Schließen',
+  'history.size': '{size} Bytes',
+  'dialog.restoreVersion.title': 'Version vom {time} wiederherstellen?',
+  'dialog.restoreVersion.message': 'Sie wird als neuer Inhalt der Datei gespeichert. Der aktuelle Inhalt bleibt im Verlauf.',
+  'dialog.restoreVersion.dirty': 'Ungespeicherte Änderungen werden ebenfalls ersetzt.',
+  'dialog.restore': 'Wiederherstellen',
+  'status.versionRestored': '{path} auf die Version vom {time} zurückgesetzt',
+  'trash.title': 'Papierkorb',
+  'trash.empty': 'Der Papierkorb ist leer.',
+  'trash.restore': 'Wiederherstellen',
+  'trash.deletedAt': 'gelöscht {time}',
+  'dialog.restoreAs.title': '{path} gibt es schon',
+  'dialog.restoreAs.message': 'Wähle einen anderen Namen, unter dem es wiederhergestellt wird.',
+  'status.restored': '{path} aus dem Papierkorb wiederhergestellt',
 };
 
 const LANG_KEY = 'kjseditor.lang';
@@ -108,4 +148,12 @@ export function toggleLang(): void {
 export function t(key: Key, params: Record<string, string> = {}): string {
   const text = (locale.lang === 'de' ? de : en)[key];
   return text.replace(/\{(\w+)\}/g, (_, name) => params[name] ?? '');
+}
+
+/** A date and time in the current UI language. */
+export function formatTime(millis: number): string {
+  return new Date(millis).toLocaleString(locale.lang === 'de' ? 'de-DE' : 'en-GB', {
+    dateStyle: 'medium',
+    timeStyle: 'medium',
+  });
 }

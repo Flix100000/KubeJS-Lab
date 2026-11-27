@@ -39,7 +39,8 @@ public final class EditorWebServer {
     private EditorWebServer(MinecraftServer server) throws IOException {
         this.server = server;
         Path gameDir = FMLPaths.GAMEDIR.get();
-        this.files = new KubeJsFiles(gameDir.resolve("kubejs"), gameDir.resolve(KjsEditor.MOD_ID).resolve("trash"));
+        Path own = gameDir.resolve(KjsEditor.MOD_ID);
+        this.files = new KubeJsFiles(gameDir.resolve("kubejs"), own.resolve("trash"), own.resolve("history"));
 
         byte[] secret = new byte[32];
         new SecureRandom().nextBytes(secret);
@@ -141,6 +142,12 @@ public final class EditorWebServer {
                 files.delete(query(exchange, "path"));
                 send(exchange, 204, null, new byte[0]);
             }
+            case "GET /api/history" -> sendJson(exchange, Map.of("versions", files.versions(query(exchange, "path"))));
+            case "GET /api/history/version" -> send(exchange, 200, "text/plain; charset=utf-8",
+                    files.readVersion(query(exchange, "path"), query(exchange, "id")).getBytes(StandardCharsets.UTF_8));
+            case "GET /api/trash" -> sendJson(exchange, Map.of("entries", files.listTrash()));
+            case "POST /api/trash/restore" -> sendJson(exchange, Map.of("path",
+                    files.restoreFromTrash(query(exchange, "id"), optionalQuery(exchange, "to"))));
             case "POST /api/reload" -> {
                 // Commands belong on the server thread. The reply does not wait for the reload:
                 // KubeJS reports script errors in its own log.
@@ -196,6 +203,14 @@ public final class EditorWebServer {
     }
 
     private static String query(HttpExchange exchange, String name) {
+        String value = optionalQuery(exchange, name);
+        if (value == null) {
+            throw new HttpError(400, "Missing query parameter: " + name);
+        }
+        return value;
+    }
+
+    private static String optionalQuery(HttpExchange exchange, String name) {
         String raw = exchange.getRequestURI().getRawQuery();
         if (raw != null) {
             for (String pair : raw.split("&")) {
@@ -205,7 +220,7 @@ public final class EditorWebServer {
                 }
             }
         }
-        throw new HttpError(400, "Missing query parameter: " + name);
+        return null;
     }
 
     private static byte[] readBody(HttpExchange exchange) throws IOException {

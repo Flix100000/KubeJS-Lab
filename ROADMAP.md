@@ -28,7 +28,7 @@ a socket must name `127.0.0.1` explicitly.
       127.0.0.1, file tree of `kubejs/`, Monaco, save (Ctrl+S), trigger `/reload`, EN/DE.
 - [x] **1.2 File operations** – new file, new folder, rename/move, delete. Deleted items go to a
       trash outside `kubejs/` (so KubeJS never loads them). Open editor models follow a rename.
-- [ ] **1.3 History** – every save keeps the previous version; UI lists versions per file,
+- [x] **1.3 History** – every save keeps the previous version; UI lists versions per file,
       shows a diff (Monaco diff editor) and restores one. Restore from trash.
 - [ ] **1.4 Conflicts** – file hash on read, checked on write; a stale save shows a diff instead
       of overwriting. Detect files changed on disk by other editors.
@@ -95,3 +95,4 @@ Gate: example scripts survive code → blocks → code and behave the same.
 | 2026-11-01 | 1.1 | Prototype done and tested in game. Fixed: server bound to `::1` instead of `127.0.0.1`. |
 | 2026-11-01 | Roadmap, 1.2 | Roadmap written. 1.2 built with `KubeJsFilesTest` (6 tests green); in-game test postponed. |
 | 2026-11-27 | 1.2 | In-game test passed (context menu, dialogs, rename of an open file, delete to trash). |
+| 2026-11-27 | 1.3 | History in `kjseditor/history/` (keep ≥ 20 versions per file plus the last 30 days, follows renames), diff + restore panel, trash dialog with restore. 13 unit tests green, in-game test passed. Open: trash is never emptied automatically; items trashed before 1.3 have no recorded path and are not listed. |
