@@ -43,7 +43,7 @@ a socket must name `127.0.0.1` explicitly.
 
 Gate: files on a dedicated server can be read, written and restored safely.
 
-## Phase 2 · Dump and wiki (first public release)
+## Phase 2 · Dump and wiki
 
 - [x] **2.1 Dump skeleton** – meta (versions, mods), KubeJS plugins, event groups and events with
       script type; served as JSON, split by area, cached with ETag.
@@ -55,12 +55,6 @@ Gate: files on a dedicated server can be read, written and restored safely.
       icons rendered on the client (fallback: flat textures from jars).
 - [x] **2.5 Wiki UI** – vocabulary per addon, global search, entry page with signature and a
       generated call example, type cross links, filter by script type.
-- [ ] **2.6 Release prep** – pick the name, test in a large modpack, CurseForge/Modrinth page.
-      *Name: "KubeJS Studio" is taken (a similar in-game GUI/IDE for KubeJS, MC 26.1, ~5.9k
-      downloads). Free on Modrinth as of 2026-11-27 (CurseForge not checked): KubeJS Lens,
-      KubeJS Workshop, KubeJS Atelier, KubeJS Codex, KubeJS Desk, KubeLens, Kubeworks,
-      ScriptBench. Mod id stays `kjseditor` whatever the display name.*
-
 Gate: every addon in a large test modpack shows up completely in the wiki.
 
 ## Phase 3 · Code editor
@@ -95,6 +89,26 @@ Gate: example scripts survive code → blocks → code and behave the same.
       addon gets a form; nicer layouts for common ones (3×3 grid for `shaped`).
 - [ ] **5.2 Startup forms** – custom items and blocks.
 - [ ] **5.3 More forms** – loot, tooltips, tags.
+
+## Ideas, not planned yet
+
+Picked up along the way; each may become a milestone later. Release is not planned: it comes when
+the maintainer decides, after the phases above.
+
+- **Recipe browser** – every loaded recipe, filtered by mod, type or item; "used in" / "made by"
+  for an item; recipes that clash over the same inputs; bulk remove by pattern. Builds on the
+  recipe ids and schemas from 2.3/2.4.
+- **Preview before write** – forms show the exact file text (as a diff) before anything is saved.
+- **Loot tables** – tree view of pools and entries; a roll simulator that runs a table many times
+  and lists drop rates.
+- **Item and block properties** – stack size, durability, hardness and the like as a form.
+- **Inspired by:** KubeJS Studio (an in-game GUI/IDE for KubeJS, client only, MC 26.1). This
+  project differs by running in the browser, on dedicated servers with permissions and an audit
+  log, with the generated wiki and the block editor.
+
+Release notes for later: "KubeJS Studio" is taken. Free on Modrinth as of 2026-11-27 (CurseForge
+not checked): KubeJS Lens, KubeJS Workshop, KubeJS Atelier, KubeJS Codex, KubeJS Desk, KubeLens,
+Kubeworks, ScriptBench. The mod id stays `kjseditor` whatever the display name.
 
 ## Session log
 
