@@ -1,0 +1,118 @@
+<script lang="ts">
+  import type { ScriptProblem } from './api';
+  import { t } from './i18n.svelte';
+
+  interface Props {
+    problems: ScriptProblem[];
+    onjump: (problem: ScriptProblem) => void;
+    onclose: () => void;
+  }
+
+  let { problems, onjump, onclose }: Props = $props();
+</script>
+
+<section class="problems">
+  <div class="head">
+    <span class="title">{t('problems.title')}</span>
+    <span class="hint">{t('problems.hint')}</span>
+    <button class="icon" onclick={onclose} title={t('problems.close')} aria-label={t('problems.close')}>×</button>
+  </div>
+  <ul>
+    {#if problems.length === 0}
+      <li class="empty">{t('problems.empty')}</li>
+    {/if}
+    {#each problems as problem, i (i)}
+      <li>
+        <button class="problem" disabled={!problem.path} onclick={() => onjump(problem)}>
+          <span class="severity {problem.severity}">{problem.severity === 'error' ? '●' : '▲'}</span>
+          <span class="type">{t(`problems.type.${problem.type}` as const)}</span>
+          <span class="where">
+            {problem.path ?? (problem.source || t('problems.unknownFile'))}{problem.line > 0 ? `:${problem.line}` : ''}
+          </span>
+          <span class="message" title={problem.message}>{problem.message}</span>
+        </button>
+      </li>
+    {/each}
+  </ul>
+</section>
+
+<style>
+  .problems {
+    grid-area: problems;
+    height: 180px;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    min-width: 0;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px 4px 12px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .title {
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .hint {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  ul {
+    flex: 1;
+    margin: 0;
+    padding: 0 0 4px;
+    list-style: none;
+    overflow: auto;
+  }
+  .empty {
+    padding: 2px 12px;
+    color: var(--muted);
+  }
+  .problem {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    width: 100%;
+    padding: 2px 12px;
+    background: none;
+    border-radius: 0;
+    text-align: left;
+  }
+  .problem:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  .problem:disabled {
+    opacity: 1;
+    cursor: default;
+  }
+  .severity.error {
+    color: var(--error);
+  }
+  .severity.warning {
+    color: #cca700;
+  }
+  .type {
+    color: var(--muted);
+    font-size: 11px;
+    min-width: 48px;
+  }
+  .where {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    white-space: nowrap;
+  }
+  .message {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+</style>

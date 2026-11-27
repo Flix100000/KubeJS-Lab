@@ -80,6 +80,9 @@ dependencies {
     compileOnly "dev.latvian.mods:kubejs-neoforge:${kubejs_version}"
     localRuntime "dev.latvian.mods:kubejs-neoforge:${kubejs_version}"
 
+    // KubeJS' JavaScript engine, for the syntax check tests. Plain Java, no Minecraft needed.
+    testImplementation "dev.latvian.mods:rhino:${rhino_version}"
+
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

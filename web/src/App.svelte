@@ -3,12 +3,14 @@
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import {
     ApiError,
+    checkScript,
     createFile,
     createFolder,
     deleteEntry,
     fileHashes,
     hasToken,
     listFiles,
+    listProblems,
     MISSING,
     move,
     readFile,
@@ -16,6 +18,8 @@
     restoreFromTrash,
     writeFile,
     type FileEntry,
+    type ScriptProblem,
+    type SyntaxProblem,
     type TrashEntry,
     type Version,
   } from './lib/api';
@@ -24,6 +28,7 @@
   import Dialog, { type DialogRequest } from './lib/Dialog.svelte';
   import FileTree from './lib/FileTree.svelte';
   import HistoryPanel from './lib/HistoryPanel.svelte';
+  import ProblemsPanel from './lib/ProblemsPanel.svelte';
   import TrashDialog from './lib/TrashDialog.svelte';
   import { formatTime, locale, t, toggleLang } from './lib/i18n.svelte';
   import { languageFor, monaco } from './lib/monaco';
@@ -45,6 +50,8 @@
 
   /** How often open files are compared with the disk while the tab is visible. */
   const DISK_CHECK_MS = 5000;
+  /** Pause after the last keystroke before a script is parsed for syntax errors. */
+  const SYNTAX_CHECK_MS = 500;
 
   let entries = $state<FileEntry[]>([]);
   let current = $state<string | null>(null);
@@ -66,6 +73,11 @@
   let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
   let historyOpen = $state(false);
   let trashOpen = $state(false);
+  let problems = $state<ScriptProblem[]>([]);
+  let problemsOpen = $state(false);
+  let reloading = $state(false);
+  const errorCount = $derived(problems.filter((problem) => problem.severity === 'error').length);
+  const syntaxTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   /** Shows the dialog and resolves with the entered name, '' for a plain confirm, or null. */
   function ask(request: Omit<DialogRequest, 'resolve' | 'cancelLabel'>): Promise<string | null> {
@@ -88,7 +100,81 @@
   const openUnder = (path: string) =>
     [...openFiles.keys()].filter((open) => open === path || open.startsWith(`${path}/`));
 
+  /** Shows problems as squiggles in a file. Each owner's markers replace only its own earlier ones. */
+  function setMarkers(
+    model: monaco.editor.ITextModel,
+    owner: string,
+    items: { severity: string; line: number; column?: number; message: string }[],
+  ) {
+    if (model.isDisposed()) return;
+    monaco.editor.setModelMarkers(
+      model,
+      owner,
+      items.map((item) => {
+        const line = Math.min(Math.max(item.line, 1), model.getLineCount());
+        const column = item.column && item.column > 0 ? item.column : 1;
+        return {
+          severity: item.severity === 'error' ? monaco.MarkerSeverity.Error : monaco.MarkerSeverity.Warning,
+          message: item.message,
+          startLineNumber: line,
+          endLineNumber: line,
+          startColumn: Math.min(column, model.getLineMaxColumn(line)),
+          endColumn: model.getLineMaxColumn(line),
+        };
+      }),
+    );
+  }
+
+  /** KubeJS' own findings from the last load, on every open file they belong to. */
+  function showProblemMarkers() {
+    for (const [path, file] of openFiles) {
+      setMarkers(file.model, 'kubejs', problems.filter((problem) => problem.path === path && problem.line > 0));
+    }
+  }
+
+  function scheduleSyntaxCheck(path: string, model: monaco.editor.ITextModel) {
+    if (!path.endsWith('.js')) return;
+    clearTimeout(syntaxTimers.get(path));
+    syntaxTimers.set(
+      path,
+      setTimeout(async () => {
+        syntaxTimers.delete(path);
+        if (model.isDisposed()) return;
+        try {
+          setMarkers(model, 'syntax', await checkScript(path, model.getValue()));
+        } catch {
+          // Only a hint while typing. A game that is gone is reported by the disk check already.
+        }
+      }, SYNTAX_CHECK_MS),
+    );
+  }
+
+  async function loadProblems() {
+    try {
+      problems = await listProblems();
+      showProblemMarkers();
+      if (errorCount > 0) problemsOpen = true;
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  /** Opens the script a problem points at and puts the cursor on its line. */
+  async function jumpTo(problem: ScriptProblem) {
+    if (!problem.path) return;
+    historyOpen = false;
+    await openFile(problem.path);
+    if (!editor || current !== problem.path) return;
+    if (problem.line > 0) {
+      editor.revealLineInCenter(problem.line);
+      editor.setPosition({ lineNumber: problem.line, column: 1 });
+    }
+    editor.focus();
+  }
+
   function closeFile(path: string) {
+    clearTimeout(syntaxTimers.get(path));
+    syntaxTimers.delete(path);
     openFiles.get(path)?.model.dispose();
     openFiles.delete(path);
     dirty.delete(path);
@@ -234,8 +320,11 @@
         model.onDidChangeContent(() => {
           if (model.getAlternativeVersionId() === opened.savedVersion) dirty.delete(path);
           else dirty.add(path);
+          scheduleSyntaxCheck(path, model);
         });
         openFiles.set(path, file);
+        setMarkers(model, 'kubejs', problems.filter((problem) => problem.path === path && problem.line > 0));
+        scheduleSyntaxCheck(path, model);
       }
       editor.setModel(file.model);
       editor.focus();
@@ -254,7 +343,18 @@
     saves++;
     try {
       const version = file.model.getAlternativeVersionId();
-      file.hash = await writeFile(path, file.model.getValue(), file.hash);
+      const text = file.model.getValue();
+      const syntaxError = await firstSyntaxError(path, file.model, text);
+      if (syntaxError) {
+        const confirmed = await ask({
+          title: t('dialog.syntax.title', { path }),
+          message: t('dialog.syntax.message', { line: String(syntaxError.line), message: syntaxError.message }),
+          confirmLabel: t('dialog.saveAnyway'),
+          danger: true,
+        });
+        if (confirmed === null) return false;
+      }
+      file.hash = await writeFile(path, text, file.hash);
       file.savedVersion = version;
       if (file.model.getAlternativeVersionId() === version) dirty.delete(path);
       conflicts.delete(path);
@@ -266,6 +366,25 @@
       return false;
     } finally {
       busy = false;
+    }
+  }
+
+  /**
+   * Parses the text about to be saved and refreshes its markers. A failed check never blocks a
+   * save: the check is a help, not a gate.
+   */
+  async function firstSyntaxError(
+    path: string,
+    model: monaco.editor.ITextModel,
+    text: string,
+  ): Promise<SyntaxProblem | undefined> {
+    if (!path.endsWith('.js')) return undefined;
+    try {
+      const found = await checkScript(path, text);
+      setMarkers(model, 'syntax', found);
+      return found.find((problem) => problem.severity === 'error');
+    } catch {
+      return undefined;
     }
   }
 
@@ -395,11 +514,22 @@
   }
 
   async function reloadScripts() {
+    if (reloading) return;
+    reloading = true;
+    status = { error: false, text: t('status.reloading') };
     try {
-      await reload();
-      status = { error: false, text: t('status.reloading') };
+      problems = await reload();
+      showProblemMarkers();
+      const warnings = problems.length - errorCount;
+      status = {
+        error: errorCount > 0,
+        text: t('status.reloaded', { errors: String(errorCount), warnings: String(warnings) }),
+      };
+      if (problems.length > 0) problemsOpen = true;
     } catch (error) {
       showError(error);
+    } finally {
+      reloading = false;
     }
   }
 
@@ -431,8 +561,10 @@
       if (hasToken() && document.visibilityState === 'visible') checkDisk();
     }, DISK_CHECK_MS);
 
-    if (hasToken()) refreshFiles();
-    else status = { error: true, text: t('error.noToken') };
+    if (hasToken()) {
+      refreshFiles();
+      loadProblems();
+    } else status = { error: true, text: t('error.noToken') };
 
     return () => {
       window.removeEventListener('beforeunload', warnUnsaved);
@@ -456,7 +588,15 @@
     </span>
     <button onclick={save} disabled={!current || busy || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
     <button class:active={historyOpen} onclick={() => (historyOpen = !historyOpen)} disabled={!current}>{t('action.history')}</button>
-    <button onclick={reloadScripts}>{t('action.reload')}</button>
+    <button onclick={reloadScripts} disabled={reloading}>{reloading ? t('action.reloading') : t('action.reload')}</button>
+    <button
+      class="quiet"
+      class:has-errors={errorCount > 0}
+      class:active={problemsOpen}
+      onclick={() => (problemsOpen = !problemsOpen)}
+    >
+      {t('action.problems', { count: String(problems.length) })}
+    </button>
     <button class="quiet" onclick={toggleLang}>{t('lang.switch')}</button>
   </header>
 
@@ -512,6 +652,10 @@
     {/if}
   </main>
 
+  {#if problemsOpen}
+    <ProblemsPanel {problems} onjump={jumpTo} onclose={() => (problemsOpen = false)} />
+  {/if}
+
   <footer class:error={status?.error}>{status?.text ?? ''}</footer>
 </div>
 
@@ -531,10 +675,11 @@
   .app {
     display: grid;
     grid-template-columns: 260px 1fr;
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
     grid-template-areas:
       'header header'
       'aside main'
+      'problems problems'
       'footer footer';
     height: 100vh;
   }
@@ -557,6 +702,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  header button.has-errors {
+    color: var(--error);
   }
   header button.active {
     background: #1177bb;

@@ -6,6 +6,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import net.bananemdnsa.kjseditor.KjsEditor;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.packs.repository.PackRepository;
 import net.neoforged.fml.loading.FMLPaths;
 
 import java.io.IOException;
@@ -17,9 +18,15 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -33,9 +40,13 @@ public final class EditorWebServer {
     private static final String HASH_HEADER = "X-File-Hash";
     private static final int MAX_HASH_PATHS = 500;
 
+    /** How long the browser waits for a reload before it is told to look again later. */
+    private static final long RELOAD_TIMEOUT_SECONDS = 120;
+
     private static final class HashRequest {
         List<String> paths;
     }
+
     private static final InetAddress LOOPBACK = loopback();
     private static EditorWebServer instance;
 
@@ -44,12 +55,16 @@ public final class EditorWebServer {
     private final ExecutorService executor;
     private final String token;
     private final KubeJsFiles files;
+    private final Path kubejs;
+    /** When the last reload from the editor started; its server problems are the current ones. */
+    private volatile long lastReload;
 
     private EditorWebServer(MinecraftServer server) throws IOException {
         this.server = server;
         Path gameDir = FMLPaths.GAMEDIR.get();
         Path own = gameDir.resolve(KjsEditor.MOD_ID);
-        this.files = new KubeJsFiles(gameDir.resolve("kubejs"), own.resolve("trash"), own.resolve("history"));
+        this.kubejs = gameDir.resolve("kubejs");
+        this.files = new KubeJsFiles(kubejs, own.resolve("trash"), own.resolve("history"));
 
         byte[] secret = new byte[32];
         new SecureRandom().nextBytes(secret);
@@ -173,14 +188,53 @@ public final class EditorWebServer {
             case "GET /api/trash" -> sendJson(exchange, Map.of("entries", files.listTrash()));
             case "POST /api/trash/restore" -> sendJson(exchange, Map.of("path",
                     files.restoreFromTrash(query(exchange, "id"), optionalQuery(exchange, "to"))));
+            case "POST /api/check" -> {
+                String script = query(exchange, "path");
+                String source = new String(readBody(exchange), StandardCharsets.UTF_8);
+                List<ScriptCheck.Problem> problems = script.endsWith(".js") ? ScriptCheck.check(source, script) : List.of();
+                sendJson(exchange, Map.of("problems", problems));
+            }
+            case "GET /api/problems" -> sendJson(exchange, problems());
             case "POST /api/reload" -> {
-                // Commands belong on the server thread. The reply does not wait for the reload:
-                // KubeJS reports script errors in its own log.
-                server.execute(() -> server.getCommands().performPrefixedCommand(
-                        server.createCommandSourceStack(), "reload"));
-                send(exchange, 202, null, new byte[0]);
+                long started = System.currentTimeMillis();
+                reloadAndWait();
+                lastReload = started;
+                sendJson(exchange, problems());
             }
             default -> throw new HttpError(404, "Unknown endpoint: " + method + " " + path);
+        }
+    }
+
+    private Map<String, Object> problems() {
+        return Map.of("problems", ScriptProblems.collect(kubejs, lastReload), "reloadedAt", lastReload);
+    }
+
+    /**
+     * Does what {@code /reload} does (pick up new data packs, reload all data and server scripts)
+     * and waits until it is done, so the reply can carry the problems KubeJS found.
+     */
+    private void reloadAndWait() throws IOException {
+        CompletableFuture<Void> done = CompletableFuture.supplyAsync(() -> {
+            PackRepository packs = server.getPackRepository();
+            packs.reload();
+            List<String> selected = new ArrayList<>(packs.getSelectedIds());
+            Collection<String> disabled = server.getWorldData().getDataConfiguration().dataPacks().getDisabled();
+            for (String id : packs.getAvailableIds()) {
+                if (!disabled.contains(id) && !selected.contains(id)) {
+                    selected.add(id);
+                }
+            }
+            return server.reloadResources(selected);
+        }, server).thenCompose(reload -> reload);
+        try {
+            done.get(RELOAD_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (TimeoutException e) {
+            throw new HttpError(504, "The reload is taking long. Look at the problems again in a moment.");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException(e);
+        } catch (ExecutionException e) {
+            throw new IOException("Reload failed: " + e.getCause().getMessage(), e.getCause());
         }
     }
 

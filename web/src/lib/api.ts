@@ -137,6 +137,42 @@ export async function restoreFromTrash(id: string, to?: string): Promise<string>
   return (await response.json()).path;
 }
 
-export async function reload(): Promise<void> {
-  await call('POST', '/api/reload');
+/** A syntax problem Rhino found without running the script. Line and column start at 1. */
+export interface SyntaxProblem {
+  severity: 'error' | 'warning';
+  line: number;
+  /** 0 if unknown. */
+  column: number;
+  message: string;
+}
+
+/** Parses a script with KubeJS' engine. Only .js files are checked; others come back clean. */
+export async function checkScript(path: string, text: string): Promise<SyntaxProblem[]> {
+  const response = await call('POST', `/api/check?${query({ path })}`, text);
+  return (await response.json()).problems;
+}
+
+/** An error or warning KubeJS reported while loading scripts. */
+export interface ScriptProblem {
+  type: 'startup' | 'server' | 'client';
+  severity: 'error' | 'warning';
+  /** The script relative to kubejs/, or null if KubeJS did not say which. */
+  path: string | null;
+  /** Where KubeJS says it happened, e.g. "main.js#4". */
+  source: string;
+  /** 0 if unknown. */
+  line: number;
+  message: string;
+  time: number;
+}
+
+export async function listProblems(): Promise<ScriptProblem[]> {
+  const response = await call('GET', '/api/problems');
+  return (await response.json()).problems;
+}
+
+/** Reloads data and server scripts like /reload, waits for it, and returns what KubeJS found. */
+export async function reload(): Promise<ScriptProblem[]> {
+  const response = await call('POST', '/api/reload');
+  return (await response.json()).problems;
 }
