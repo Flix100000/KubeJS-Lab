@@ -48,12 +48,35 @@ export async function listFiles(): Promise<FileEntry[]> {
   return (await response.json()).files;
 }
 
-export async function readFile(path: string): Promise<string> {
-  return (await call('GET', fileUrl(path))).text();
+/** The expected hash of a file that must not exist yet, and the hash reported for a missing one. */
+export const MISSING = 'none';
+const HASH_HEADER = 'X-File-Hash';
+
+export interface FileContent {
+  content: string;
+  /** Hash of the bytes on disk, handed back on the next save so the server can spot changes. */
+  hash: string;
 }
 
-export async function writeFile(path: string, content: string): Promise<void> {
-  await call('PUT', fileUrl(path), content);
+export async function readFile(path: string): Promise<FileContent> {
+  const response = await call('GET', fileUrl(path));
+  return { content: await response.text(), hash: response.headers.get(HASH_HEADER) ?? '' };
+}
+
+/**
+ * Saves a file. With `expected`, the server refuses (status 412) if the file on disk no longer
+ * has that hash. Resolves with the hash of the saved content.
+ */
+export async function writeFile(path: string, content: string, expected?: string): Promise<string> {
+  const url = expected === undefined ? fileUrl(path) : `${fileUrl(path)}&${query({ expected })}`;
+  const response = await call('PUT', url, content);
+  return response.headers.get(HASH_HEADER) ?? '';
+}
+
+/** Current hash per file, MISSING for files that are gone. */
+export async function fileHashes(paths: string[]): Promise<Record<string, string>> {
+  const response = await call('POST', '/api/hashes', JSON.stringify({ paths }));
+  return (await response.json()).hashes;
 }
 
 const query = (params: Record<string, string>) => new URLSearchParams(params).toString();

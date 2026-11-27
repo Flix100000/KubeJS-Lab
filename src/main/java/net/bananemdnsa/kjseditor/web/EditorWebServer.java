@@ -1,6 +1,7 @@
 package net.bananemdnsa.kjseditor.web;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonParseException;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import net.bananemdnsa.kjseditor.KjsEditor;
@@ -17,6 +18,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -27,6 +29,13 @@ import java.util.concurrent.Executors;
  */
 public final class EditorWebServer {
     private static final Gson GSON = new Gson();
+    /** Carries a file's hash on reads and writes, so the next save can be checked against it. */
+    private static final String HASH_HEADER = "X-File-Hash";
+    private static final int MAX_HASH_PATHS = 500;
+
+    private static final class HashRequest {
+        List<String> paths;
+    }
     private static final InetAddress LOOPBACK = loopback();
     private static EditorWebServer instance;
 
@@ -120,11 +129,27 @@ public final class EditorWebServer {
 
         switch (method + " " + path) {
             case "GET /api/files" -> sendJson(exchange, Map.of("files", files.list()));
-            case "GET /api/file" -> send(exchange, 200, "text/plain; charset=utf-8",
-                    files.read(query(exchange, "path")).getBytes(StandardCharsets.UTF_8));
+            case "GET /api/file" -> {
+                KubeJsFiles.FileContent content = files.readWithHash(query(exchange, "path"));
+                exchange.getResponseHeaders().set(HASH_HEADER, content.hash());
+                send(exchange, 200, "text/plain; charset=utf-8", content.text().getBytes(StandardCharsets.UTF_8));
+            }
             case "PUT /api/file" -> {
-                files.write(query(exchange, "path"), readBody(exchange));
+                String hash = files.write(query(exchange, "path"), readBody(exchange), optionalQuery(exchange, "expected"));
+                exchange.getResponseHeaders().set(HASH_HEADER, hash);
                 send(exchange, 204, null, new byte[0]);
+            }
+            case "POST /api/hashes" -> {
+                HashRequest request;
+                try {
+                    request = GSON.fromJson(new String(readBody(exchange), StandardCharsets.UTF_8), HashRequest.class);
+                } catch (JsonParseException e) {
+                    throw new HttpError(400, "Invalid JSON");
+                }
+                if (request == null || request.paths == null || request.paths.size() > MAX_HASH_PATHS) {
+                    throw new HttpError(400, "Expected up to " + MAX_HASH_PATHS + " paths");
+                }
+                sendJson(exchange, Map.of("hashes", files.hashes(request.paths)));
             }
             case "POST /api/file" -> {
                 files.createFile(query(exchange, "path"));

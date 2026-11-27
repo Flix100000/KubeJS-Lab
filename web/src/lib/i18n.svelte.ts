@@ -58,6 +58,15 @@ const en = {
   'dialog.restoreAs.title': '{path} already exists',
   'dialog.restoreAs.message': 'Pick another name to restore it under.',
   'status.restored': 'Restored {path} from the trash',
+  'conflict.changed': '{path} was changed by another program',
+  'conflict.deleted': '{path} was deleted by another program',
+  'conflict.hint': 'Left: the file on disk. Right: your version, which you can still edit.',
+  'conflict.keep': 'Keep mine and save',
+  'conflict.load': 'Load the version on disk',
+  'conflict.closeFile': 'Close without saving',
+  'status.conflict': '{path} was changed outside the editor. Compare and decide which version to keep.',
+  'status.reloadedFromDisk': '{path} was changed outside the editor and reloaded. Ctrl+Z brings back the previous text.',
+  'status.loadedFromDisk': 'Loaded the version of {path} on disk',
 };
 
 type Key = keyof typeof en;
@@ -120,6 +129,15 @@ const de: Record<Key, string> = {
   'dialog.restoreAs.title': '{path} gibt es schon',
   'dialog.restoreAs.message': 'Wähle einen anderen Namen, unter dem es wiederhergestellt wird.',
   'status.restored': '{path} aus dem Papierkorb wiederhergestellt',
+  'conflict.changed': '{path} wurde von einem anderen Programm geändert',
+  'conflict.deleted': '{path} wurde von einem anderen Programm gelöscht',
+  'conflict.hint': 'Links: die Datei auf der Festplatte. Rechts: deine Version, die du noch bearbeiten kannst.',
+  'conflict.keep': 'Meine behalten und speichern',
+  'conflict.load': 'Version von der Festplatte laden',
+  'conflict.closeFile': 'Schließen ohne Speichern',
+  'status.conflict': '{path} wurde außerhalb des Editors geändert. Vergleiche und entscheide, welche Version bleibt.',
+  'status.reloadedFromDisk': '{path} wurde außerhalb des Editors geändert und neu geladen. Strg+Z holt den vorherigen Text zurück.',
+  'status.loadedFromDisk': 'Version von {path} von der Festplatte geladen',
 };
 
 const LANG_KEY = 'kjseditor.lang';

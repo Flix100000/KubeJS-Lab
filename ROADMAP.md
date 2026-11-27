@@ -30,7 +30,7 @@ a socket must name `127.0.0.1` explicitly.
       trash outside `kubejs/` (so KubeJS never loads them). Open editor models follow a rename.
 - [x] **1.3 History** – every save keeps the previous version; UI lists versions per file,
       shows a diff (Monaco diff editor) and restores one. Restore from trash.
-- [ ] **1.4 Conflicts** – file hash on read, checked on write; a stale save shows a diff instead
+- [x] **1.4 Conflicts** – file hash on read, checked on write; a stale save shows a diff instead
       of overwriting. Detect files changed on disk by other editors.
 - [ ] **1.5 Reload feedback** – collect KubeJS script errors/warnings after a reload and show
       them in the UI with file and line; Rhino syntax check before saving.
@@ -60,7 +60,9 @@ Gate: every addon in a large test modpack shows up completely in the wiki.
 ## Phase 3 · Code editor
 
 - [ ] **3.1 Types** – generate `.d.ts` from the dump, feed Monaco's TS service (JS with
-      `checkJs`): autocomplete and error markers.
+      `checkJs`): autocomplete and error markers. Turn off Monaco's default DOM lib (only `es*`
+      libs), or browser globals like `confirm`/`alert`/`window` pass as valid although they crash
+      KubeJS at runtime.
 - [ ] **3.2 Pickers** – item/block/fluid/tag/recipe search with icons, inserts at the cursor.
 - [ ] **3.3 Hover and presets** – hover shows the wiki entry; shipped templates plus examples
       generated from recipe schemas.
@@ -96,3 +98,4 @@ Gate: example scripts survive code → blocks → code and behave the same.
 | 2026-11-01 | Roadmap, 1.2 | Roadmap written. 1.2 built with `KubeJsFilesTest` (6 tests green); in-game test postponed. |
 | 2026-11-27 | 1.2 | In-game test passed (context menu, dialogs, rename of an open file, delete to trash). |
 | 2026-11-27 | 1.3 | History in `kjseditor/history/` (keep ≥ 20 versions per file plus the last 30 days, follows renames), diff + restore panel, trash dialog with restore. 13 unit tests green, in-game test passed. Open: trash is never emptied automatically; items trashed before 1.3 have no recorded path and are not listed. |
+| 2026-11-27 | 1.4 | SHA-256 per file, saves checked against it (412 on mismatch); open files compared with disk every 5 s and on focus; clean files reload silently, dirty ones get a conflict view (keep mine / load disk). Diff view shared with history. 16 unit tests green, in-game test passed. |

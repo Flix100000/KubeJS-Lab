@@ -238,4 +238,41 @@ class KubeJsFilesTest {
         assertEquals("new", files.read("lib/a.js"));
         assertEquals(400, status(() -> files.restoreFromTrash("../history", null)));
     }
+
+    @Test
+    void checkedWriteRefusesFilesChangedOnDisk() throws IOException {
+        save("a.js", "one");
+        String hash = files.readWithHash("a.js").hash();
+
+        Files.writeString(root.resolve("a.js"), "changed elsewhere");
+        assertEquals(412, status(() -> files.write("a.js", "mine".getBytes(StandardCharsets.UTF_8), hash)));
+        assertEquals("changed elsewhere", files.read("a.js"));
+
+        String now = files.readWithHash("a.js").hash();
+        String saved = files.write("a.js", "mine".getBytes(StandardCharsets.UTF_8), now);
+        assertEquals(files.readWithHash("a.js").hash(), saved);
+    }
+
+    @Test
+    void checkedWriteNoticesDeletedAndNewFiles() throws IOException {
+        save("a.js", "one");
+        String hash = files.readWithHash("a.js").hash();
+        Files.delete(root.resolve("a.js"));
+        assertEquals(412, status(() -> files.write("a.js", new byte[0], hash)));
+        files.write("a.js", new byte[0], KubeJsFiles.MISSING);
+
+        Files.writeString(root.resolve("b.js"), "appeared");
+        assertEquals(412, status(() -> files.write("b.js", new byte[0], KubeJsFiles.MISSING)));
+    }
+
+    @Test
+    void hashesReportChangesAndMissingFiles() throws IOException {
+        save("a.js", "one");
+        String before = files.hashes(List.of("a.js")).get("a.js");
+        Files.writeString(root.resolve("a.js"), "two");
+        String after = files.hashes(List.of("a.js", "gone.js")).get("a.js");
+        assertFalse(before.equals(after));
+        assertEquals(KubeJsFiles.MISSING, files.hashes(List.of("gone.js")).get("gone.js"));
+        assertEquals(403, status(() -> files.hashes(List.of("../options.txt"))));
+    }
 }

@@ -8,13 +8,18 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -71,7 +76,18 @@ public final class KubeJsFiles {
         return entries;
     }
 
+    /** What the browser sends as the expected hash of a file that must not exist yet. */
+    public static final String MISSING = "none";
+
+    /** A file's text and the hash of its bytes, which a later write can be checked against. */
+    public record FileContent(String text, String hash) {
+    }
+
     public String read(String relative) throws IOException {
+        return readWithHash(relative).text();
+    }
+
+    public FileContent readWithHash(String relative) throws IOException {
         Path file = resolveFile(relative);
         if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
             throw new HttpError(404, "No such file: " + relative);
@@ -79,18 +95,46 @@ public final class KubeJsFiles {
         if (Files.size(file) > MAX_FILE_BYTES) {
             throw new HttpError(413, "File too large: " + relative);
         }
-        return Files.readString(file, StandardCharsets.UTF_8);
+        byte[] bytes = Files.readAllBytes(file);
+        return new FileContent(new String(bytes, StandardCharsets.UTF_8), hash(bytes));
     }
 
-    public void write(String relative, byte[] content) throws IOException {
+    /**
+     * The current hash of each file, or {@link #MISSING} for one that is gone. Lets the browser
+     * notice files another editor changed while they were open.
+     */
+    public Map<String, String> hashes(List<String> paths) throws IOException {
+        Map<String, String> result = new LinkedHashMap<>();
+        for (String relative : paths) {
+            result.put(relative, currentHash(resolveFile(relative)));
+        }
+        return result;
+    }
+
+    public String write(String relative, byte[] content) throws IOException {
+        return write(relative, content, null);
+    }
+
+    /**
+     * Saves a file.
+     *
+     * @param expected the hash the file had when the browser read it, {@link #MISSING} if it must
+     *                 not exist, or null to write without checking
+     * @return the hash of the new content
+     * @throws HttpError 412 if the file on disk no longer matches {@code expected}
+     */
+    public synchronized String write(String relative, byte[] content, String expected) throws IOException {
         Path file = resolveFile(relative);
         if (Files.isDirectory(file)) {
             throw new HttpError(409, "Is a folder: " + relative);
         }
+        if (expected != null && !expected.equals(currentHash(file))) {
+            throw new HttpError(412, "Changed on disk: " + relative);
+        }
         if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
             byte[] previous = Files.readAllBytes(file);
             if (Arrays.equals(previous, content)) {
-                return;
+                return hash(content);
             }
             history.record(relative(file), previous);
         }
@@ -99,6 +143,22 @@ public final class KubeJsFiles {
         Path temp = file.resolveSibling(file.getFileName() + ".kjseditor-tmp");
         Files.write(temp, content);
         Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        return hash(content);
+    }
+
+    private static String currentHash(Path file) throws IOException {
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            return MISSING;
+        }
+        return hash(Files.readAllBytes(file));
+    }
+
+    static String hash(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e); // Every Java runtime ships SHA-256.
+        }
     }
 
     /** Creates an empty file. Unlike {@link #write}, it refuses to touch one that exists. */

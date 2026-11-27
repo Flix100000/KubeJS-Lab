@@ -1,12 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { listVersions, readVersion, type Version } from './api';
+  import DiffView from './DiffView.svelte';
   import { formatTime, t } from './i18n.svelte';
-  import { languageFor, monaco } from './monaco';
+  import type { monaco } from './monaco';
 
   interface Props {
     path: string;
-    /** The open file's own model: it is the right side of the diff and stays editable there. */
     model: monaco.editor.ITextModel;
     /** Asks for confirmation and saves; resolves true if the version was restored. */
     onrestore: (text: string, version: Version) => Promise<boolean>;
@@ -20,12 +20,8 @@
   let versions = $state<Version[]>([]);
   let loaded = $state(false);
   let selected = $state<Version | null>(null);
-  let selectedText = '';
+  let selectedText = $state('');
   let busy = $state(false);
-
-  let container: HTMLDivElement;
-  let diff: monaco.editor.IStandaloneDiffEditor | undefined;
-  let original: monaco.editor.ITextModel | undefined;
 
   async function loadVersions() {
     try {
@@ -39,14 +35,15 @@
 
   async function select(version: Version | null) {
     selected = version;
-    if (!diff) return;
-    const text = version ? await readVersion(path, version.id).catch((error) => (onerror(error), '')) : '';
-    if (selected !== version) return; // Another version was picked while this one loaded.
-    selectedText = text;
-    const previous = original;
-    original = monaco.editor.createModel(text, languageFor(path));
-    diff.setModel({ original, modified: model });
-    previous?.dispose();
+    let text = '';
+    if (version) {
+      try {
+        text = await readVersion(path, version.id);
+      } catch (error) {
+        onerror(error);
+      }
+    }
+    if (selected === version) selectedText = text; // Unless another one was picked meanwhile.
   }
 
   async function restore() {
@@ -59,33 +56,17 @@
     }
   }
 
-  onMount(() => {
-    diff = monaco.editor.createDiffEditor(container, {
-      theme: 'vs-dark',
-      automaticLayout: true,
-      originalEditable: false,
-      minimap: { enabled: false },
-      fontSize: 14,
-    });
-    diff.getModifiedEditor().addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, onsave);
-    loadVersions();
-    return () => {
-      // The diff editor never owns the file's model, only the version shown on the left.
-      diff?.setModel(null);
-      diff?.dispose();
-      original?.dispose();
-    };
-  });
+  onMount(loadVersions);
 </script>
 
-<section class="history">
-  <div class="bar">
-    <span class="title">{t('history.title', { path })}</span>
-    <span class="hint">{t('history.hint')}</span>
+<section class="diff-panel">
+  <div class="diff-bar">
+    <span class="diff-title">{t('history.title', { path })}</span>
+    <span class="diff-hint">{t('history.hint')}</span>
     <button onclick={restore} disabled={!selected || busy}>{t('history.restore')}</button>
     <button class="quiet" onclick={onclose}>{t('history.close')}</button>
   </div>
-  <div class="body">
+  <div class="diff-body">
     <ul class="versions">
       {#if loaded && versions.length === 0}
         <li class="empty">{t('history.empty')}</li>
@@ -99,44 +80,11 @@
         </li>
       {/each}
     </ul>
-    <div class="diff" bind:this={container}></div>
+    <DiffView original={selectedText} {path} {model} {onsave} />
   </div>
 </section>
 
 <style>
-  .history {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    background: var(--bg);
-    z-index: 5;
-  }
-  .bar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 12px;
-    background: var(--panel);
-    border-bottom: 1px solid var(--border);
-  }
-  .title {
-    font-weight: 600;
-    white-space: nowrap;
-  }
-  .hint {
-    flex: 1;
-    color: var(--muted);
-    font-size: 12px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .body {
-    flex: 1;
-    display: flex;
-    min-height: 0;
-  }
   .versions {
     width: 220px;
     flex: none;
@@ -170,9 +118,5 @@
   .size {
     color: var(--muted);
     font-size: 11px;
-  }
-  .diff {
-    flex: 1;
-    min-width: 0;
   }
 </style>

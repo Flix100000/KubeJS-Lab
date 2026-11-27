@@ -1,13 +1,15 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { SvelteSet } from 'svelte/reactivity';
+  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import {
     ApiError,
     createFile,
     createFolder,
     deleteEntry,
+    fileHashes,
     hasToken,
     listFiles,
+    MISSING,
     move,
     readFile,
     reload,
@@ -17,6 +19,7 @@
     type TrashEntry,
     type Version,
   } from './lib/api';
+  import ConflictPanel from './lib/ConflictPanel.svelte';
   import ContextMenu, { type MenuItem } from './lib/ContextMenu.svelte';
   import Dialog, { type DialogRequest } from './lib/Dialog.svelte';
   import FileTree from './lib/FileTree.svelte';
@@ -29,13 +32,29 @@
   interface OpenFile {
     model: monaco.editor.ITextModel;
     savedVersion: number;
+    /** Hash of the disk content the editor's text is based on; sent along with each save. */
+    hash: string;
   }
+
+  /** A file changed or deleted on disk while it had unsaved changes in the editor. */
+  interface Conflict {
+    /** null if the file was deleted. */
+    diskText: string | null;
+    diskHash: string;
+  }
+
+  /** How often open files are compared with the disk while the tab is visible. */
+  const DISK_CHECK_MS = 5000;
 
   let entries = $state<FileEntry[]>([]);
   let current = $state<string | null>(null);
   let status = $state<{ error: boolean; text: string } | null>(null);
   let busy = $state(false);
   const dirty = new SvelteSet<string>();
+  const conflicts = new SvelteMap<string, Conflict>();
+  /** Counts saves, so a disk check that overlapped one throws its stale answer away. */
+  let saves = 0;
+  let checking = false;
   const openFiles = new Map<string, OpenFile>();
 
   let container: HTMLDivElement;
@@ -73,6 +92,7 @@
     openFiles.get(path)?.model.dispose();
     openFiles.delete(path);
     dirty.delete(path);
+    conflicts.delete(path);
     if (current === path) {
       editor?.setModel(null);
       current = null;
@@ -206,9 +226,9 @@
     try {
       let file = openFiles.get(path);
       if (!file) {
-        const content = await readFile(path);
+        const { content, hash } = await readFile(path);
         const model = monaco.editor.createModel(content, languageFor(path), monaco.Uri.parse(`file:///${path}`));
-        file = { model, savedVersion: model.getAlternativeVersionId() };
+        file = { model, savedVersion: model.getAlternativeVersionId(), hash };
         const opened = file;
         // Undo back to the saved text clears the marker again, which a plain "changed" flag would not.
         model.onDidChangeContent(() => {
@@ -231,19 +251,101 @@
     const file = path ? openFiles.get(path) : undefined;
     if (!path || !file || busy) return false;
     busy = true;
+    saves++;
     try {
       const version = file.model.getAlternativeVersionId();
-      await writeFile(path, file.model.getValue());
+      file.hash = await writeFile(path, file.model.getValue(), file.hash);
       file.savedVersion = version;
       if (file.model.getAlternativeVersionId() === version) dirty.delete(path);
+      conflicts.delete(path);
       status = { error: false, text: t('status.saved', { path }) };
       return true;
     } catch (error) {
-      showError(error);
+      if (error instanceof ApiError && error.status === 412) await recordConflict(path);
+      else showError(error);
       return false;
     } finally {
       busy = false;
     }
+  }
+
+  /** Reads what is on disk now and shows the conflict view for the file. */
+  async function recordConflict(path: string) {
+    let diskText: string | null = null;
+    let diskHash = MISSING;
+    try {
+      const disk = await readFile(path);
+      diskText = disk.content;
+      diskHash = disk.hash;
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) {
+        showError(error);
+        return;
+      }
+    }
+    conflicts.set(path, { diskText, diskHash });
+    status = { error: true, text: t('status.conflict', { path }) };
+  }
+
+  /**
+   * Swaps the editor's text for the disk content as one edit, so Ctrl+Z brings the old text back,
+   * and marks the result as saved.
+   */
+  function replaceWithDisk(path: string, file: OpenFile, text: string, hash: string) {
+    file.model.pushEditOperations([], [{ range: file.model.getFullModelRange(), text }], () => null);
+    file.savedVersion = file.model.getAlternativeVersionId();
+    file.hash = hash;
+    dirty.delete(path);
+    conflicts.delete(path);
+  }
+
+  /**
+   * Compares the open files with the disk. Files without unsaved changes simply follow the disk;
+   * the others get the conflict view.
+   */
+  async function checkDisk() {
+    if (checking || busy || openFiles.size === 0) return;
+    checking = true;
+    const savesBefore = saves;
+    try {
+      const hashes = await fileHashes([...openFiles.keys()]);
+      for (const [path, hash] of Object.entries(hashes)) {
+        const file = openFiles.get(path);
+        if (busy || saves !== savesBefore) return;
+        if (!file || hash === file.hash || conflicts.get(path)?.diskHash === hash) continue;
+        if (dirty.has(path) || hash === MISSING) {
+          await recordConflict(path);
+          continue;
+        }
+        const disk = await readFile(path);
+        // The user may have typed or saved while the file loaded.
+        if (openFiles.get(path) !== file || dirty.has(path) || busy || saves !== savesBefore) continue;
+        replaceWithDisk(path, file, disk.content, disk.hash);
+        status = { error: false, text: t('status.reloadedFromDisk', { path }) };
+      }
+    } catch (error) {
+      showError(error);
+    } finally {
+      checking = false;
+    }
+  }
+
+  /** Conflict view: save the editor's text over whatever is on disk now. */
+  async function keepMine(path: string) {
+    const conflict = conflicts.get(path);
+    const file = openFiles.get(path);
+    if (!conflict || !file) return;
+    file.hash = conflict.diskHash;
+    await save();
+  }
+
+  /** Conflict view: drop the editor's text and take the disk version. */
+  function loadDisk(path: string) {
+    const conflict = conflicts.get(path);
+    const file = openFiles.get(path);
+    if (!conflict || !file || conflict.diskText === null) return;
+    replaceWithDisk(path, file, conflict.diskText, conflict.diskHash);
+    status = { error: false, text: t('status.loadedFromDisk', { path }) };
   }
 
   /**
@@ -317,11 +419,25 @@
     };
     window.addEventListener('beforeunload', warnUnsaved);
 
+    // Other editors may change files at any time; look again on return to the tab and every few
+    // seconds while it is visible.
+    const onFocus = () => {
+      if (!hasToken()) return;
+      refreshFiles();
+      checkDisk();
+    };
+    window.addEventListener('focus', onFocus);
+    const timer = setInterval(() => {
+      if (hasToken() && document.visibilityState === 'visible') checkDisk();
+    }, DISK_CHECK_MS);
+
     if (hasToken()) refreshFiles();
     else status = { error: true, text: t('error.noToken') };
 
     return () => {
       window.removeEventListener('beforeunload', warnUnsaved);
+      window.removeEventListener('focus', onFocus);
+      clearInterval(timer);
       editor?.dispose();
     };
   });
@@ -369,7 +485,20 @@
     {#if !current}
       <p class="placeholder">{t('editor.placeholder')}</p>
     {/if}
-    {#if historyOpen && current && openFiles.has(current)}
+    {#if current && conflicts.has(current) && openFiles.has(current)}
+      {@const path = current}
+      {#key path}
+        <ConflictPanel
+          {path}
+          model={openFiles.get(path)!.model}
+          diskText={conflicts.get(path)!.diskText}
+          onkeep={() => keepMine(path)}
+          onload={() => loadDisk(path)}
+          onclosefile={() => closeFile(path)}
+          onsave={() => keepMine(path)}
+        />
+      {/key}
+    {:else if historyOpen && current && openFiles.has(current)}
       {#key current}
         <HistoryPanel
           path={current}
