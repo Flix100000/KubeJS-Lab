@@ -10,6 +10,7 @@ import java.io.InputStream;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.security.SecureRandom;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.Locale;
@@ -133,8 +134,15 @@ public final class EditorHttpServer {
                     throw new HttpError(413, "File too large");
                 }
                 String rawQuery = exchange.getRequestURI().getRawQuery();
+                Map<String, String> headers = new HashMap<>();
+                for (String name : ApiRequest.FORWARDED_HEADERS) {
+                    String value = exchange.getRequestHeaders().getFirst(name);
+                    if (value != null) {
+                        headers.put(name, value);
+                    }
+                }
                 ApiRequest request = new ApiRequest(exchange.getRequestMethod(), exchange.getRequestURI().getPath(),
-                        rawQuery == null ? "" : rawQuery, body);
+                        rawQuery == null ? "" : rawQuery, body, headers);
                 send(exchange, backend.handle(request, who).get(ANSWER_TIMEOUT_SECONDS, TimeUnit.SECONDS));
             } catch (HttpError e) {
                 send(exchange, ApiResponse.text(e.status, e.getMessage()));
@@ -201,7 +209,9 @@ public final class EditorHttpServer {
         response.headers().forEach((name, value) -> exchange.getResponseHeaders().set(name, value));
         exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
         exchange.getResponseHeaders().set("Referrer-Policy", "no-referrer");
-        exchange.getResponseHeaders().set("Cache-Control", "no-store");
+        if (!response.headers().containsKey("Cache-Control")) {
+            exchange.getResponseHeaders().set("Cache-Control", "no-store");
+        }
         byte[] body = response.body();
         exchange.sendResponseHeaders(response.status(), body.length == 0 ? -1 : body.length);
         if (body.length > 0) {

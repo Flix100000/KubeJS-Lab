@@ -45,7 +45,7 @@ Gate: files on a dedicated server can be read, written and restored safely.
 
 ## Phase 2 · Dump and wiki (first public release)
 
-- [ ] **2.1 Dump skeleton** – meta (versions, mods), KubeJS plugins, event groups and events with
+- [x] **2.1 Dump skeleton** – meta (versions, mods), KubeJS plugins, event groups and events with
       script type; served as JSON, split by area, cached with ETag.
 - [ ] **2.2 Classes** – reflection over event and binding types, recursively: methods with all
       overloads, parameter/return types, fields; loaded lazily per package.
@@ -105,3 +105,4 @@ Gate: example scripts survive code → blocks → code and behave the same.
 | 2026-11-27 | 1.6 | Per-player tokens (new link replaces old, offline = invalid); permission nodes checked live on the server thread per request, op level 2 fallback; added `files.write.other` for kubejs/ outside the script folders (`data/` → server, `assets/` → client); area decided on the real path; audit log `kjseditor/audit.log`; UI greys out what is not allowed. 24 unit tests green, in-game test passed. Open: `wiki.view` registered but unused until 2.5; audit log never rotates. |
 | 2026-11-27 | 1.7 | Web server moved into the player's game; API calls travel as 30 KB request/response chunks (`EditorNetwork`, `ServerTunnel`, `ClientTunnel`), server logic in `EditorApi`. Limits per player: 3 MiB per request, 16 unfinished, 8 running. Payloads optional, `/kjseditor` tells players without the mod. Tested in singleplayer and on a local dedicated server (`runServer`, Dev in `run-server/ops.json`). 30 unit tests green. Split off: direct web port as 1.8. |
 | 2026-11-27 | 1.8 | Opt-in direct web port (`config/kjseditor-common.toml`, default off, 127.0.0.1:8765, `publicUrl` for proxies); `/kjseditor web` from game or console (console = full access); offline players keep their rights via `getOfflinePermission` / ops list. One `EditorHttpServer` for both modes, now tested without the game. 35 unit tests green, tested on the local dedicated server. Open: plain HTTP only (proxy for TLS); tokens live until server stop. |
+| 2026-11-27 | 2.1 | `/api/dump/meta` (versions, mods, KubeJS plugins) and `/api/dump/events` (groups, events, script types, event class, result, target, owning mod via the class's module); built once per server run, ETag + `no-cache`, 304 through the tunnel (forwards `If-None-Match`, protocol v2). Needs `wiki.view` or `files.read`. Checked live: 11 groups, 106 events, all with mod and class, 304 works. 40 unit tests green. Open: target types are raw Java types, make them readable in 2.5. |

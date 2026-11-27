@@ -4,6 +4,8 @@ import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import net.bananemdnsa.kjseditor.EditorPermissions;
 import net.bananemdnsa.kjseditor.KjsEditor;
+import net.bananemdnsa.kjseditor.dump.DumpCache;
+import net.bananemdnsa.kjseditor.dump.GameDump;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.repository.PackRepository;
@@ -50,6 +52,8 @@ public final class EditorApi {
     private final AuditLog audit;
     private final KubeJsFiles files;
     private final Path kubejs;
+    /** Built once per server run: what KubeJS and the mods offer does not change meanwhile. */
+    private final DumpCache dumps = new DumpCache();
     /** When the last reload from the editor started; its server problems are the current ones. */
     private volatile long lastReload;
 
@@ -181,6 +185,14 @@ public final class EditorApi {
                 requireRead(caller);
                 return json(problems());
             }
+            case "GET /api/dump/meta" -> {
+                requireWikiOrRead(caller);
+                return dumps.respond("meta", GameDump::meta, request.header("If-None-Match"));
+            }
+            case "GET /api/dump/events" -> {
+                requireWikiOrRead(caller);
+                return dumps.respond("events", GameDump::events, request.header("If-None-Match"));
+            }
             case "POST /api/reload" -> {
                 if (!caller.access().reload()) {
                     deny(caller, EditorPermissions.RELOAD.getNodeName(), "reload");
@@ -240,6 +252,13 @@ public final class EditorApi {
             deny(caller, EditorPermissions.FILES_READ.getNodeName(), "any access");
         }
         return caller;
+    }
+
+    /** The dump feeds both the wiki and the editor's help, so either permission opens it. */
+    private void requireWikiOrRead(Caller caller) {
+        if (!caller.access().wiki() && !caller.access().read()) {
+            deny(caller, EditorPermissions.WIKI_VIEW.getNodeName(), "dump");
+        }
     }
 
     private void requireRead(Caller caller) {

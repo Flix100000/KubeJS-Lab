@@ -37,6 +37,7 @@ public final class TunnelCodec {
             out.writeUTF(request.rawQuery() == null ? "" : request.rawQuery());
             out.writeInt(request.body().length);
             out.write(request.body());
+            writeHeaders(out, request.headers());
         });
     }
 
@@ -47,18 +48,14 @@ public final class TunnelCodec {
         String path = in.readUTF();
         String query = in.readUTF();
         byte[] body = readBytes(in, bytes.length);
-        return new ApiRequest(method, path, query, body);
+        return new ApiRequest(method, path, query, body, readHeaders(in));
     }
 
     public static byte[] encode(ApiResponse response) {
         return write(out -> {
             out.writeInt(response.status());
             out.writeUTF(response.contentType() == null ? "" : response.contentType());
-            out.writeInt(response.headers().size());
-            for (Map.Entry<String, String> header : response.headers().entrySet()) {
-                out.writeUTF(header.getKey());
-                out.writeUTF(header.getValue());
-            }
+            writeHeaders(out, response.headers());
             out.writeInt(response.body().length);
             out.write(response.body());
         });
@@ -68,14 +65,7 @@ public final class TunnelCodec {
         DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes));
         int status = in.readInt();
         String contentType = in.readUTF();
-        int count = in.readInt();
-        if (count < 0 || count > MAX_HEADERS) {
-            throw new IOException("Bad header count: " + count);
-        }
-        Map<String, String> headers = new LinkedHashMap<>();
-        for (int i = 0; i < count; i++) {
-            headers.put(in.readUTF(), in.readUTF());
-        }
+        Map<String, String> headers = readHeaders(in);
         byte[] body = readBytes(in, bytes.length);
         return new ApiResponse(status, contentType.isEmpty() ? null : contentType, headers, body);
     }
@@ -87,6 +77,26 @@ public final class TunnelCodec {
             chunks.add(Arrays.copyOfRange(bytes, start, Math.min(bytes.length, start + CHUNK_SIZE)));
         }
         return chunks;
+    }
+
+    private static void writeHeaders(DataOutputStream out, Map<String, String> headers) throws IOException {
+        out.writeInt(headers.size());
+        for (Map.Entry<String, String> header : headers.entrySet()) {
+            out.writeUTF(header.getKey());
+            out.writeUTF(header.getValue());
+        }
+    }
+
+    private static Map<String, String> readHeaders(DataInputStream in) throws IOException {
+        int count = in.readInt();
+        if (count < 0 || count > MAX_HEADERS) {
+            throw new IOException("Bad header count: " + count);
+        }
+        Map<String, String> headers = new LinkedHashMap<>();
+        for (int i = 0; i < count; i++) {
+            headers.put(in.readUTF(), in.readUTF());
+        }
+        return headers;
     }
 
     private static byte[] readBytes(DataInputStream in, int limit) throws IOException {

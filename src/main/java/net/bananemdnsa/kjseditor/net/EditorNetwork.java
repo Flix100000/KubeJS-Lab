@@ -20,7 +20,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
  */
 public final class EditorNetwork {
     /** Bumped when the packets change, so mismatched versions refuse to talk instead of misreading. */
-    private static final String VERSION = "1";
+    private static final String VERSION = "2";
 
     private EditorNetwork() {
     }

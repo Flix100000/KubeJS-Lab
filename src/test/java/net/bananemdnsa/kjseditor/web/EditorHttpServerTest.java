@@ -32,6 +32,13 @@ class EditorHttpServerTest {
         server = new EditorHttpServer(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0),
                 Set.of("editor.example.com"), (request, who) -> {
                     seen.add(who);
+                    if (request.path().equals("/api/dump/meta")) {
+                        String etag = "\"v1\"";
+                        Map<String, String> headers = Map.of("ETag", etag, "Cache-Control", "no-cache");
+                        return CompletableFuture.completedFuture(etag.equals(request.header("If-None-Match"))
+                                ? new ApiResponse(304, null, headers, new byte[0])
+                                : new ApiResponse(200, "application/json", headers, "{}".getBytes(StandardCharsets.UTF_8)));
+                    }
                     return CompletableFuture.completedFuture(new ApiResponse(200, "text/plain; charset=utf-8",
                             Map.of("X-File-Hash", "abc"),
                             (request.method() + " " + request.path() + " " + request.optionalQuery("path") + " "
@@ -44,13 +51,18 @@ class EditorHttpServerTest {
         server.stop();
     }
 
-    /** Raw HTTP, so the Host header can be set freely (Java's HttpClient refuses to). */
     private String request(String method, String path, String host, String token, String body) throws IOException {
+        return request(method, path, host, token, body, "");
+    }
+
+    /** Raw HTTP, so the Host header can be set freely (Java's HttpClient refuses to). */
+    private String request(String method, String path, String host, String token, String body, String extraHeaders)
+            throws IOException {
         try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), server.port())) {
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             String head = method + " " + path + " HTTP/1.1\r\nHost: " + host + "\r\n"
                     + (token == null ? "" : "Authorization: Bearer " + token + "\r\n")
-                    + "Content-Length: " + bytes.length + "\r\nConnection: close\r\n\r\n";
+                    + extraHeaders + "Content-Length: " + bytes.length + "\r\nConnection: close\r\n\r\n";
             OutputStream out = socket.getOutputStream();
             out.write(head.getBytes(StandardCharsets.UTF_8));
             out.write(bytes);
@@ -99,6 +111,16 @@ class EditorHttpServerTest {
     void staticFilesNeverLeaveTheUiFolder() throws IOException {
         assertTrue(request("GET", "/../kjseditor/web/EditorHttpServer.class", local(), null, "").startsWith("HTTP/1.1 404"));
         assertTrue(request("GET", "/no-such-file.js", local(), null, "").startsWith("HTTP/1.1 404"));
+    }
+
+    @Test
+    void conditionalRequestsReachTheBackendAndKeepItsCacheHeader() throws IOException {
+        String token = server.issueToken(ALEX);
+        String fresh = request("GET", "/api/dump/meta", local(), token, "");
+        assertTrue(fresh.startsWith("HTTP/1.1 200"), fresh);
+        assertTrue(fresh.toLowerCase().contains("cache-control: no-cache"), fresh);
+        String again = request("GET", "/api/dump/meta", local(), token, "", "If-None-Match: \"v1\"\r\n");
+        assertTrue(again.startsWith("HTTP/1.1 304"), again);
     }
 
     @Test

@@ -41,6 +41,12 @@ class TunnelTest {
     }
 
     @Test
+    void forwardedHeadersSurviveTheRoundTrip() throws IOException {
+        ApiRequest request = new ApiRequest("GET", "/api/dump/events", "", new byte[0], Map.of("if-none-match", "\"abc\""));
+        assertEquals("\"abc\"", TunnelCodec.decodeRequest(TunnelCodec.encode(request)).header("If-None-Match"));
+    }
+
+    @Test
     void responsesSurviveTheRoundTrip() throws IOException {
         ApiResponse response = new ApiResponse(200, "text/plain; charset=utf-8", Map.of("X-File-Hash", "ff00"),
                 "hello".getBytes(StandardCharsets.UTF_8));
