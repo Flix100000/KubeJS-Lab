@@ -1,23 +1,23 @@
-package net.bananemdnsa.kjseditor.client;
+package net.bananemdnsa.kjseditor.web;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
-import net.bananemdnsa.kjseditor.KjsEditor;
-import net.bananemdnsa.kjseditor.web.ApiRequest;
-import net.bananemdnsa.kjseditor.web.ApiResponse;
-import net.bananemdnsa.kjseditor.web.EditorApi;
-import net.bananemdnsa.kjseditor.web.HttpError;
-import net.bananemdnsa.kjseditor.web.KubeJsFiles;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
+import java.net.URI;
 import java.security.SecureRandom;
+import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -25,28 +25,47 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * The small web server in the player's game. It serves the editor UI and passes every API call
- * through the packet tunnel to whatever server the player is on. It listens on the loopback
- * address only, and API calls must carry the token from the link it handed out.
+ * The web server behind the browser UI: serves the UI and hands API calls to a {@link Backend}.
+ * In a player's game the backend is the packet tunnel to the server; on a dedicated server with
+ * the direct web port it is the {@link EditorApi} itself. API calls must carry a token this server
+ * handed out, and requests for any host name but the expected ones are refused.
  */
-final class ClientWebServer {
+public final class EditorHttpServer {
+    private static final Logger LOGGER = LoggerFactory.getLogger(EditorHttpServer.class);
     /** A little longer than the server gives a reload, so the server's own timeout answer gets through. */
     private static final long ANSWER_TIMEOUT_SECONDS = EditorApi.RELOAD_TIMEOUT_SECONDS + 30;
-    private static final InetAddress LOOPBACK = loopback();
+
+    /** Who a token was handed to. A null player is the server console. */
+    public record Identity(UUID player, String name) {
+        public static final Identity CONSOLE = new Identity(null, "Server console");
+    }
+
+    /** Where API calls go. May answer on any thread. */
+    public interface Backend {
+        CompletableFuture<ApiResponse> handle(ApiRequest request, Identity who);
+    }
 
     private final HttpServer http;
     private final ExecutorService executor;
-    private final String token;
+    private final Backend backend;
+    private final Set<String> hosts = new HashSet<>();
+    private final SecureRandom random = new SecureRandom();
+    /** A token is 256 random bits, so looking one up by value leaks nothing useful. */
+    private final Map<String, Identity> tokens = new ConcurrentHashMap<>();
 
-    private ClientWebServer() throws IOException {
-        byte[] secret = new byte[32];
-        new SecureRandom().nextBytes(secret);
-        this.token = HexFormat.of().formatHex(secret);
-
-        // Port 0 picks a free one; the link carries it, so nobody has to configure anything.
-        // IPv4 on purpose: Minecraft makes Java prefer IPv6, so getLoopbackAddress() would bind
-        // ::1 while the link points at 127.0.0.1.
-        this.http = HttpServer.create(new InetSocketAddress(LOOPBACK, 0), 0);
+    /**
+     * @param bind       address and port to listen on; port 0 picks a free one
+     * @param extraHosts host names (with port) the browser may use besides the bind address,
+     *                   e.g. the public address of a server
+     */
+    public EditorHttpServer(InetSocketAddress bind, Set<String> extraHosts, Backend backend) throws IOException {
+        this.backend = backend;
+        this.http = HttpServer.create(bind, 0);
+        int port = http.getAddress().getPort();
+        hosts.add(bind.getAddress().getHostAddress() + ":" + port);
+        hosts.add("localhost:" + port);
+        hosts.add("127.0.0.1:" + port);
+        extraHosts.forEach(host -> hosts.add(host.toLowerCase(Locale.ROOT)));
         this.executor = Executors.newFixedThreadPool(4, runnable -> {
             Thread thread = new Thread(runnable, "KubeJS Editor web");
             thread.setDaemon(true);
@@ -56,40 +75,59 @@ final class ClientWebServer {
         http.createContext("/api/", this::handleApi);
         http.createContext("/", this::handleStatic);
         http.start();
-        KjsEditor.LOGGER.info("KubeJS Editor listening on {}", http.getAddress());
+        LOGGER.info("KubeJS Editor listening on {}", http.getAddress());
     }
 
-    static ClientWebServer start() throws IOException {
-        return new ClientWebServer();
-    }
-
-    void stop() {
+    public void stop() {
         http.stop(0);
         executor.shutdownNow();
     }
 
-    private static InetAddress loopback() {
-        try {
-            return InetAddress.getByAddress(new byte[] {127, 0, 0, 1});
-        } catch (java.net.UnknownHostException e) {
-            throw new IllegalStateException(e); // Only thrown for a malformed address length.
-        }
-    }
-
-    /** The token sits in the fragment, which the browser never sends anywhere. */
-    String url() {
-        return "http://127.0.0.1:" + port() + "/#token=" + token;
-    }
-
-    private int port() {
+    public int port() {
         return http.getAddress().getPort();
+    }
+
+    /** A new token for this identity; an older one of the same identity stops working. */
+    public String issueToken(Identity who) {
+        tokens.values().removeIf(who::equals);
+        byte[] secret = new byte[32];
+        random.nextBytes(secret);
+        String token = HexFormat.of().formatHex(secret);
+        tokens.put(token, who);
+        return token;
+    }
+
+    /** The token goes in the fragment, which the browser never sends anywhere. */
+    public static String link(String base, String token) {
+        return base + "/#token=" + token;
+    }
+
+    /**
+     * The Host headers a browser sends for this URL: with the port, and without it when the port
+     * is the default one for the scheme.
+     */
+    public static Set<String> hostsOf(String url) {
+        URI uri = URI.create(url.trim());
+        String host = uri.getHost();
+        if (host == null) {
+            throw new IllegalArgumentException("publicUrl has no host: " + url);
+        }
+        host = host.toLowerCase(Locale.ROOT);
+        int defaultPort = "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
+        int port = uri.getPort() == -1 ? defaultPort : uri.getPort();
+        Set<String> hosts = new HashSet<>();
+        hosts.add(host + ":" + port);
+        if (port == defaultPort) {
+            hosts.add(host);
+        }
+        return hosts;
     }
 
     private void handleApi(HttpExchange exchange) throws IOException {
         try (exchange) {
             try {
                 checkHost(exchange);
-                checkToken(exchange);
+                Identity who = identify(exchange);
                 byte[] body = exchange.getRequestBody().readNBytes(KubeJsFiles.MAX_FILE_BYTES + 1);
                 if (body.length > KubeJsFiles.MAX_FILE_BYTES) {
                     throw new HttpError(413, "File too large");
@@ -97,7 +135,7 @@ final class ClientWebServer {
                 String rawQuery = exchange.getRequestURI().getRawQuery();
                 ApiRequest request = new ApiRequest(exchange.getRequestMethod(), exchange.getRequestURI().getPath(),
                         rawQuery == null ? "" : rawQuery, body);
-                send(exchange, ClientTunnel.send(request).get(ANSWER_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+                send(exchange, backend.handle(request, who).get(ANSWER_TIMEOUT_SECONDS, TimeUnit.SECONDS));
             } catch (HttpError e) {
                 send(exchange, ApiResponse.text(e.status, e.getMessage()));
             } catch (ExecutionException e) {
@@ -125,7 +163,7 @@ final class ClientWebServer {
             if (path.equals("/")) {
                 path = "/index.html";
             }
-            InputStream in = path.contains("..") ? null : KjsEditor.class.getResourceAsStream("/kjseditor_web" + path);
+            InputStream in = path.contains("..") ? null : EditorHttpServer.class.getResourceAsStream("/kjseditor_web" + path);
             if (in == null) {
                 send(exchange, ApiResponse.text(404, "Not found"));
                 return;
@@ -138,22 +176,22 @@ final class ClientWebServer {
 
     /**
      * Refuses requests addressed to any other host name. Without it a web page could point a host
-     * name of its own at 127.0.0.1 and talk to this server from the browser (DNS rebinding).
+     * name of its own at this address and talk to the server from the browser (DNS rebinding).
      */
     private void checkHost(HttpExchange exchange) {
         String host = exchange.getRequestHeaders().getFirst("Host");
-        if (!("127.0.0.1:" + port()).equals(host) && !("localhost:" + port()).equals(host)) {
+        if (host == null || !hosts.contains(host.toLowerCase(Locale.ROOT))) {
             throw new HttpError(403, "Wrong host");
         }
     }
 
-    private void checkToken(HttpExchange exchange) {
+    private Identity identify(HttpExchange exchange) {
         String header = exchange.getRequestHeaders().getFirst("Authorization");
-        byte[] expected = ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
-        byte[] actual = header == null ? new byte[0] : header.getBytes(StandardCharsets.UTF_8);
-        if (!MessageDigest.isEqual(expected, actual)) {
+        Identity who = header != null && header.startsWith("Bearer ") ? tokens.get(header.substring(7)) : null;
+        if (who == null) {
             throw new HttpError(401, "Missing or wrong token");
         }
+        return who;
     }
 
     private static void send(HttpExchange exchange, ApiResponse response) throws IOException {

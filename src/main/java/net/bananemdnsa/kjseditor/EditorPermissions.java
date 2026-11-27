@@ -1,9 +1,13 @@
 package net.bananemdnsa.kjseditor;
 
 import net.bananemdnsa.kjseditor.web.Area;
+import com.mojang.authlib.GameProfile;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.ServerOpListEntry;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import net.neoforged.neoforge.server.permission.PermissionAPI;
 import net.neoforged.neoforge.server.permission.events.PermissionGatherEvent;
 import net.neoforged.neoforge.server.permission.nodes.PermissionNode;
@@ -13,6 +17,7 @@ import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * The permission nodes of the editor. Without a permission mod every node falls back to op level 2
@@ -39,7 +44,7 @@ public final class EditorPermissions {
 
     private static PermissionNode<Boolean> node(String name) {
         PermissionNode<Boolean> node = new PermissionNode<>(KjsEditor.MOD_ID, name, PermissionTypes.BOOLEAN,
-                (player, uuid, context) -> player != null && player.hasPermissions(DEFAULT_OP_LEVEL));
+                (player, uuid, context) -> player != null ? player.hasPermissions(DEFAULT_OP_LEVEL) : isOfflineOp(uuid));
         String key = "kjseditor.permission." + name;
         node.setInformation(Component.translatable(key), Component.translatable(key + ".description"));
         return node;
@@ -55,6 +60,35 @@ public final class EditorPermissions {
         public boolean any() {
             return wiki || read || reload || !write.isEmpty();
         }
+    }
+
+    /** Everything: for the server console, which runs the server anyway. */
+    public static final Access ALL = new Access(true, true, EnumSet.allOf(Area.class), true);
+
+    /**
+     * For someone not online, e.g. using the direct web port without the game running. Asks the
+     * permission mod, which falls back to the ops list. Server thread.
+     */
+    public static Access ofOffline(UUID player) {
+        Set<Area> write = EnumSet.noneOf(Area.class);
+        FILES_WRITE.forEach((area, node) -> {
+            if (PermissionAPI.getOfflinePermission(player, node)) {
+                write.add(area);
+            }
+        });
+        return new Access(PermissionAPI.getOfflinePermission(player, WIKI_VIEW),
+                PermissionAPI.getOfflinePermission(player, FILES_READ), write,
+                PermissionAPI.getOfflinePermission(player, RELOAD));
+    }
+
+    private static boolean isOfflineOp(UUID player) {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        if (server == null || player == null) {
+            return false;
+        }
+        // The ops list is keyed by UUID; the name plays no part in the lookup.
+        ServerOpListEntry entry = server.getPlayerList().getOps().get(new GameProfile(player, ""));
+        return entry != null && entry.getLevel() >= DEFAULT_OP_LEVEL;
     }
 
     /** Must run on the server thread, like everything that reads player state. */

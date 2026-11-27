@@ -18,5 +18,7 @@
   "kjseditor.permission.files.write.other.description": "Create, change, move, delete and restore everything else in kubejs/, such as config/.",
   "kjseditor.permission.reload": "Reload scripts",
   "kjseditor.permission.reload.description": "Reload data and server scripts from the editor, like /reload.",
-  "kjseditor.command.clientMissing": "Install the KubeJS Editor mod in your game as well: the editor runs there and talks to the server through your connection."
+  "kjseditor.command.clientMissing": "Install the KubeJS Editor mod in your game as well: the editor runs there and talks to the server through your connection.",
+  "kjseditor.web.off": "The direct web port is off. Turn it on in config/kjseditor-common.toml (dedicated servers only) and restart the server.",
+  "kjseditor.web.link": "KubeJS Editor on this server: %s (only for you, valid until the server stops or you ask again)"
 }

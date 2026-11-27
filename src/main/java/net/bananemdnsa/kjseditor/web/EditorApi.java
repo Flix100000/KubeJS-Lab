@@ -42,7 +42,7 @@ public final class EditorApi {
         List<String> paths;
     }
 
-    /** The player behind a request and what they may do right now. */
+    /** The player behind a request and what they may do right now. A null player is the console. */
     private record Caller(UUID player, String name, EditorPermissions.Access access) {
     }
 
@@ -62,14 +62,20 @@ public final class EditorApi {
         this.audit = new AuditLog(own.resolve("audit.log"), Clock.systemDefaultZone());
     }
 
-    public void logOpen(ServerPlayer player) {
-        audit.log(player.getGameProfile().getName(), player.getUUID(), "open", "");
+    /** @param player null for the server console */
+    public void logOpen(String name, UUID player, String how) {
+        audit.log(name, player, how, "");
     }
 
-    /** Never throws: every failure becomes a response the browser can show. */
-    public ApiResponse handle(ApiRequest request, UUID player, String name) {
+    /**
+     * Never throws: every failure becomes a response the browser can show.
+     *
+     * @param mustBeOnline true for requests through a player's connection: once they leave, their
+     *                     editor stops. The direct web port works for players who are offline.
+     */
+    public ApiResponse handle(ApiRequest request, EditorHttpServer.Identity who, boolean mustBeOnline) {
         try {
-            return route(request, caller(player, name));
+            return route(request, caller(who, mustBeOnline));
         } catch (HttpError e) {
             return ApiResponse.text(e.status, e.getMessage());
         } catch (IOException | RuntimeException e) {
@@ -202,13 +208,21 @@ public final class EditorApi {
     }
 
     /** Asks the server what this player may do now. */
-    private Caller caller(UUID uuid, String name) throws IOException {
+    private Caller caller(EditorHttpServer.Identity who, boolean mustBeOnline) throws IOException {
+        UUID uuid = who.player();
+        String name = who.name();
+        if (uuid == null) {
+            return new Caller(null, name, EditorPermissions.ALL);
+        }
         EditorPermissions.Access access;
         try {
             // Permissions and the player list belong to the server thread.
             access = server.submit(() -> {
                 ServerPlayer player = server.getPlayerList().getPlayer(uuid);
-                return player == null ? null : EditorPermissions.of(player);
+                if (player != null) {
+                    return EditorPermissions.of(player);
+                }
+                return mustBeOnline ? null : EditorPermissions.ofOffline(uuid);
             }).get(PERMISSION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (TimeoutException e) {
             throw new HttpError(503, "The server is busy. Try again in a moment.");

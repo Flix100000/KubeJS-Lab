@@ -34,7 +34,7 @@ public final class AuditLog {
      * @param detail paths and the like; line breaks are flattened so every entry stays one line
      */
     public synchronized void log(String player, UUID uuid, String action, String detail) {
-        String line = LocalDateTime.now(clock).format(TIME) + " " + player + " (" + uuid + ") " + action
+        String line = LocalDateTime.now(clock).format(TIME) + " " + player + " (" + (uuid == null ? "console" : uuid) + ") " + action
                 + (detail == null || detail.isEmpty() ? "" : " " + detail.replaceAll("[\\r\\n]+", " ")) + "\n";
         try {
             Files.createDirectories(file.getParent());

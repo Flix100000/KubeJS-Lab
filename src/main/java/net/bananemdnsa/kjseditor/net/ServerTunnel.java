@@ -4,6 +4,7 @@ import net.bananemdnsa.kjseditor.KjsEditor;
 import net.bananemdnsa.kjseditor.web.ApiRequest;
 import net.bananemdnsa.kjseditor.web.ApiResponse;
 import net.bananemdnsa.kjseditor.web.EditorApi;
+import net.bananemdnsa.kjseditor.web.EditorHttpServer;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -105,7 +106,7 @@ public final class ServerTunnel {
             pool.execute(() -> {
                 try {
                     ApiRequest request = TunnelCodec.decodeRequest(message);
-                    send(player, id, current.handle(request, uuid, name));
+                    send(player, id, current.handle(request, new EditorHttpServer.Identity(uuid, name), true));
                 } catch (IOException e) {
                     send(player, id, ApiResponse.text(400, "Malformed request"));
                 } finally {
