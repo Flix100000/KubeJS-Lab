@@ -22,7 +22,7 @@
     /** Ctrl+Alt+I, like in the code. */
     onpickid: () => void;
     /** Opens the recipe form for a recipe block's code; resolves with the new code or null. */
-    recipeForm: (code: string, receiver: string, target: string | null) => Promise<string | null>;
+    recipeForm: (code: string, receiver: string, target: string | null, eventName: string | null) => Promise<string | null>;
     onerror: (error: unknown) => void;
   }
 
@@ -60,7 +60,7 @@
       // Scripts get the events and globals of their kind; other files only the language blocks.
       const type = scriptTypeOf(path);
       const api = type ? await loadApi(type, pick).catch(() => null) : null;
-      if (api && (type === 'server' || type === 'startup')) api.recipeForm = recipeForm;
+      if (api) api.recipeForm = recipeForm;
       if (!host) return;
       blocks = createBlockEditor(host, locale.lang, api, ask, write);
       const saved = layouts.get(path);

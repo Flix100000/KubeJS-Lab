@@ -34,6 +34,16 @@ function eventTarget(block: Blockly.Block): string | null {
   return null;
 }
 
+/** The event block around a block, as `ServerEvents.tags`; null if there is none. */
+function eventName(block: Blockly.Block): string | null {
+  for (let parent = block.getSurroundParent(); parent; parent = parent.getSurroundParent()) {
+    if (parent.type !== EVENT) continue;
+    const state = (parent as StatefulBlock<{ group: string; name: string }>).kjs;
+    return state ? `${state.group}.${state.name}` : null;
+  }
+  return null;
+}
+
 /** The parameter name of the event block around a block, `event` if there is none. */
 function eventParam(block: Blockly.Block): string {
   for (let parent = block.getSurroundParent(); parent; parent = parent.getSurroundParent()) {
@@ -58,7 +68,7 @@ function setUp() {
         text: t('blocks.menu.recipeForm'),
         enabled: true,
         callback: async () => {
-          const next = await api.recipeForm!(text, eventParam(this), eventTarget(this));
+          const next = await api.recipeForm!(text, eventParam(this), eventTarget(this), eventName(this));
           if (next !== null && !this.isDisposed()) this.setFieldValue(next, 'CODE');
         },
       });
@@ -326,10 +336,13 @@ export function createBlockEditor(
     const generated = javascriptGenerator.blockToCode(block, true);
     const code = (Array.isArray(generated) ? generated[0] : generated).trim();
     const receiver = (block.getInputTargetBlock('OBJ') as StatefulBlock<{ name: string }> | null)?.kjs?.name ?? 'event';
-    const next = await api.recipeForm(code, receiver, eventTarget(block));
+    const next = await api.recipeForm(code, receiver, eventTarget(block), eventName(block));
     if (next === null || block.isDisposed()) return;
-    // Read back like a file: inside a recipes event, so the call maps to a block again.
-    const read = await codeToBlocks(`ServerEvents.recipes(${receiver} => {\n${next}\n})\n`, api);
+    // Read back like a file, inside the same event, so the call maps to a block again.
+    const target = eventTarget(block);
+    const event = eventName(block) ?? 'ServerEvents.recipes';
+    const head = `${event}(${target ? `'${target.replace(/'/g, '')}', ` : ''}${receiver} => {`;
+    const read = await codeToBlocks(`${head}\n${next}\n})\n`, api);
     const inner = read.blocks.blocks[0]?.inputs?.DO?.block as Blockly.serialization.blocks.State | undefined;
     if (!inner || block.isDisposed()) return;
     delete inner.next;

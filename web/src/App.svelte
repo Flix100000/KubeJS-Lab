@@ -31,6 +31,9 @@
   import BuilderForm, { type BuilderFormRequest } from './lib/builders/BuilderForm.svelte';
   import { loadBuilderCatalog, readBuilderCall, type BuilderCatalog } from './lib/builders/catalog';
   import { builderAt } from './lib/builders/model';
+  import CallForm, { type CallFormRequest } from './lib/forms/CallForm.svelte';
+  import { spotAt, type CallSpot, type EventSpot } from './lib/forms/calls';
+  import { readTag, readTooltip } from './lib/forms/model';
   import ConflictPanel from './lib/ConflictPanel.svelte';
   import ContextMenu, { type MenuItem } from './lib/ContextMenu.svelte';
   import Dialog, { type DialogRequest } from './lib/Dialog.svelte';
@@ -201,6 +204,11 @@
         };
       });
       if (code === null || model.isDisposed()) return;
+      // Outside a recipes event, the recipe gets one around it.
+      if (!found && receiver === null) {
+        placeCode(model, null, line, indent, `ServerEvents.recipes(event => {\n  ${code.split('\n').join('\n  ')}\n})`);
+        return;
+      }
       if (found) {
         const start = model.getPositionAt(found.start);
         const end = model.getPositionAt(found.end);
@@ -224,8 +232,71 @@
   const readOnly = $derived(current !== null && !canWrite(me, current));
   /** Forms: recipes in server scripts, items and blocks in startup scripts. */
   const formKind = $derived(
-    current === null || !current.endsWith('.js') || readOnly ? null : scriptTypeOf(current) === 'server' ? 'recipe' : scriptTypeOf(current) === 'startup' ? 'builder' : null,
+    current === null || !current.endsWith('.js') || readOnly
+      ? null
+      : scriptTypeOf(current) === 'server'
+        ? 'recipe'
+        : scriptTypeOf(current) === 'startup'
+          ? 'builder'
+          : scriptTypeOf(current) === 'client'
+            ? 'tooltip'
+            : null,
   );
+  const TAGS = 'ServerEvents.tags';
+  const TOOLTIPS = 'ItemEvents.modifyTooltips';
+  let callForm = $state<CallFormRequest | null>(null);
+
+  /** Puts a form's code where it belongs: over the call it was read from, or as a new line at `line`. */
+  function placeCode(model: monaco.editor.ITextModel, replace: { start: number; end: number } | null, line: number, indent: string, code: string) {
+    if (!editor) return;
+    if (replace) {
+      const from = model.getPositionAt(replace.start);
+      const to = model.getPositionAt(replace.end);
+      editor.executeEdits('form', [{ range: new monaco.Range(from.lineNumber, from.column, to.lineNumber, to.column), text: code }]);
+    } else {
+      const text = model.getLineContent(line);
+      const indented = code.split('\n').join(`\n${indent}`);
+      // On an empty line the code takes the line; otherwise it goes on a new line below.
+      editor.executeEdits('form', [{ range: new monaco.Range(line, 1, line, text.length + 1), text: text.trim() === '' ? `${indent}${indented}` : `${text}\n${indent}${indented}` }]);
+    }
+    editor.pushUndoStop();
+    editor.focus();
+  }
+
+  /** A form request without its resolver, kept apart per kind of form. */
+  type Unresolved<T> = T extends unknown ? Omit<T, 'resolve'> : never;
+  function showCallForm(request: Unresolved<CallFormRequest>): Promise<string | null> {
+    return new Promise((resolve) => {
+      callForm = {
+        ...request,
+        resolve: (result: string | null) => {
+          callForm = null;
+          resolve(result);
+        },
+      } as CallFormRequest;
+    });
+  }
+
+  /** The tag or tooltip form at the cursor: editing the call there, or a new one. */
+  async function callFormAtCursor(kind: 'tag' | 'tooltip', spot: { event: EventSpot | null; call: CallSpot | null }) {
+    if (!editor) return;
+    const model = editor.getModel();
+    const position = editor.getPosition();
+    if (!model || !position) return;
+    const receiver = spot.event?.receiver ?? 'event';
+    const read = spot.call ? (kind === 'tag' ? readTag(spot.call, receiver) : readTooltip(spot.call, receiver)) : null;
+    if (spot.call && !read) status = { error: false, text: t('form.notReadable') };
+    const line = read && spot.call ? model.getPositionAt(spot.call.start).lineNumber : position.lineNumber;
+    const indent = read ? model.getLineContent(line).match(/^\s*/)![0] : indentAt(model, line);
+    const base = { receiver, indent, wrap: !spot.event };
+    const code = await showCallForm(
+      kind === 'tag'
+        ? { kind, call: read as ReturnType<typeof readTag>, registry: spot.event?.target ?? null, ...base }
+        : { kind, call: read as ReturnType<typeof readTooltip>, ...base },
+    );
+    if (code === null || model.isDisposed()) return;
+    placeCode(model, read && spot.call ? spot.call : null, line, indent, code);
+  }
   let builderForm = $state<{ request: BuilderFormRequest; catalog: BuilderCatalog } | null>(null);
   function showBuilderForm(catalog: BuilderCatalog, request: Omit<BuilderFormRequest, 'resolve'>): Promise<string | null> {
     return new Promise((resolve) => {
@@ -280,13 +351,63 @@
     }
   }
 
-  function formAtCursor() {
-    if (formKind === 'recipe') recipeFormAtCursor();
-    else if (formKind === 'builder') builderFormAtCursor();
+  /** The form that fits where the cursor is; outside any known event, the player chooses. */
+  async function formAtCursor() {
+    if (!editor || formKind === null || showBlocks) return;
+    if (formKind === 'builder') return builderFormAtCursor();
+    const model = editor.getModel();
+    const position = editor.getPosition();
+    if (!model || !position) return;
+    const source = model.getValue();
+    const offset = model.getOffsetAt(position);
+    const spot = spotAt(source, offset, [TAGS, TOOLTIPS, 'ServerEvents.recipes']);
+    if (spot.event?.name === TAGS) return callFormAtCursor('tag', spot);
+    if (spot.event?.name === TOOLTIPS) return callFormAtCursor('tooltip', spot);
+    if (formKind === 'tooltip') return callFormAtCursor('tooltip', { event: null, call: null });
+    if (spot.event) return recipeFormAtCursor();
+    // A recipe outside a recipes event still opens; otherwise ask what to create.
+    try {
+      const catalog = await loadCatalog();
+      if (findAt(source, offset, catalog.types, catalog.keyWidget).found) return recipeFormAtCursor();
+    } catch (error) {
+      showError(error);
+      return;
+    }
+    let chosen = 'recipe';
+    const confirmed = await ask({
+      title: t('form.choose.title'),
+      message: t('form.choose.message'),
+      confirmLabel: t('form.choose.ok'),
+      choiceLabel: t('form.choose.label'),
+      choices: [
+        { value: 'recipe', label: t('form.choose.recipe') },
+        { value: 'tag', label: t('form.choose.tag') },
+        { value: 'tooltip', label: t('form.choose.tooltip') },
+      ],
+      onchoice: (value) => (chosen = value),
+    });
+    if (confirmed === null) return;
+    if (chosen === 'recipe') return recipeFormAtCursor();
+    return callFormAtCursor(chosen as 'tag' | 'tooltip', { event: null, call: null });
   }
 
-  /** The block view's "edit as form": a recipe or a create call, by the kind of script. */
-  async function openForm(code: string, receiver: string, target: string | null): Promise<string | null> {
+  /** The block view's "edit as form": by the event around the block and the kind of script. */
+  async function openForm(code: string, receiver: string, target: string | null, eventName: string | null): Promise<string | null> {
+    if (eventName === TAGS || eventName === TOOLTIPS) {
+      const head = eventName === TAGS ? `${TAGS}('${(target ?? 'item').replace(/'/g, '')}', ${receiver} => {\n` : `${TOOLTIPS}(${receiver} => {\n`;
+      const spot = spotAt(`${head}${code}\n})`, head.length + 1, [TAGS, TOOLTIPS]);
+      const read = spot.call ? (eventName === TAGS ? readTag(spot.call, receiver) : readTooltip(spot.call, receiver)) : null;
+      if (!read) {
+        status = { error: true, text: t('form.notReadable') };
+        return null;
+      }
+      const base = { receiver, indent: '', wrap: false };
+      return showCallForm(
+        eventName === TAGS
+          ? { kind: 'tag', call: read as ReturnType<typeof readTag>, registry: target ?? 'item', ...base }
+          : { kind: 'tooltip', call: read as ReturnType<typeof readTooltip>, ...base },
+      );
+    }
     if (formKind !== 'builder') return openRecipeForm(code, receiver, '');
     const catalog = await loadBuilderCatalog();
     const registry = target || 'item';
@@ -1127,6 +1248,9 @@
 {/if}
 {#if recipeForm}
   <RecipeForm request={recipeForm.request} catalog={recipeForm.catalog} pick={pickFor} />
+{/if}
+{#if callForm}
+  <CallForm request={callForm} pick={pickFor} />
 {/if}
 {#if builderForm}
   <BuilderForm request={builderForm.request} catalog={builderForm.catalog} pick={pickFor} />

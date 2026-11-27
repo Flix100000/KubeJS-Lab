@@ -48,7 +48,7 @@ export interface ApiContext {
    * Opens the form for a recipe (server scripts) or a `create` call (startup scripts). `target` is
    * the first argument of the event around it, e.g. `item` for StartupEvents.registry('item', ...).
    */
-  recipeForm?: (code: string, receiver: string, target: string | null) => Promise<string | null>;
+  recipeForm?: (code: string, receiver: string, target: string | null, eventName: string | null) => Promise<string | null>;
   /** Set by the block editor: edits a recipe block with the form. */
   editRecipe?: (block: Blockly.Block) => void;
 }
@@ -269,11 +269,28 @@ function signature(state: CallState, overload: Overload): string {
   return `${state.owner}.${state.name}(${params.join(', ')}) → ${shortType(overload.returns)}`;
 }
 
+/** Event methods the tag and tooltip forms can show. */
+const FORM_METHODS: Record<string, string[]> = {
+  'ServerEvents.tags': ['add', 'remove', 'removeAll', 'removeAllTagsFrom'],
+  'ItemEvents.modifyTooltips': ['add'],
+};
+
+/** The event block around a block, as `ServerEvents.tags`. */
+function surroundingEvent(block: Blockly.Block): string | null {
+  for (let parent = block.getSurroundParent(); parent; parent = parent.getSurroundParent()) {
+    if (parent.type !== EVENT) continue;
+    const state = (parent as StatefulBlock<EventState>).kjs;
+    return state ? `${state.group}.${state.name}` : null;
+  }
+  return null;
+}
+
 function defineCall(context: () => ApiContext | null) {
   Blockly.Blocks[CALL] = {
     customContextMenu(this: StatefulBlock<CallState>, options: Blockly.ContextMenuRegistry.LegacyContextMenuOption[]) {
       const ctx = context();
-      if (!this.kjs?.name.startsWith('recipes.') || !ctx?.editRecipe || this.isInFlyout) return;
+      if (!this.kjs || !ctx?.editRecipe || this.isInFlyout) return;
+      if (!this.kjs.name.startsWith('recipes.') && !(FORM_METHODS[surroundingEvent(this) ?? '']?.includes(this.kjs.name) ?? false)) return;
       options.unshift({ text: t('blocks.menu.recipeForm'), enabled: true, callback: () => ctx.editRecipe?.(this) });
     },
     init(this: StatefulBlock<CallState>) {
