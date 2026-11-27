@@ -31,6 +31,9 @@
   import { openEditor, openWiki, route } from './lib/wiki/route.svelte';
   import Wiki from './lib/wiki/Wiki.svelte';
   import HistoryPanel from './lib/HistoryPanel.svelte';
+  import SearchPanel from './lib/SearchPanel.svelte';
+  import TabBar from './lib/TabBar.svelte';
+  import { fileTemplates } from './lib/templates';
   import { expectedKind } from './lib/context';
   import { registerHover } from './lib/hover';
   import { registerSnippets } from './lib/snippets';
@@ -82,6 +85,9 @@
   let dialog = $state<DialogRequest | null>(null);
   let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
   let historyOpen = $state(false);
+  /** Open files in the order of their tabs. */
+  let openOrder = $state<string[]>([]);
+  let asideView = $state<'files' | 'search'>('files');
   let pickerOpen = $state(false);
   let pickerKind = $state<PickKind>('item');
 
@@ -115,6 +121,13 @@
     ...problems.map((p) => ({ ...p, stale: p.path !== null && stale.has(p.path) })),
   ]);
   const panelErrors = $derived(panelProblems.filter((p) => p.severity === 'error' && !p.stale).length);
+  const tabs = $derived(
+    openOrder.map((path) => ({
+      path,
+      dirty: dirty.has(path),
+      errors: panelProblems.some((p) => p.path === path && p.severity === 'error' && !p.stale),
+    })),
+  );
   let problemsOpen = $state(false);
   let reloading = $state(false);
   const errorCount = $derived(problems.filter((problem) => problem.severity === 'error').length);
@@ -242,6 +255,9 @@
   function closeFile(path: string) {
     clearTimeout(syntaxTimers.get(path));
     syntaxTimers.delete(path);
+    const index = openOrder.indexOf(path);
+    openOrder = openOrder.filter((open) => open !== path);
+    syntaxProblems.delete(path);
     openFiles.get(path)?.model.dispose();
     openFiles.delete(path);
     dirty.delete(path);
@@ -249,21 +265,46 @@
     if (current === path) {
       editor?.setModel(null);
       current = null;
+      // The neighbouring tab takes over, like in other editors.
+      const next = openOrder[Math.min(index, openOrder.length - 1)];
+      if (next) openFile(next);
     }
   }
 
+  /** Closing a tab with unsaved changes asks first: they would be lost. */
+  async function requestClose(path: string) {
+    if (dirty.has(path)) {
+      const confirmed = await ask({
+        title: t('dialog.closeDirty.title', { name: path.slice(path.lastIndexOf('/') + 1) }),
+        message: t('dialog.closeDirty.message'),
+        confirmLabel: t('dialog.closeDirty.confirm'),
+        danger: true,
+      });
+      if (confirmed === null) return;
+    }
+    closeFile(path);
+  }
+
   async function newFile(folder: string) {
+    // Templates fitting the folder, if the running game has the events they use.
+    const templates = await fileTemplates(folder).catch(() => []);
+    let template = '';
     let name = await ask({
       title: t('dialog.newFile.title', { folder: folderLabel(folder) }),
       message: t('dialog.newFile.hint'),
       value: '',
       confirmLabel: t('dialog.create'),
+      choices: templates.length > 0 ? [{ value: '', label: t('template.empty') }, ...templates.map((tpl) => ({ value: tpl.content, label: tpl.label }))] : undefined,
+      choiceLabel: t('template.label'),
+      choice: templates[0]?.content,
+      onchoice: (value) => (template = value),
     });
     if (!name) return;
     if (!/\.[^/]+$/.test(name)) name += '.js';
     const path = join(folder, name);
     try {
-      await createFile(path);
+      // A template only suits scripts; other files start empty.
+      await createFile(path, path.endsWith('.js') ? template : '');
       await refreshFiles();
       status = { error: false, text: t('status.created', { path }) };
       await openFile(path);
@@ -391,6 +432,7 @@
           scheduleSyntaxCheck(path, model);
         });
         openFiles.set(path, file);
+        if (!openOrder.includes(path)) openOrder = [...openOrder, path];
         setMarkers(model, 'kubejs', problems.filter((problem) => problem.path === path && problem.line > 0));
         scheduleSyntaxCheck(path, model);
       }
@@ -606,6 +648,42 @@
     }
   }
 
+  /** Opens a search hit with the found text selected. */
+  async function openMatch(match: { path: string; line: number; column: number; length: number }) {
+    await openFile(match.path);
+    if (!editor || current !== match.path) return;
+    const range = new monaco.Range(match.line, match.column, match.line, match.column + match.length);
+    editor.setSelection(range);
+    editor.revealRangeInCenter(range);
+    editor.focus();
+  }
+
+  async function confirmReplace(count: number, files: number, skipped: string[]): Promise<boolean> {
+    const confirmed = await ask({
+      title: t('dialog.replace.title', { count: String(count), files: String(files) }),
+      message: t('dialog.replace.message') + (skipped.length > 0 ? ` ${t('dialog.replace.skipped', { files: skipped.join(', ') })}` : ''),
+      confirmLabel: t('dialog.replace.confirm'),
+      danger: true,
+    });
+    return confirmed !== null;
+  }
+
+  /** Open files that were replaced in: the editor shows the new text (Ctrl+Z brings the old back). */
+  async function afterReplace(done: { path: string; count: number; hash: string }[]) {
+    for (const { path } of done) {
+      const file = openFiles.get(path);
+      if (!file || dirty.has(path)) continue;
+      try {
+        const disk = await readFile(path);
+        replaceWithDisk(path, file, disk.content, disk.hash);
+      } catch (error) {
+        showError(error);
+      }
+    }
+    const total = done.reduce((sum, f) => sum + f.count, 0);
+    status = { error: false, text: t('status.replaced', { count: String(total), files: String(done.length) }) };
+  }
+
   /** Whether reloading picks up this file: server scripts and data load with /reload. */
   const reloadable = (path: string | null) =>
     path !== null && /^(server_scripts|data)\//i.test(path) && me?.reload === true;
@@ -748,8 +826,22 @@
       openMenu(null, event);
     }}
   >
+    <div class="aside-switch" role="tablist">
+      <button role="tab" class="switch" class:on={asideView === 'files'} aria-selected={asideView === 'files'} onclick={() => (asideView = 'files')}>{t('files.title')}</button>
+      <button role="tab" class="switch" class:on={asideView === 'search'} aria-selected={asideView === 'search'} onclick={() => (asideView = 'search')}>{t('search.title')}</button>
+    </div>
+    {#if asideView === 'search'}
+      <SearchPanel
+        onopen={openMatch}
+        canWrite={(path) => canWrite(me, path)}
+        {dirty}
+        confirm={confirmReplace}
+        onreplaced={afterReplace}
+        onerror={showError}
+      />
+    {:else}
     <div class="aside-head">
-      <span class="aside-title">{t('files.title')}</span>
+      <span class="aside-title"></span>
       <button class="icon" onclick={() => newFile(targetFolder())} disabled={!canCreateIn(me, targetFolder())} title={t('action.newFile')} aria-label={t('action.newFile')}>+</button>
       <button class="icon" onclick={() => newFolder(targetFolder())} disabled={!canCreateIn(me, targetFolder())} title={t('action.newFolder')} aria-label={t('action.newFolder')}>⊞</button>
       <button class="icon" onclick={refreshFiles} title={t('action.refresh')} aria-label={t('action.refresh')}>⟳</button>
@@ -760,9 +852,14 @@
     {:else}
       <FileTree nodes={tree} selected={current} {dirty} onopen={openFile} oncontext={openMenu} />
     {/if}
+    {/if}
   </aside>
 
   <main class:hidden={inWiki}>
+    {#if tabs.length > 0}
+      <TabBar {tabs} {current} onselect={openFile} onclose={requestClose} />
+    {/if}
+    <div class="stage">
     <div class="editor" bind:this={container}></div>
     {#if !current}
       <p class="placeholder">{t('editor.placeholder')}</p>
@@ -792,6 +889,7 @@
         />
       {/key}
     {/if}
+    </div>
   </main>
 
   {#if problemsOpen}
@@ -928,8 +1026,33 @@
   }
   main {
     grid-area: main;
-    position: relative;
+    display: flex;
+    flex-direction: column;
     min-width: 0;
+    min-height: 0;
+  }
+  .stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+  .aside-switch {
+    display: flex;
+    gap: 2px;
+    padding: 6px 8px 0;
+  }
+  .switch {
+    flex: 1;
+    padding: 3px 0;
+    font-size: 12px;
+    background: none;
+    color: var(--muted);
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+  }
+  .switch.on {
+    color: var(--text);
+    border-bottom-color: var(--accent);
   }
   .editor {
     position: absolute;

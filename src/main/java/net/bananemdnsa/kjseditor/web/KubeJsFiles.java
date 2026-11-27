@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -163,6 +164,11 @@ public final class KubeJsFiles {
 
     /** Creates an empty file. Unlike {@link #write}, it refuses to touch one that exists. */
     public void createFile(String relative) throws IOException {
+        createFile(relative, new byte[0]);
+    }
+
+    /** Creates a file with a first content, e.g. from a template. Never touches one that exists. */
+    public void createFile(String relative, byte[] content) throws IOException {
         Path file = resolveFile(relative);
         Files.createDirectories(file.getParent());
         try {
@@ -170,6 +176,104 @@ public final class KubeJsFiles {
         } catch (FileAlreadyExistsException e) {
             throw new HttpError(409, "Already exists: " + relative);
         }
+        if (content.length > 0) {
+            Files.write(file, content);
+        }
+    }
+
+    /**
+     * One hit of a search.
+     *
+     * @param line   starting at 1
+     * @param column starting at 1, in the line as given in {@code text}
+     * @param text   the whole line, cut to {@link #MAX_LINE} characters
+     */
+    public record Match(String path, int line, int column, int length, String text) {
+    }
+
+    /** @param truncated true if the search stopped at its limit */
+    public record SearchResult(List<Match> matches, int files, boolean truncated) {
+    }
+
+    /** How many times one file was changed by a replace, and its new hash. */
+    public record Replaced(String path, int count, String hash) {
+    }
+
+    private static final int MAX_LINE = 400;
+
+    /** Every editable file in kubejs/, line by line. Files too big for the editor are skipped. */
+    public SearchResult search(Pattern pattern, int maxMatches) throws IOException {
+        List<Match> matches = new ArrayList<>();
+        int files = 0;
+        for (Entry entry : list()) {
+            if (entry.dir() || !isEditable(entry.path())) {
+                continue;
+            }
+            Path file = root.resolve(entry.path());
+            if (Files.size(file) > MAX_FILE_BYTES) {
+                continue;
+            }
+            String[] lines = Files.readString(file, StandardCharsets.UTF_8).split("\\R", -1);
+            boolean hit = false;
+            for (int i = 0; i < lines.length; i++) {
+                Matcher matcher = pattern.matcher(lines[i]);
+                while (matcher.find()) {
+                    if (matcher.end() == matcher.start()) {
+                        break; // An empty match (e.g. "a*") would repeat forever.
+                    }
+                    hit = true;
+                    String line = lines[i].length() > MAX_LINE ? lines[i].substring(0, MAX_LINE) : lines[i];
+                    matches.add(new Match(entry.path(), i + 1, matcher.start() + 1, matcher.end() - matcher.start(), line));
+                    if (matches.size() >= maxMatches) {
+                        return new SearchResult(matches, files + 1, true);
+                    }
+                }
+            }
+            if (hit) {
+                files++;
+            }
+        }
+        return new SearchResult(matches, files, false);
+    }
+
+    /**
+     * Replaces every match in the given files, each saved like a normal edit (with a version in
+     * its history). Files without a match are left as they are.
+     *
+     * @param replacement already in Java's replacement syntax ($1 for groups)
+     */
+    public List<Replaced> replace(Pattern pattern, String replacement, List<String> paths) throws IOException {
+        List<Replaced> done = new ArrayList<>();
+        for (String relative : paths) {
+            String before = read(relative);
+            StringBuilder after = new StringBuilder();
+            int count = 0;
+            // Line by line, so a replace changes exactly what the search showed.
+            String[] lines = before.split("(?<=\\R)", -1);
+            for (String line : lines) {
+                Matcher matcher = pattern.matcher(line);
+                StringBuilder replaced = new StringBuilder();
+                while (matcher.find()) {
+                    if (matcher.end() == matcher.start()) {
+                        break;
+                    }
+                    matcher.appendReplacement(replaced, replacement);
+                    count++;
+                }
+                matcher.appendTail(replaced);
+                after.append(replaced);
+            }
+            if (count > 0) {
+                String hash = write(relative, after.toString().getBytes(StandardCharsets.UTF_8));
+                done.add(new Replaced(relative, count, hash));
+            }
+        }
+        return done;
+    }
+
+    static boolean isEditable(String path) {
+        int dot = path.lastIndexOf('.');
+        return dot >= 0 && EDITABLE.contains(path.substring(dot + 1).toLowerCase(Locale.ROOT));
     }
 
     public void createFolder(String relative) throws IOException {

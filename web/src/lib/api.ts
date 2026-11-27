@@ -88,8 +88,41 @@ export async function fileHashes(paths: string[]): Promise<Record<string, string
 
 const query = (params: Record<string, string>) => new URLSearchParams(params).toString();
 
-export async function createFile(path: string): Promise<void> {
-  await call('POST', `/api/file?${query({ path })}`);
+/** Creates a file, empty or with a first content (e.g. a template). Never replaces one. */
+export async function createFile(path: string, content = ''): Promise<void> {
+  await call('POST', `/api/file?${query({ path })}`, content || undefined);
+}
+
+export interface SearchOptions {
+  query: string;
+  regex: boolean;
+  caseSensitive: boolean;
+  wholeWord: boolean;
+}
+
+export interface SearchMatch {
+  path: string;
+  /** 1-based. */
+  line: number;
+  /** 1-based, in `text`. */
+  column: number;
+  length: number;
+  text: string;
+}
+
+/** Every editable file in kubejs/, line by line. */
+export async function searchFiles(options: SearchOptions): Promise<{ matches: SearchMatch[]; files: number; truncated: boolean }> {
+  return (await call('POST', '/api/search', JSON.stringify(options))).json();
+}
+
+/**
+ * Replaces in the given files on the server, each saved with a version in its history.
+ * $1 in a regex replacement refers to a group, as in JavaScript.
+ */
+export async function replaceInFiles(
+  options: SearchOptions & { replacement: string; paths: string[] },
+): Promise<{ path: string; count: number; hash: string }[]> {
+  return (await (await call('POST', '/api/replace', JSON.stringify(options))).json()).files;
 }
 
 export async function createFolder(path: string): Promise<void> {

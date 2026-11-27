@@ -275,4 +275,45 @@ class KubeJsFilesTest {
         assertEquals(KubeJsFiles.MISSING, files.hashes(List.of("gone.js")).get("gone.js"));
         assertEquals(403, status(() -> files.hashes(List.of("../options.txt"))));
     }
+
+    @Test
+    void searchFindsEveryLineInEveryEditableFile() throws IOException {
+        save("server_scripts/a.js", "event.remove({ output: 'minecraft:stick' })\nlet x = 'Minecraft:STICK'");
+        save("server_scripts/b.js", "nothing here");
+        save("config/c.json", "{\"item\": \"minecraft:stick\"}");
+        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote("minecraft:stick"),
+                java.util.regex.Pattern.CASE_INSENSITIVE);
+        KubeJsFiles.SearchResult result = files.search(pattern, 100);
+        assertEquals(3, result.matches().size(), result.toString());
+        assertEquals(2, result.files());
+        KubeJsFiles.Match first = result.matches().stream()
+                .filter(m -> m.path().equals("server_scripts/a.js") && m.line() == 1).findFirst().orElseThrow();
+        assertEquals(25, first.column());
+        assertEquals(15, first.length());
+        assertEquals(1, files.search(pattern, 1).matches().size());
+        assertTrue(files.search(pattern, 1).truncated());
+        // A pattern that can match nothing must not loop.
+        assertEquals(0, files.search(java.util.regex.Pattern.compile("z*"), 100).matches().size());
+    }
+
+    @Test
+    void replaceChangesOnlyTheGivenFilesAndKeepsHistory() throws IOException {
+        save("a.js", "add('minecraft:stick')\nadd('minecraft:stone')");
+        save("b.js", "add('minecraft:stick')");
+        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("minecraft:(st\\w+)");
+        List<KubeJsFiles.Replaced> done = files.replace(pattern, "mod:$1", List.of("a.js"));
+        assertEquals(1, done.size());
+        assertEquals(2, done.get(0).count());
+        assertEquals("add('mod:stick')\nadd('mod:stone')", files.read("a.js"));
+        assertEquals("add('minecraft:stick')", files.read("b.js"));
+        assertEquals(List.of("add('minecraft:stick')\nadd('minecraft:stone')"), versionTexts("a.js"));
+    }
+
+    @Test
+    void createWithContentButNeverOverAFile() throws IOException {
+        files.createFile("server_scripts/new.js", "// hi".getBytes(StandardCharsets.UTF_8));
+        assertEquals("// hi", files.read("server_scripts/new.js"));
+        assertEquals(409, status(() -> files.createFile("server_scripts/new.js", "x".getBytes(StandardCharsets.UTF_8))));
+        assertEquals("// hi", files.read("server_scripts/new.js"));
+    }
 }

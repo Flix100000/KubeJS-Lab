@@ -7,6 +7,12 @@
     confirmLabel: string;
     cancelLabel: string;
     danger?: boolean;
+    /** An extra choice under the name, e.g. a template for a new file. */
+    choices?: { value: string; label: string }[];
+    choiceLabel?: string;
+    choice?: string;
+    /** Gets the chosen value right before resolve, on confirm only. */
+    onchoice?: (value: string) => void;
     resolve: (result: string | null) => void;
   }
 </script>
@@ -20,6 +26,8 @@
   // The app mounts a fresh dialog per request, so the starting value is read once on purpose.
   // svelte-ignore state_referenced_locally
   let value = $state(request.value ?? '');
+  // svelte-ignore state_referenced_locally
+  let choice = $state(request.choice ?? request.choices?.[0]?.value ?? '');
   let input: HTMLInputElement | undefined = $state();
 
   $effect(() => {
@@ -33,6 +41,7 @@
   const asksForValue = $derived(request.value !== undefined);
   const confirm = () => {
     if (asksForValue && value.trim() === '') return;
+    if (request.choices) request.onchoice?.(choice);
     request.resolve(asksForValue ? value.trim() : '');
   };
   const cancel = () => request.resolve(null);
@@ -58,6 +67,14 @@
       {#if request.message}<p>{request.message}</p>{/if}
       {#if asksForValue}
         <input bind:this={input} bind:value spellcheck="false" autocomplete="off" />
+      {/if}
+      {#if request.choices && request.choices.length > 1}
+        <label class="choice">
+          {request.choiceLabel}
+          <select bind:value={choice}>
+            {#each request.choices as option (option.value)}<option value={option.value}>{option.label}</option>{/each}
+          </select>
+        </label>
       {/if}
       <div class="buttons">
         <button type="button" class="quiet" onclick={cancel}>{request.cancelLabel}</button>
@@ -110,6 +127,22 @@
   }
   input:focus {
     outline: 1px solid var(--accent);
+  }
+  .choice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    color: var(--muted);
+  }
+  .choice select {
+    flex: 1;
+    font: inherit;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 4px;
   }
   .buttons {
     display: flex;

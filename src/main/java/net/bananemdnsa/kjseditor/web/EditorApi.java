@@ -30,6 +30,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 /**
  * The editor's API, on the server. Requests come from a player's game through the packet tunnel,
@@ -135,9 +138,29 @@ public final class EditorApi {
             case "POST /api/file" -> {
                 String file = request.query("path");
                 requireWrite(caller, file);
-                files.createFile(file);
+                // An optional body is the first content, e.g. a template for the folder.
+                files.createFile(file, body(request));
                 log(caller, "create", file);
                 return ApiResponse.empty(201);
+            }
+            case "POST /api/search" -> {
+                requireRead(caller);
+                SearchRequest search = searchRequest(request);
+                return json(files.search(search.pattern(), MAX_SEARCH_MATCHES));
+            }
+            case "POST /api/replace" -> {
+                SearchRequest search = searchRequest(request);
+                if (search.paths == null || search.paths.isEmpty() || search.replacement == null) {
+                    throw new HttpError(400, "Expected paths and a replacement");
+                }
+                // All or nothing: a replace that silently skips files would leave a mixed state.
+                for (String path : search.paths) {
+                    requireWrite(caller, path);
+                }
+                List<KubeJsFiles.Replaced> replaced = files.replace(search.pattern(), search.javaReplacement(), search.paths);
+                int total = replaced.stream().mapToInt(KubeJsFiles.Replaced::count).sum();
+                log(caller, "replace", total + "x \"" + search.query + "\" in " + replaced.size() + " files");
+                return json(Map.of("files", replaced));
             }
             case "POST /api/folder" -> {
                 String folder = request.query("path");
@@ -321,6 +344,50 @@ public final class EditorApi {
             }
         }
         return dump;
+    }
+
+    private static final int MAX_SEARCH_MATCHES = 2000;
+
+    /** What the search view sends: the text, how to read it, and for a replace what with and where. */
+    private static final class SearchRequest {
+        String query;
+        boolean regex;
+        boolean caseSensitive;
+        boolean wholeWord;
+        String replacement;
+        List<String> paths;
+
+        Pattern pattern() {
+            if (query == null || query.isEmpty()) {
+                throw new HttpError(400, "Nothing to search for");
+            }
+            String source = regex ? query : Pattern.quote(query);
+            if (wholeWord) {
+                source = "\\b(?:" + source + ")\\b";
+            }
+            try {
+                return Pattern.compile(source, caseSensitive ? 0 : Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+            } catch (PatternSyntaxException e) {
+                throw new HttpError(400, "Invalid regular expression: " + e.getDescription());
+            }
+        }
+
+        /** Plain text stays plain; a regex replacement keeps $1 for groups, as in JavaScript. */
+        String javaReplacement() {
+            return regex ? replacement : Matcher.quoteReplacement(replacement);
+        }
+    }
+
+    private static SearchRequest searchRequest(ApiRequest request) {
+        try {
+            SearchRequest search = GSON.fromJson(request.bodyText(), SearchRequest.class);
+            if (search == null) {
+                throw new HttpError(400, "Expected a search");
+            }
+            return search;
+        } catch (JsonParseException e) {
+            throw new HttpError(400, "Invalid JSON");
+        }
     }
 
     private static byte[] body(ApiRequest request) {
