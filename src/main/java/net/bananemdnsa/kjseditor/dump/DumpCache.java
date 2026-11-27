@@ -52,6 +52,11 @@ public final class DumpCache {
         entries.remove(area);
     }
 
+    /** Drops every part whose name starts with this, e.g. all registries. */
+    public void forgetPrefix(String prefix) {
+        entries.keySet().removeIf(area -> area.startsWith(prefix));
+    }
+
     /** A strong ETag: quoted, from the content itself, so equal content always gets the same one. */
     static String etag(byte[] json) {
         try {

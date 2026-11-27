@@ -9,6 +9,8 @@ import net.bananemdnsa.kjseditor.dump.ClassReflector;
 import net.bananemdnsa.kjseditor.dump.DumpCache;
 import net.bananemdnsa.kjseditor.dump.GameDump;
 import net.bananemdnsa.kjseditor.dump.RecipeDump;
+import net.bananemdnsa.kjseditor.dump.RegistryDump;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.repository.PackRepository;
@@ -214,17 +216,38 @@ public final class EditorApi {
             }
             case "GET /api/dump/recipes" -> {
                 requireWikiOrRead(caller);
-                return dumps.respond("recipes", () -> {
-                    try {
-                        return RecipeDump.recipes(server);
-                    } catch (Exception e) {
-                        throw new IllegalStateException("Recipe dump failed: " + e.getMessage(), e);
-                    }
-                }, request.header("If-None-Match"));
+                return dumps.respond("recipes", () -> onServer(() -> RecipeDump.recipes(server)),
+                        request.header("If-None-Match"));
             }
             case "GET /api/dump/wrappers" -> {
                 requireWikiOrRead(caller);
                 return dumps.respond("wrappers", RecipeDump::wrappers, request.header("If-None-Match"));
+            }
+            case "GET /api/dump/registries" -> {
+                requireWikiOrRead(caller);
+                return dumps.respond("registries", () -> onServer(() -> RegistryDump.index(server)),
+                        request.header("If-None-Match"));
+            }
+            case "GET /api/dump/registry" -> {
+                requireWikiOrRead(caller);
+                String name = request.query("name");
+                ResourceLocation id = ResourceLocation.tryParse(name);
+                if (id == null) {
+                    throw new HttpError(400, "Not a registry id: " + name);
+                }
+                // Built inside the cache, so it is only read from the server once per reload.
+                return dumps.respond("registry:" + id, () -> {
+                    RegistryDump.Contents contents = onServer(() -> RegistryDump.contents(server, id.toString()));
+                    if (contents == null) {
+                        throw new HttpError(404, "No such registry: " + id);
+                    }
+                    return contents;
+                }, request.header("If-None-Match"));
+            }
+            case "GET /api/dump/recipe-ids" -> {
+                requireWikiOrRead(caller);
+                return dumps.respond("recipe-ids", () -> onServer(() -> RegistryDump.recipeIds(server)),
+                        request.header("If-None-Match"));
             }
             case "POST /api/reload" -> {
                 if (!caller.access().reload()) {
@@ -234,11 +257,28 @@ public final class EditorApi {
                 long started = System.currentTimeMillis();
                 reloadAndWait();
                 lastReload = started;
-                // Addons and scripts may register recipe schemas on reload.
+                // A reload replaces recipe schemas, recipes and tags.
                 dumps.forget("recipes");
+                dumps.forget("recipe-ids");
+                dumps.forgetPrefix("registry:");
                 return json(problems());
             }
             default -> throw new HttpError(404, "Unknown endpoint: " + request.method() + " " + request.path());
+        }
+    }
+
+    private interface ServerWork<T> {
+        T run() throws Exception;
+    }
+
+    /** For dump parts that wait on the server thread; a failure ends the request with a 500. */
+    private static <T> T onServer(ServerWork<T> work) {
+        try {
+            return work.run();
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("Reading from the server failed: " + e.getMessage(), e);
         }
     }
 

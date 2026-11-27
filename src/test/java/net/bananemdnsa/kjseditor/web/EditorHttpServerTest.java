@@ -43,7 +43,8 @@ class EditorHttpServerTest {
                             Map.of("X-File-Hash", "abc"),
                             (request.method() + " " + request.path() + " " + request.optionalQuery("path") + " "
                                     + request.bodyText()).getBytes(StandardCharsets.UTF_8)));
-                });
+                }, (namespace, path) -> CompletableFuture.completedFuture(
+                        namespace.equals("minecraft") && path.equals("stone") ? new byte[] {1, 2, 3} : null));
     }
 
     @AfterEach
@@ -121,6 +122,17 @@ class EditorHttpServerTest {
         assertTrue(fresh.toLowerCase().contains("cache-control: no-cache"), fresh);
         String again = request("GET", "/api/dump/meta", local(), token, "", "If-None-Match: \"v1\"\r\n");
         assertTrue(again.startsWith("HTTP/1.1 304"), again);
+    }
+
+    @Test
+    void iconsNeedNoTokenButAValidHostAndName() throws IOException {
+        String icon = request("GET", "/icons/item/minecraft/stone.png", local(), null, "");
+        assertTrue(icon.startsWith("HTTP/1.1 200"), icon);
+        assertTrue(icon.toLowerCase().contains("content-type: image/png"), icon);
+        assertTrue(request("GET", "/icons/item/minecraft/dirt.png", local(), null, "").startsWith("HTTP/1.1 404"));
+        assertTrue(request("GET", "/icons/item/minecraft/../../x.png", local(), null, "").startsWith("HTTP/1.1 404"));
+        assertTrue(request("GET", "/icons/item/Minecraft/Stone.png", local(), null, "").startsWith("HTTP/1.1 404"));
+        assertTrue(request("GET", "/icons/item/minecraft/stone.png", "evil.example.org", null, "").startsWith("HTTP/1.1 403"));
     }
 
     @Test

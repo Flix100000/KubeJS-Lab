@@ -24,6 +24,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The web server behind the browser UI: serves the UI and hands API calls to a {@link Backend}.
@@ -46,9 +48,20 @@ public final class EditorHttpServer {
         CompletableFuture<ApiResponse> handle(ApiRequest request, Identity who);
     }
 
+    /** Pictures of items. Completes with PNG bytes, or null if there is no picture. */
+    public interface IconSource {
+        CompletableFuture<byte[]> item(String namespace, String path);
+    }
+
+    /** An item id as it may appear in an icon URL: lower case, no way out of the folder. */
+    private static final Pattern ICON = Pattern.compile(
+            "/icons/item/([a-z0-9_.-]+)/([a-z0-9_./-]+)\\.png");
+    private static final long ICON_TIMEOUT_SECONDS = 20;
+
     private final HttpServer http;
     private final ExecutorService executor;
     private final Backend backend;
+    private final IconSource icons;
     private final Set<String> hosts = new HashSet<>();
     private final SecureRandom random = new SecureRandom();
     /** A token is 256 random bits, so looking one up by value leaks nothing useful. */
@@ -59,8 +72,10 @@ public final class EditorHttpServer {
      * @param extraHosts host names (with port) the browser may use besides the bind address,
      *                   e.g. the public address of a server
      */
-    public EditorHttpServer(InetSocketAddress bind, Set<String> extraHosts, Backend backend) throws IOException {
+    public EditorHttpServer(InetSocketAddress bind, Set<String> extraHosts, Backend backend, IconSource icons)
+            throws IOException {
         this.backend = backend;
+        this.icons = icons;
         this.http = HttpServer.create(bind, 0);
         int port = http.getAddress().getPort();
         hosts.add(bind.getAddress().getHostAddress() + ":" + port);
@@ -74,6 +89,7 @@ public final class EditorHttpServer {
         });
         http.setExecutor(executor);
         http.createContext("/api/", this::handleApi);
+        http.createContext("/icons/", this::handleIcon);
         http.createContext("/", this::handleStatic);
         http.start();
         LOGGER.info("KubeJS Editor listening on {}", http.getAddress());
@@ -153,6 +169,34 @@ public final class EditorHttpServer {
                         : ApiResponse.text(502, String.valueOf(cause.getMessage())));
             } catch (TimeoutException e) {
                 send(exchange, ApiResponse.text(504, "The server did not answer in time"));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    /**
+     * Icons need no token: an image tag cannot send one, and pictures of items give nothing away.
+     * The host check still applies.
+     */
+    private void handleIcon(HttpExchange exchange) throws IOException {
+        try (exchange) {
+            try {
+                checkHost(exchange);
+                Matcher match = ICON.matcher(exchange.getRequestURI().getPath());
+                if (!match.matches() || match.group(2).contains("..") || icons == null) {
+                    throw new HttpError(404, "No such icon");
+                }
+                byte[] png = icons.item(match.group(1), match.group(2)).get(ICON_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                if (png == null) {
+                    throw new HttpError(404, "No such icon");
+                }
+                // Items do not change while the game runs; an hour saves re-rendering on every page.
+                send(exchange, new ApiResponse(200, "image/png", Map.of("Cache-Control", "max-age=3600"), png));
+            } catch (HttpError e) {
+                send(exchange, ApiResponse.text(e.status, e.getMessage()));
+            } catch (ExecutionException | TimeoutException e) {
+                send(exchange, ApiResponse.text(404, "No such icon"));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }

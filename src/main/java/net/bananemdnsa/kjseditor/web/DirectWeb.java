@@ -39,7 +39,7 @@ public final class DirectWeb {
                         ? ApiResponse.text(503, "The server is shutting down")
                         // Runs on the web thread: the API hands what needs the server thread over itself.
                         : api.handle(request, who, false));
-            });
+            }, new JarTextures());
             // A browser cannot open "every address"; on this machine localhost reaches it.
             String host = InetAddress.getByName(bind).isAnyLocalAddress() ? "localhost" : bind;
             base = publicUrl.isEmpty() ? "http://" + host + ":" + port : stripSlash(publicUrl);

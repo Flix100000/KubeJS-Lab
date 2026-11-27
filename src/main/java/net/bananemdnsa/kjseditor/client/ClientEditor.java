@@ -40,7 +40,7 @@ public final class ClientEditor {
                 // Loopback only: the browser runs on this machine. Port 0 picks a free one. IPv4 on
                 // purpose, since Minecraft makes Java prefer IPv6 and the link names 127.0.0.1.
                 web = new EditorHttpServer(new InetSocketAddress(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), 0),
-                        Set.of(), (request, who) -> ClientTunnel.send(request));
+                        Set.of(), (request, who) -> ClientTunnel.send(request), new IconRenderer());
                 // The server tells who asks from the connection; this token only guards the local port.
                 link = EditorHttpServer.link("http://127.0.0.1:" + web.port(),
                         web.issueToken(new EditorHttpServer.Identity(null, "local")));
