@@ -602,7 +602,7 @@
 
 <div class="app">
   <header>
-    <span class="brand">KubeJS Editor</span>
+    <span class="brand">KubeJS Lab</span>
     <span class="tabs" role="tablist">
       <button role="tab" class="tab" aria-selected={!inWiki} class:active={!inWiki} onclick={openEditor}>{t('tab.editor')}</button>
       <button role="tab" class="tab" aria-selected={inWiki} class:active={inWiki} disabled={!wikiAllowed} onclick={() => openWiki()}>{t('tab.wiki')}</button>

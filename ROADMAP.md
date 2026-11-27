@@ -1,6 +1,6 @@
-# KubeJS Editor – Roadmap
+# KubeJS Lab – Roadmap
 
-Working title, final name still open. Concept and all design decisions:
+Name: KubeJS Lab (mod id `kjseditor`). Concept and all design decisions:
 [concept doc](https://claude.ai/artifact/EsW4NR8JCWuoUUgH2tnas8).
 
 Side project: built in small steps over many sessions. Each milestone below is sized for one or
@@ -106,7 +106,8 @@ the maintainer decides, after the phases above.
   project differs by running in the browser, on dedicated servers with permissions and an audit
   log, with the generated wiki and the block editor.
 
-Release notes for later: "KubeJS Studio" is taken. Free on Modrinth as of 2026-11-27 (CurseForge
+Release notes for later: the name is **KubeJS Lab** (chosen 2026-11-27; free on Modrinth then).
+"KubeJS Studio" is taken. Free on Modrinth as of 2026-11-27 (CurseForge
 not checked): KubeJS Lens, KubeJS Workshop, KubeJS Atelier, KubeJS Codex, KubeJS Desk, KubeLens,
 Kubeworks, ScriptBench. The mod id stays `kjseditor` whatever the display name.
 

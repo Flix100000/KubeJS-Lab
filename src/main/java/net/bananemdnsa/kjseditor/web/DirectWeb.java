@@ -43,9 +43,9 @@ public final class DirectWeb {
             // A browser cannot open "every address"; on this machine localhost reaches it.
             String host = InetAddress.getByName(bind).isAnyLocalAddress() ? "localhost" : bind;
             base = publicUrl.isEmpty() ? "http://" + host + ":" + port : stripSlash(publicUrl);
-            KjsEditor.LOGGER.info("KubeJS Editor direct web port is open; get a link with /kjseditor web");
+            KjsEditor.LOGGER.info("KubeJS Lab direct web port is open; get a link with /kjseditor web");
         } catch (IOException | IllegalArgumentException e) {
-            KjsEditor.LOGGER.error("Could not open the KubeJS Editor direct web port on {}:{}", bind, port, e);
+            KjsEditor.LOGGER.error("Could not open the KubeJS Lab direct web port on {}:{}", bind, port, e);
             http = null;
         }
     }

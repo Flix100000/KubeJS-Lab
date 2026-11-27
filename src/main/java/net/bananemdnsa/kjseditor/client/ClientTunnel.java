@@ -33,7 +33,7 @@ public final class ClientTunnel {
     public static CompletableFuture<ApiResponse> send(ApiRequest request) {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
         if (connection == null || !connection.hasChannel(EditorNetwork.RequestChunk.TYPE)) {
-            return CompletableFuture.failedFuture(new HttpError(503, "Not connected to a server with the KubeJS Editor"));
+            return CompletableFuture.failedFuture(new HttpError(503, "Not connected to a server that has KubeJS Lab"));
         }
         int id = NEXT_ID.incrementAndGet();
         CompletableFuture<ApiResponse> answer = new CompletableFuture<>();
@@ -83,7 +83,7 @@ public final class ClientTunnel {
         if (answer != null) {
             answer.completeExceptionally(error);
         } else {
-            KjsEditor.LOGGER.debug("KubeJS Editor answer {} failed after its request gave up", id, error);
+            KjsEditor.LOGGER.debug("KubeJS Lab answer {} failed after its request gave up", id, error);
         }
     }
 }

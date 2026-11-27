@@ -41,7 +41,7 @@ public final class AuditLog {
             Files.writeString(file, line, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (IOException e) {
             // A missing log line must not undo or block the change itself, but it must not vanish.
-            LOGGER.error("Could not write the KubeJS Editor audit log: {}", line.trim(), e);
+            LOGGER.error("Could not write the KubeJS Lab audit log: {}", line.trim(), e);
         }
     }
 }
