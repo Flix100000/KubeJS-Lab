@@ -221,6 +221,10 @@ const en = {
   'snippet.tooltip': 'Add a line to an item\'s tooltip.',
   'snippet.tooltipOld': 'Add a line to an item\'s tooltip.',
   'snippet.recipeType': 'A {type} recipe, with sample values to change.',
+  'action.saveReload': 'Save & reload',
+  'problems.type.syntax': 'syntax',
+  'problems.stale': 'Reported before the last save: reload to see whether it still applies.',
+  'problems.staleMessage': 'Before the last save: {message}',
 };
 
 type Key = keyof typeof en;
@@ -446,6 +450,10 @@ const de: Record<Key, string> = {
   'snippet.tooltip': 'Eine Zeile zum Tooltip eines Items hinzufügen.',
   'snippet.tooltipOld': 'Eine Zeile zum Tooltip eines Items hinzufügen.',
   'snippet.recipeType': 'Ein {type}-Rezept mit Beispielwerten zum Anpassen.',
+  'action.saveReload': 'Speichern & neu laden',
+  'problems.type.syntax': 'syntax',
+  'problems.stale': 'Vor dem letzten Speichern gemeldet: Neu laden zeigt, ob es noch zutrifft.',
+  'problems.staleMessage': 'Vor dem letzten Speichern: {message}',
 };
 
 const LANG_KEY = 'kjseditor.lang';

@@ -44,6 +44,13 @@ class ScriptCheckTest {
     }
 
     @Test
+    void leavesOutRhinosSummaryOfItsOwnErrors() {
+        List<ScriptCheck.Problem> problems = errors("ServerEvents.recipes(event => {\n  event.remove({ output: 'x' \n})\n");
+        assertTrue(problems.stream().noneMatch(p -> p.message().startsWith("Compilation produced")), problems.toString());
+        assertFalse(problems.isEmpty());
+    }
+
+    @Test
     void reportsUnclosedStrings() {
         List<ScriptCheck.Problem> problems = errors("let a = 1;\nlet b = 'oops;\n");
         assertEquals(2, problems.get(0).line(), problems.toString());

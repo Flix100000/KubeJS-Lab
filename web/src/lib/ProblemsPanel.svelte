@@ -1,10 +1,20 @@
-<script lang="ts">
+<script lang="ts" module>
   import type { ScriptProblem } from './api';
+
+  /** A KubeJS finding, or one of Rhino's live syntax findings in an open file. */
+  export type PanelProblem = Omit<ScriptProblem, 'type'> & {
+    type: ScriptProblem['type'] | 'syntax';
+    /** Reported before the file was last saved, so it may be fixed already. */
+    stale?: boolean;
+  };
+</script>
+
+<script lang="ts">
   import { t } from './i18n.svelte';
 
   interface Props {
-    problems: ScriptProblem[];
-    onjump: (problem: ScriptProblem) => void;
+    problems: PanelProblem[];
+    onjump: (problem: PanelProblem) => void;
     onclose: () => void;
   }
 
@@ -23,7 +33,8 @@
     {/if}
     {#each problems as problem, i (i)}
       <li>
-        <button class="problem" disabled={!problem.path} onclick={() => onjump(problem)}>
+        <button class="problem" class:stale={problem.stale} disabled={!problem.path} onclick={() => onjump(problem)}
+          title={problem.stale ? t('problems.stale') : undefined}>
           <span class="severity {problem.severity}">{problem.severity === 'error' ? '●' : '▲'}</span>
           <span class="type">{t(`problems.type.${problem.type}` as const)}</span>
           <span class="where">
@@ -84,6 +95,9 @@
     background: none;
     border-radius: 0;
     text-align: left;
+  }
+  .problem.stale {
+    opacity: 0.55;
   }
   .problem:hover:not(:disabled) {
     background: var(--hover);

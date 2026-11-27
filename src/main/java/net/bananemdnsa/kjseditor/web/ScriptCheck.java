@@ -52,11 +52,11 @@ public final class ScriptCheck {
         try {
             new Parser(cx, env, reporter).parse(source, name, 1);
         } catch (RhinoException e) {
-            // The parser gives up after the first error it cannot recover from; that one is
-            // usually already reported, so it is only added if it is new.
-            Problem problem = new Problem("error", e.lineNumber(), e.columnNumber(), e.details());
-            if (problems.stream().noneMatch(p -> p.line() == problem.line() && p.message().equals(problem.message()))) {
-                problems.add(problem);
+            // After reporting its errors the parser throws once more, with a summary such as
+            // "Compilation produced 1 syntax error" at line 1. Only worth showing if nothing came
+            // before it.
+            if (problems.stream().noneMatch(p -> p.severity().equals("error"))) {
+                problems.add(new Problem("error", e.lineNumber(), e.columnNumber(), e.details()));
             }
         }
         return problems;

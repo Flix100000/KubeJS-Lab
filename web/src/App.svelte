@@ -36,7 +36,7 @@
   import { registerSnippets } from './lib/snippets';
   import { insertId, registerIdCompletion, stringAt } from './lib/ids';
   import Picker, { pickKindFor, type PickKind } from './lib/Picker.svelte';
-  import ProblemsPanel from './lib/ProblemsPanel.svelte';
+  import ProblemsPanel, { type PanelProblem } from './lib/ProblemsPanel.svelte';
   import TrashDialog from './lib/TrashDialog.svelte';
   import { formatTime, locale, t, toggleLang } from './lib/i18n.svelte';
   import { languageFor, monaco } from './lib/monaco';
@@ -104,6 +104,17 @@
   const inWiki = $derived(route.mode === 'wiki' && wikiAllowed);
   const readOnly = $derived(current !== null && !canWrite(me, current));
   let problems = $state<ScriptProblem[]>([]);
+  /** Files saved since KubeJS last reported: its findings there may no longer hold. */
+  const stale = new SvelteSet<string>();
+  /** Rhino's live findings per open script, shown next to KubeJS' own in the panel. */
+  const syntaxProblems = new SvelteMap<string, SyntaxProblem[]>();
+  const panelProblems = $derived<PanelProblem[]>([
+    ...[...syntaxProblems.entries()].flatMap(([path, found]) =>
+      found.map((p) => ({ type: 'syntax' as const, severity: p.severity, path, source: '', line: p.line, message: p.message, time: 0 })),
+    ),
+    ...problems.map((p) => ({ ...p, stale: p.path !== null && stale.has(p.path) })),
+  ]);
+  const panelErrors = $derived(panelProblems.filter((p) => p.severity === 'error' && !p.stale).length);
   let problemsOpen = $state(false);
   let reloading = $state(false);
   const errorCount = $derived(problems.filter((problem) => problem.severity === 'error').length);
@@ -144,7 +155,10 @@
         const line = Math.min(Math.max(item.line, 1), model.getLineCount());
         const column = item.column && item.column > 0 ? item.column : 1;
         return {
-          severity: item.severity === 'error' ? monaco.MarkerSeverity.Error : monaco.MarkerSeverity.Warning,
+          severity:
+            item.severity === 'error' ? monaco.MarkerSeverity.Error
+            : item.severity === 'info' ? monaco.MarkerSeverity.Info
+            : monaco.MarkerSeverity.Warning,
           message: item.message,
           startLineNumber: line,
           endLineNumber: line,
@@ -157,9 +171,31 @@
 
   /** KubeJS' own findings from the last load, on every open file they belong to. */
   function showProblemMarkers() {
-    for (const [path, file] of openFiles) {
-      setMarkers(file.model, 'kubejs', problems.filter((problem) => problem.path === path && problem.line > 0));
-    }
+    for (const path of openFiles.keys()) showProblemMarkersFor(path);
+  }
+
+  /** After a save, the file's findings are from an older version: shown faintly, marked as such. */
+  function showProblemMarkersFor(path: string) {
+    const file = openFiles.get(path);
+    if (!file) return;
+    const outdated = stale.has(path);
+    setMarkers(
+      file.model,
+      'kubejs',
+      problems
+        .filter((problem) => problem.path === path && problem.line > 0)
+        .map((problem) => ({
+          ...problem,
+          severity: outdated ? 'info' : problem.severity,
+          message: outdated ? t('problems.staleMessage', { message: problem.message }) : problem.message,
+        })),
+    );
+  }
+
+  function setSyntax(path: string, model: monaco.editor.ITextModel, found: SyntaxProblem[]) {
+    setMarkers(model, 'syntax', found);
+    if (found.length > 0) syntaxProblems.set(path, found);
+    else syntaxProblems.delete(path);
   }
 
   function scheduleSyntaxCheck(path: string, model: monaco.editor.ITextModel) {
@@ -171,7 +207,7 @@
         syntaxTimers.delete(path);
         if (model.isDisposed()) return;
         try {
-          setMarkers(model, 'syntax', await checkScript(path, model.getValue()));
+          setSyntax(path, model, await checkScript(path, model.getValue()));
         } catch {
           // Only a hint while typing. A game that is gone is reported by the disk check already.
         }
@@ -182,6 +218,7 @@
   async function loadProblems() {
     try {
       problems = await listProblems();
+      stale.clear();
       showProblemMarkers();
       if (errorCount > 0) problemsOpen = true;
     } catch (error) {
@@ -190,7 +227,7 @@
   }
 
   /** Opens the script a problem points at and puts the cursor on its line. */
-  async function jumpTo(problem: ScriptProblem) {
+  async function jumpTo(problem: { path: string | null; line: number }) {
     if (!problem.path) return;
     historyOpen = false;
     await openFile(problem.path);
@@ -389,6 +426,10 @@
       file.savedVersion = version;
       if (file.model.getAlternativeVersionId() === version) dirty.delete(path);
       conflicts.delete(path);
+      if (problems.some((problem) => problem.path === path)) {
+        stale.add(path);
+        showProblemMarkersFor(path);
+      }
       status = { error: false, text: t('status.saved', { path }) };
       return true;
     } catch (error) {
@@ -412,7 +453,7 @@
     if (!path.endsWith('.js')) return undefined;
     try {
       const found = await checkScript(path, text);
-      setMarkers(model, 'syntax', found);
+      setSyntax(path, model, found);
       return found.find((problem) => problem.severity === 'error');
     } catch {
       return undefined;
@@ -550,6 +591,7 @@
     status = { error: false, text: t('status.reloading') };
     try {
       problems = await reload();
+      stale.clear();
       showProblemMarkers();
       const warnings = problems.length - errorCount;
       status = {
@@ -564,6 +606,17 @@
     }
   }
 
+  /** Whether reloading picks up this file: server scripts and data load with /reload. */
+  const reloadable = (path: string | null) =>
+    path !== null && /^(server_scripts|data)\//i.test(path) && me?.reload === true;
+
+  /** The check loop in one step: save, reload, see what KubeJS says. */
+  async function saveAndReload() {
+    if (!reloadable(current)) return;
+    if (dirty.has(current!) && !(await save())) return;
+    await reloadScripts();
+  }
+
   onMount(() => {
     editor = monaco.editor.create(container, {
       model: null,
@@ -576,6 +629,7 @@
       quickSuggestions: { other: true, comments: false, strings: true },
     });
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, save);
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyS, saveAndReload);
     // Ctrl+Alt+I: Ctrl+Shift+I would open the browser's developer tools instead.
     editor.addAction({
       id: 'kjseditor.insertId',
@@ -666,14 +720,17 @@
       <button onclick={save} disabled={!current || busy || readOnly || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
       <button class:active={historyOpen} onclick={() => (historyOpen = !historyOpen)} disabled={!current}>{t('action.history')}</button>
     {/if}
+    {#if !inWiki && reloadable(current)}
+      <button onclick={saveAndReload} disabled={reloading || busy} title="Ctrl+Shift+S">{t('action.saveReload')}</button>
+    {/if}
     <button onclick={reloadScripts} disabled={reloading || !me?.reload}>{reloading ? t('action.reloading') : t('action.reload')}</button>
     <button
       class="quiet"
-      class:has-errors={errorCount > 0}
+      class:has-errors={panelErrors > 0}
       class:active={problemsOpen}
       onclick={() => (problemsOpen = !problemsOpen)}
     >
-      {t('action.problems', { count: String(problems.length) })}
+      {t('action.problems', { count: String(panelProblems.length) })}
     </button>
     <button class="quiet" onclick={toggleLang}>{t('lang.switch')}</button>
   </header>
@@ -738,7 +795,7 @@
   </main>
 
   {#if problemsOpen}
-    <ProblemsPanel {problems} onjump={jumpTo} onclose={() => (problemsOpen = false)} />
+    <ProblemsPanel problems={panelProblems} onjump={jumpTo} onclose={() => (problemsOpen = false)} />
   {/if}
 
   <footer class:error={status?.error}>{status?.text ?? ''}</footer>
