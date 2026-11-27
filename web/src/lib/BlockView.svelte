@@ -19,15 +19,29 @@
     pick: (kind: PickKind) => Promise<Pick | null>;
     /** Ctrl+S, also while the blocks have the focus. */
     onsave: () => void;
+    /** Ctrl+Alt+I, like in the code. */
+    onpickid: () => void;
     onerror: (error: unknown) => void;
   }
 
-  let { path, model, ask, pick, onsave, onerror }: Props = $props();
+  let { path, model, ask, pick, onsave, onpickid, onerror }: Props = $props();
+
+  /** The picker tab for "insert id", or null if it would add a new id block. */
+  export function idKind(): PickKind | null {
+    return blocks?.idKind() ?? null;
+  }
+
+  export function insertId(chosen: Pick) {
+    blocks?.insertId(chosen);
+  }
 
   function onkeydown(event: KeyboardEvent) {
     if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 's') {
       event.preventDefault();
       onsave();
+    } else if ((event.ctrlKey || event.metaKey) && event.altKey && event.key.toLowerCase() === 'i') {
+      event.preventDefault();
+      onpickid();
     }
   }
 
@@ -53,7 +67,10 @@
       listener = model.onDidChangeContent(() => {
         if (!writing) blocks?.load(model.getValue());
       });
-      observer = new ResizeObserver(() => blocks?.resize());
+      // A hidden view (wiki open) has no size; resizing to nothing would move the canvas.
+      observer = new ResizeObserver(() => {
+        if (host.clientWidth > 0 && host.clientHeight > 0) blocks?.resize();
+      });
       observer.observe(host);
     } catch (error) {
       onerror(error);

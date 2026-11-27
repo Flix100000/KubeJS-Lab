@@ -91,6 +91,7 @@
   let asideView = $state<'files' | 'search'>('files');
   /** Open scripts shown as blocks, with the code beside them. */
   const blockFiles = new SvelteSet<string>();
+  let blockView = $state<BlockView>();
   const showBlocks = $derived(current !== null && blockFiles.has(current) && openFiles.has(current));
   const canShowBlocks = (path: string | null) => path !== null && path.endsWith('.js');
   function toggleBlocks() {
@@ -103,7 +104,15 @@
 
   /** Opens the picker on the list that fits where the cursor is, e.g. blocks in BlockEvents.broken(''). */
   async function openPicker() {
-    if (!editor || readOnly) return;
+    if (readOnly) return;
+    // In the block view the id goes into the selected id block, not into the code beside it.
+    if (showBlocks && blockView) {
+      const view = blockView;
+      const pick = await pickFor(view.idKind() ?? 'item');
+      if (pick) view.insertId(pick);
+      return;
+    }
+    if (!editor) return;
     const model = editor.getModel();
     const position = editor.getPosition();
     let kind = null;
@@ -886,11 +895,13 @@
     {#if showBlocks && current}
       {#key current}
         <BlockView
+          bind:this={blockView}
           path={current}
           model={openFiles.get(current)!.model}
           ask={(message, value) => ask({ title: t('blocks.dialog.title'), message, value, confirmLabel: t('blocks.dialog.ok') })}
           pick={pickFor}
           onsave={save}
+          onpickid={openPicker}
           onerror={showError}
         />
       {/key}

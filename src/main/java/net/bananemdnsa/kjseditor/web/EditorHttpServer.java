@@ -279,6 +279,10 @@ public final class EditorHttpServer {
             case "ttf" -> "font/ttf";
             case "woff2" -> "font/woff2";
             case "png" -> "image/png";
+            // Blockly's media: pictures, cursors and (unused, sounds are off) click sounds.
+            case "gif" -> "image/gif";
+            case "cur" -> "image/x-icon";
+            case "mp3" -> "audio/mpeg";
             default -> "application/octet-stream";
         };
     }

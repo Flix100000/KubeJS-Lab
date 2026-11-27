@@ -11,7 +11,8 @@ import * as En from 'blockly/msg/en';
 import * as De from 'blockly/msg/de';
 import { FieldMultilineInput, registerFieldMultilineInput } from '@blockly/field-multilineinput';
 import { t } from '../i18n.svelte';
-import { apiCategories, defineApiBlocks, registerApiCallbacks, type ApiContext } from './api';
+import { apiCategories, defineApiBlocks, ID, registerApiCallbacks, type ApiContext, type StatefulBlock } from './api';
+import type { Pick, PickKind } from '../Picker.svelte';
 import { codeToBlocks, plainCode } from './fromCode';
 import { CODE, CODE_VALUE } from './names';
 
@@ -169,6 +170,13 @@ export interface BlockEditor {
   code(): string;
   /** Rebuilds the toolbox and block texts after a language switch. */
   relabel(lang: 'en' | 'de'): void;
+  /**
+   * Chooses what "insert id" fills (call it before opening the picker): returns the picker tab
+   * for it, or null if a new id block will be added.
+   */
+  idKind(): PickKind | null;
+  /** Puts a picked id into the id or text block last selected, or adds an id block. */
+  insertId(pick: Pick): void;
   resize(): void;
   dispose(): void;
 }
@@ -199,19 +207,65 @@ export function createBlockEditor(
   let disposed = false;
   /** The code the blocks stand for right now; the file follows it only when it changes. */
   let shown = '';
+  /**
+   * The block "insert id" fills. Clicking the toolbar button takes the selection away from the
+   * block first, so a block deselected a moment ago still counts.
+   */
+  let idBlock: Blockly.Block | null = null;
+  let deselectedAt = 0;
+  let selectedAt = 0;
+  const STILL_SELECTED_MS = 3000;
+  /** The block chosen when the picker opened. */
+  let pending: Blockly.Block | null = null;
+
+  /** An id or text block, or the first empty id socket of a block. */
+  function idTargetOf(block: Blockly.Block): Blockly.Block | null {
+    if (block.type === ID || block.type === 'text') return block;
+    for (const input of block.inputList) {
+      const target = input.connection?.targetBlock();
+      if (target?.type === ID && !target.getFieldValue('ID')) return target;
+    }
+    return null;
+  }
+
+  function currentIdBlock(): Blockly.Block | null {
+    const selected = Blockly.getSelected();
+    if (selected instanceof Blockly.Block && selected.workspace === workspace) {
+      const target = idTargetOf(selected);
+      if (target) return target;
+    }
+    if (!idBlock || idBlock.isDisposed() || idBlock.workspace !== workspace) return null;
+    if (deselectedAt && Date.now() - deselectedAt > STILL_SELECTED_MS) return null;
+    return idBlock;
+  }
 
   function inject() {
     const ws = Blockly.inject(host, {
       toolbox: toolbox(api),
       theme: theme(),
       renderer: 'thrasos',
+      // Shipped with the editor (see vite.config.ts), never fetched from the internet.
+      media: 'blockly-media/',
       trashcan: true,
       sounds: false,
       move: { scrollbars: true, drag: true, wheel: true },
-      zoom: { controls: true, wheel: false, pinch: true, startScale: 0.9 },
+      // Wheel scrolls, Ctrl+wheel (and a trackpad pinch) zooms, dragging the empty canvas moves it.
+      zoom: { controls: true, wheel: true, pinch: true, startScale: 0.9, minScale: 0.3, maxScale: 2, scaleSpeed: 1.05 },
       grid: { spacing: 24, length: 2, colour: '#2b2b2b', snap: true },
     });
     ws.addChangeListener((event) => {
+      if (event.type === Blockly.Events.SELECTED) {
+        const id = (event as Blockly.Events.Selected).newElementId;
+        const block = id ? ws.getBlockById(id) : null;
+        if (block) {
+          idBlock = idTargetOf(block);
+          selectedAt = Date.now();
+          deselectedAt = 0;
+        } else if (Date.now() - selectedAt > 500) {
+          // Editing a field deselects its block right after selecting it; that one does not count.
+          deselectedAt = Date.now();
+        }
+      }
       if (loading || event.isUiEvent) return;
       // Events that change nothing in the code (a note resized, a block re-rendered after
       // loading) must not touch the file: only a real change marks it as unsaved.
@@ -262,6 +316,30 @@ export function createBlockEditor(
       workspace.dispose();
       workspace = inject();
       void load('', saved);
+    },
+    idKind() {
+      // Taken now: picking may take longer than the block counts as still selected.
+      const block = (pending = currentIdBlock());
+      if (!block) return null;
+      return block.type === ID ? ((block as StatefulBlock<{ kind: PickKind }>).kjs?.kind ?? 'item') : 'item';
+    },
+    insertId(pick) {
+      const value = pick.prefix + pick.id;
+      const block = pending && !pending.isDisposed() ? pending : null;
+      pending = null;
+      if (block) {
+        block.setFieldValue(value, block.type === ID ? 'ID' : 'TEXT');
+        return;
+      }
+      // Nothing to fill: a new id block where the view is, ready to be plugged in.
+      const view = workspace.getMetricsManager().getViewMetrics(true);
+      const added = Blockly.serialization.blocks.append(
+        { type: ID, extraState: { kind: 'item' }, fields: { ID: value }, x: view.left + 40, y: view.top + 40 },
+        workspace,
+      );
+      idBlock = added;
+      deselectedAt = 0;
+      Blockly.common.setSelected(added as Blockly.BlockSvg);
     },
     resize: () => Blockly.svgResize(workspace),
     dispose: () => {

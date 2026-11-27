@@ -239,7 +239,7 @@ export const recipeCalls = () =>
     return out;
   });
 
-async function recipeBlocks(): Promise<object[]> {
+async function recipeBlocks(receiver: Blockly.serialization.blocks.State): Promise<object[]> {
   const out: object[] = [];
   let mod = '';
   for (const [key, state] of await recipeCalls()) {
@@ -248,7 +248,7 @@ async function recipeBlocks(): Promise<object[]> {
       mod = namespace;
       out.push({ kind: 'label', text: t('blocks.recipes', { mod }) });
     }
-    out.push(...callBlocks([state], { type: EVENT_VAR }));
+    out.push(...callBlocks([state], receiver));
   }
   return out;
 }
@@ -312,7 +312,9 @@ function defineCall() {
         this.setNextStatement(true);
       }
       this.appendValueInput('OBJ');
-      const head = this.appendDummyInput('HEAD').appendField(`.${state.name}`);
+      // A getter reads as the property the code uses: `.player`, not `.getPlayer`.
+      const asProperty = state.property && state.overloads.length === 1 && state.overloads[0].params.length === 0;
+      const head = this.appendDummyInput('HEAD').appendField(`.${asProperty ? state.property : state.name}`);
       if (state.overloads.length > 1) {
         const options = state.overloads.map((o, i): [string, string] => [
           `(${o.params.map((p) => shortType(p.type)).join(', ')})`,
@@ -549,17 +551,22 @@ export function registerApiCallbacks(workspace: Blockly.WorkspaceSvg, ctx: ApiCo
   }
 
   workspace.registerToolboxCategoryCallback(EVENT_METHODS, (ws) => {
-    const classes = new Map<string, string>();
+    // One section per event class and parameter name: a script may call it `e` instead of `event`.
+    const sections = new Map<string, { eventClass: string; param: string; label: string }>();
     for (const block of ws.getBlocksByType(EVENT, false) as StatefulBlock<EventState>[]) {
       const state = block.kjs;
-      if (state?.eventClass && !classes.has(state.eventClass)) classes.set(state.eventClass, `${state.group}.${state.name}`);
+      if (!state?.eventClass) continue;
+      const param = state.param ?? 'event';
+      const key = `${state.eventClass} ${param}`;
+      if (!sections.has(key)) sections.set(key, { eventClass: state.eventClass, param, label: `${state.group}.${state.name}` });
     }
-    if (classes.size === 0) return [{ kind: 'label', text: t('blocks.methods.none') }];
-    return [...classes.entries()].flatMap(([eventClass, label]) =>
-      cached(eventClass, async () => {
+    if (sections.size === 0) return [{ kind: 'label', text: t('blocks.methods.none') }];
+    return [...sections.entries()].flatMap(([key, { eventClass, param, label }]) =>
+      cached(key, async () => {
+        const receiver = param === 'event' ? { type: EVENT_VAR } : { type: EVENT_VAR, extraState: { name: param } };
         const calls = await eventCalls(eventClass);
-        const recipes = /RecipesKubeEvent$/.test(eventClass) ? await recipeBlocks() : [];
-        return [{ kind: 'label', text: label }, ...callBlocks(calls.values(), { type: EVENT_VAR }), ...recipes];
+        const recipes = /RecipesKubeEvent$/.test(eventClass) ? await recipeBlocks(receiver) : [];
+        return [{ kind: 'label', text: label }, ...callBlocks(calls.values(), receiver), ...recipes];
       }),
     ) as Blockly.utils.toolbox.FlyoutItemInfoArray;
   });
