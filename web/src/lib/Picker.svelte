@@ -30,7 +30,7 @@
   import { itemIcon } from './api';
   import { t } from './i18n.svelte';
   import { matches as matchesQuery, parseQuery, type Searchable } from './pickerSearch';
-  import { loadDataIds, loadRecipeIds, loadRegistries, loadRegistry, type RegistryInfo } from './wiki/data';
+  import { loadDataIds, loadRecipeIds, loadRegistries, loadRegistry, type RegistryInfo, type StateProperty } from './wiki/data';
 
   interface Props {
     initial?: PickKind;
@@ -47,6 +47,8 @@
     detail?: string;
     /** For recipes: one picture per ingredient, to show what it is made of. */
     inputs?: (string | undefined)[];
+    /** For blocks: the state properties, for `minecraft:oak_log[axis=y]`. */
+    states?: StateProperty[];
   }
 
   const namespace = (id: string) => (id.includes(':') ? id.split(':')[0] : 'minecraft');
@@ -131,7 +133,7 @@
       };
     }
     const contents = await loadRegistry(which === 'other' ? other : REGISTRY[which]);
-    return { rows: contents.entries.map((e) => row(e.id, { name: e.name, icon: e.icon })), tags: indexOf(contents) };
+    return { rows: contents.entries.map((e) => row(e.id, { name: e.name, icon: e.icon, states: e.states })), tags: indexOf(contents) };
   }
 
   /** Recipes show what they make and from what, and are found by their result too. */
@@ -203,8 +205,46 @@
     if (row) onpick({ id: row.id, prefix });
   }
 
+  /** The block whose state is being chosen, and the values set so far (unset ones are not written). */
+  let stateOf = $state<Row | null>(null);
+  let stateValues = $state<Record<string, string>>({});
+  let stateDialog: HTMLDivElement | undefined = $state();
+  const canChooseState = (r: Row | undefined) => kind === 'block' && !!r?.states?.length;
+  function openState(r: Row | undefined) {
+    if (!r || !canChooseState(r)) return;
+    stateOf = r;
+    stateValues = {};
+    queueMicrotask(() => stateDialog?.querySelector<HTMLElement>('.properties button, .properties select')?.focus());
+  }
+  function closeState() {
+    stateOf = null;
+    queueMicrotask(() => input?.focus());
+  }
+  const stateText = $derived.by(() => {
+    if (!stateOf) return '';
+    const set = (stateOf.states ?? []).filter((p) => stateValues[p.name]).map((p) => `${p.name}=${stateValues[p.name]}`);
+    return set.length ? `${stateOf.id}[${set.join(',')}]` : stateOf.id;
+  });
+  function toggleValue(property: string, value: string) {
+    stateValues[property] = stateValues[property] === value ? '' : value;
+  }
+  const insertState = () => onpick({ id: stateText, prefix: '' });
+
   function keydown(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
+    if (stateOf) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeState();
+      } else if (event.key === 'Enter' && !(event.target instanceof HTMLButtonElement)) {
+        event.preventDefault();
+        insertState();
+      }
+      return;
+    }
+    if (event.key === 'ArrowRight' && event.target === input && input?.selectionStart === query.length && canChooseState(shown[active])) {
+      event.preventDefault();
+      openState(shown[active]);
+    } else if (event.key === 'Escape') {
       event.preventDefault();
       onclose();
     } else if (event.key === 'ArrowDown') {
@@ -263,14 +303,48 @@
       {/if}
     </div>
 
-    {#if loading && rows.length === 0}
+    {#if stateOf}
+      <div class="state" bind:this={stateDialog}>
+        <div class="state-head">
+          <button type="button" class="quiet small" onclick={closeState}>← {t('picker.state.back')}</button>
+          {#if stateOf.icon}<img src={itemIcon(stateOf.icon)} alt="" width="32" height="32" />{/if}
+          <span class="id">{stateOf.id}</span>
+          {#if stateOf.name}<span class="name">{stateOf.name}</span>{/if}
+        </div>
+        <div class="properties">
+          {#each stateOf.states ?? [] as property (property.name)}
+            <div class="property">
+              <span class="pname">{property.name}</span>
+              {#if property.values.length <= 6}
+                <span class="values">
+                  {#each property.values as value (value)}
+                    <button type="button" class="value" class:on={stateValues[property.name] === value} class:default={value === property.defaultValue} aria-pressed={stateValues[property.name] === value} onclick={() => toggleValue(property.name, value)}>{value}</button>
+                  {/each}
+                </span>
+              {:else}
+                <select class="state-select" bind:value={stateValues[property.name]} aria-label={property.name}>
+                  <option value="">{t('picker.state.unset')}</option>
+                  {#each property.values as value (value)}<option {value}>{value}</option>{/each}
+                </select>
+              {/if}
+              <span class="muted inline">{t('picker.state.default', { value: property.defaultValue })}</span>
+            </div>
+          {/each}
+        </div>
+        <pre class="state-preview">{stateText}</pre>
+        <div class="state-buttons">
+          <button type="button" onclick={insertState}>{t('picker.state.insert')}</button>
+        </div>
+      </div>
+      <p class="hint">{t('picker.state.hint')}</p>
+    {:else if loading && rows.length === 0}
       <p class="muted">{t('picker.loading')}</p>
     {:else if failed}
       <p class="muted">{t('picker.failed')}</p>
     {:else}
       <ul bind:this={list} class="rows" role="listbox" aria-label={t('picker.title')}>
         {#each shown as row, i (row.id)}
-          <li role="option" aria-selected={i === active}>
+          <li role="option" aria-selected={i === active} class="option">
             <button class="row" class:active={i === active} onclick={() => choose(row)} onmousemove={() => (active = i)}>
               {#if row.icon}
                 <img src={itemIcon(row.icon)} alt="" width="32" height="32" loading="lazy" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />
@@ -288,6 +362,9 @@
               {/if}
               {#if row.detail}<span class="detail">{row.detail}</span>{/if}
             </button>
+            {#if canChooseState(row)}
+              <button type="button" class="state-open" class:active={i === active} title={t('picker.state.open', { count: String(row.states?.length ?? 0) })} aria-label={t('picker.state.open', { count: String(row.states?.length ?? 0) })} onclick={() => openState(row)} onmousemove={() => (active = i)}>[{row.states?.length}]</button>
+            {/if}
           </li>
         {:else}
           <li class="muted">{t('picker.none')}</li>
@@ -296,8 +373,8 @@
       {#if matches.length > LIMIT}
         <p class="muted">{t('picker.more', { count: String(matches.length - LIMIT) })}</p>
       {/if}
+      <p class="hint">{t('picker.hint')}{kind === 'block' ? ` ${t('picker.state.hintList')}` : ''}</p>
     {/if}
-    <p class="hint">{t('picker.hint')}</p>
   </div>
 </div>
 
@@ -409,6 +486,99 @@
     background: none;
     border-radius: 4px;
     text-align: left;
+  }
+  .option {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .state-open {
+    flex: none;
+    padding: 2px 6px;
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 11px;
+    background: none;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .state-open.active,
+  .state-open:hover {
+    color: var(--text);
+    border-color: var(--accent);
+  }
+  .state {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+    overflow: auto;
+  }
+  .state-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .small {
+    padding: 2px 8px;
+  }
+  .properties {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .property {
+    display: grid;
+    grid-template-columns: 120px 1fr auto;
+    align-items: center;
+    gap: 8px;
+  }
+  .pname {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-weight: 600;
+  }
+  .values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .value {
+    padding: 2px 8px;
+    background: none;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 12px;
+  }
+  .value.default {
+    border-style: dashed;
+  }
+  .value.on {
+    color: var(--text);
+    border: 1px solid var(--accent);
+    background: #0e639c55;
+  }
+  .state-select {
+    flex: none;
+    justify-self: start;
+    min-width: 120px;
+  }
+  .muted.inline {
+    margin: 0;
+  }
+  .state-preview {
+    margin: 0;
+    padding: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .state-buttons {
+    display: flex;
+    justify-content: flex-end;
   }
   .row.active {
     background: var(--selected);

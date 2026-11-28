@@ -24,6 +24,8 @@ import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.material.Fluid;
 
 import java.util.ArrayList;
@@ -47,9 +49,14 @@ public final class RegistryDump {
 
     /**
      * @param name a display name, where the game has one in the server's language
-     * @param icon the item that shows this entry, e.g. a fluid's bucket; null if there is none
+     * @param icon   the item that shows this entry, e.g. a fluid's bucket; null if there is none
+     * @param states a block's state properties, for {@code minecraft:oak_log[axis=y]}; null elsewhere
      */
-    public record Entry(String id, String name, String icon) {
+    public record Entry(String id, String name, String icon, List<StateProperty> states) {
+    }
+
+    /** A block state property with every value it takes and the one the block is placed with. */
+    public record StateProperty(String name, List<String> values, String defaultValue) {
     }
 
     public record Tag(String id, List<String> values) {
@@ -147,7 +154,7 @@ public final class RegistryDump {
         List<Entry> entries = new ArrayList<>();
         for (var entry : registry.entrySet()) {
             T value = entry.getValue();
-            entries.add(new Entry(entry.getKey().location().toString(), name(value), icon(value)));
+            entries.add(new Entry(entry.getKey().location().toString(), name(value), icon(value), states(value)));
         }
         entries.sort(Comparator.comparing(Entry::id));
 
@@ -200,6 +207,23 @@ public final class RegistryDump {
             list.sort(Comparator.comparing(RecipeId::id));
             return new RecipeIds(list);
         }).get(30, TimeUnit.SECONDS);
+    }
+
+    private static List<StateProperty> states(Object value) {
+        if (!(value instanceof Block block)) {
+            return null;
+        }
+        BlockState state = block.defaultBlockState();
+        List<StateProperty> list = new ArrayList<>();
+        for (Property<?> property : block.getStateDefinition().getProperties()) {
+            list.add(stateProperty(property, state));
+        }
+        return list.isEmpty() ? null : list;
+    }
+
+    private static <T extends Comparable<T>> StateProperty stateProperty(Property<T> property, BlockState state) {
+        List<String> values = property.getPossibleValues().stream().map(property::getName).toList();
+        return new StateProperty(property.getName(), values, property.getName(state.getValue(property)));
     }
 
     /** Only where the game names things: items, blocks, entities. Null if no translation is known. */

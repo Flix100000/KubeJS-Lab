@@ -258,6 +258,8 @@ export async function getTypings(type: 'startup' | 'server' | 'client'): Promise
 
 /** Where the picture of an item is; works in an img tag, no token needed. */
 export function itemIcon(id: string): string {
+  // A block state (`minecraft:oak_log[axis=x]`) shows its block.
+  id = id.replace(/\[.*$/, '');
   const [namespace, path] = id.includes(':') ? id.split(':', 2) : ['minecraft', id];
   return `/icons/item/${namespace}/${path}.png`;
 }

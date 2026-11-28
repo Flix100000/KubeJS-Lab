@@ -115,9 +115,24 @@ export interface RegistryInfo {
   tags: number;
 }
 
+/** A block state property: `axis` with x, y, z, placed as y. */
+export interface StateProperty {
+  name: string;
+  values: string[];
+  defaultValue: string;
+}
+
+export interface RegistryEntry {
+  id: string;
+  name?: string;
+  icon?: string;
+  /** Blocks only. */
+  states?: StateProperty[];
+}
+
 export interface RegistryContents {
   name: string;
-  entries: { id: string; name?: string; icon?: string }[];
+  entries: RegistryEntry[];
   tags: { id: string; values: string[] }[];
 }
 
