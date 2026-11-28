@@ -59,5 +59,11 @@ export function helpFor(keys: (string | null | undefined)[], info?: string, id?:
   return null;
 }
 
+/** The readable name for the first of these label keys that has one, or null. */
+export function labelFor(keys: string[]): string | null {
+  for (const key of keys) if (hasKey(key)) return t(key);
+  return null;
+}
+
 /** When a change made in a form shows in the game. */
 export type Effect = 'reload' | 'restart' | 'assets';

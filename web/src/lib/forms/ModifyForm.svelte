@@ -23,11 +23,12 @@
   import IdInput from '../recipes/IdInput.svelte';
   import ValueField from '../recipes/ValueField.svelte';
   import { isEmpty, type Value } from '../recipes/model';
-  import { helpFor } from '../help.svelte';
+  import { helpFor, labelFor } from '../help.svelte';
   import EffectNote from '../help/EffectNote.svelte';
   import HelpButton from '../help/HelpButton.svelte';
   import HelpText from '../help/HelpText.svelte';
   import HelpToggle from '../help/HelpToggle.svelte';
+  import FieldName from '../help/FieldName.svelte';
   import { emptyModifyValue, isModifySet, MODIFY_COMMON, MODIFY_EVENTS, writeModify, type ModifyCatalog, type ModifyField, type ModifyValue } from './modify';
 
   interface Props {
@@ -60,7 +61,9 @@
   const rest = $derived(fields.filter((f) => !common.includes(f)));
   const restShown = $derived.by(() => {
     const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
-    return rest.filter((f) => words.every((w) => f.name.toLowerCase().includes(w)) || isModifySet(values[f.name]));
+    // The readable name counts too, so "Härte" finds `destroySpeed`.
+    const text = (f: ModifyField) => `${f.name} ${labelFor([`label.prop.${f.method}`, `label.prop.${f.name}`]) ?? ''}`.toLowerCase();
+    return rest.filter((f) => words.every((w) => text(f).includes(w)) || isModifySet(values[f.name]));
   });
   const partly = (v: ModifyValue | undefined) => !!v && ('on' in v ? v.on : v.values.some((x) => !isEmpty(x)));
 
@@ -99,7 +102,7 @@
   {#if v}
     {@const help = fieldHelp(f)}
     <div class="field">
-      <span class="label" title={f.method}>{label(f)} <HelpButton entry={help} /></span>
+      <span class="label"><FieldName friendly={labelFor([`label.prop.${f.method}`, `label.prop.${f.name}`])} code={label(f)} /> <HelpButton entry={help} /></span>
       {#if 'on' in v}
         <input type="checkbox" bind:checked={v.on} />
       {:else}
@@ -107,6 +110,7 @@
           {#each f.params as p, i (i)}
             <span class="param" title={p.name}>
               <ValueField widget={p.widget} bind:value={(v.values as Value[])[i]} {pick} enums={catalog.enums} />
+              {#if f.params.length > 1 && p.name}<span class="param-name">{labelFor([`label.param.${p.name}`]) ?? p.name}</span>{/if}
             </span>
           {/each}
         </span>
@@ -182,6 +186,12 @@
 </div>
 
 <style>
+  .param-name {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    padding-left: 2px;
+  }
   .backdrop {
     position: fixed;
     inset: 0;
@@ -280,6 +290,7 @@
   }
   .param {
     display: flex;
+    flex-direction: column;
     flex: 1;
     min-width: 0;
   }

@@ -23,11 +23,12 @@
   import ValueField from '../recipes/ValueField.svelte';
   import { isEmpty, type Value } from '../recipes/model';
   import { builderType, type BuilderCatalog } from './catalog';
-  import { helpFor } from '../help.svelte';
+  import { helpFor, labelFor } from '../help.svelte';
   import EffectNote from '../help/EffectNote.svelte';
   import HelpButton from '../help/HelpButton.svelte';
   import HelpText from '../help/HelpText.svelte';
   import HelpToggle from '../help/HelpToggle.svelte';
+  import FieldName from '../help/FieldName.svelte';
   import { COMMON, emptyFieldValue, registryId, writeBuilder, type Field, type FieldValue } from './model';
 
   interface Props {
@@ -81,7 +82,9 @@
   const restShown = $derived.by(() => {
     const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
     // Fields with a value always show, so nothing set is hidden.
-    return rest.filter((f) => words.every((w) => f.name.toLowerCase().includes(w)) || isSetValue(values[f.name]));
+    // The readable name counts too, so "Härte" finds `hardness`.
+    const text = (f: Field) => `${f.name} ${labelFor([`label.prop.${f.name}`]) ?? ''}`.toLowerCase();
+    return rest.filter((f) => words.every((w) => text(f).includes(w)) || isSetValue(values[f.name]));
   });
   const isSetValue = (v: FieldValue | undefined) =>
     !!v && (v.kind === 'flag' ? v.state !== '' : v.kind === 'choice' ? v.option !== '' : v.values.some((x) => !isEmpty(x)));
@@ -119,7 +122,7 @@
 {#snippet field(f: Field)}
   {@const help = fieldHelp(f)}
   <div class="field">
-    <span class="label">{f.kind === 'choice' ? t('builder.form.sound') : f.name} <HelpButton entry={help} /></span>
+    <span class="label"><FieldName friendly={labelFor([`label.prop.${f.name}`])} code={f.kind === 'choice' ? '…SoundType()' : f.name} /> <HelpButton entry={help} /></span>
     {#if f.kind === 'flag' && values[f.name]?.kind === 'flag'}
       {@const v = values[f.name] as { kind: 'flag'; state: '' | 'on' | 'off' }}
       {#if f.withBoolean}
@@ -143,6 +146,7 @@
         {#each f.params as param, i (i)}
           <span class="param" title={param.name}>
             <ValueField widget={param.widget} bind:value={v.values[i]} {pick} enums={catalog.enums} />
+            {#if f.params.length > 1 && param.name}<span class="param-name">{labelFor([`label.param.${param.name}`]) ?? param.name}</span>{/if}
           </span>
         {/each}
       </span>
@@ -220,6 +224,12 @@
 </div>
 
 <style>
+  .param-name {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    padding-left: 2px;
+  }
   .backdrop {
     position: fixed;
     inset: 0;
@@ -326,6 +336,7 @@
   }
   .param {
     display: flex;
+    flex-direction: column;
     flex: 1;
     min-width: 0;
   }

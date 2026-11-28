@@ -21,11 +21,12 @@
   import type { RecipeType } from '../wiki/data';
   import type { RecipeCatalog } from './catalog';
   import ValueField from './ValueField.svelte';
-  import { help, helpFor } from '../help.svelte';
+  import { help, helpFor, labelFor } from '../help.svelte';
   import EffectNote from '../help/EffectNote.svelte';
   import HelpButton from '../help/HelpButton.svelte';
   import HelpText from '../help/HelpText.svelte';
   import HelpToggle from '../help/HelpToggle.svelte';
+  import FieldName from '../help/FieldName.svelte';
   import { emptyValue, gridFrom, gridToValues, hasGrid, newCall, writeCall, type Grid } from './model';
 
   interface Props {
@@ -120,6 +121,9 @@
 
   /** The type's own help, or the one shared by the special recipes. */
   const typeHelpKeys = (id: string) => [`help.recipe.type.${id}`, /:crafting_special_|:special$/.test(id) ? 'help.recipe.type.special' : null];
+  /** A key as the messages name it: its readable name where there is one. */
+  const keyName = (name: string) => labelFor([`label.recipe.key.${name}`]) ?? name;
+
   /** Input/output badges only on things that go in or come out; KubeJS also marks times and xp. */
   function showsRole(key: RecipeType['keys'][number]) {
     const widget = catalog.keyWidget(key);
@@ -201,8 +205,8 @@
           {@const help = keyHelp(key)}
           <div class="field">
             <span class="label">
-              {name}
-              {#if showsRole(key)}<span class="role {key.role}">{t(`recipe.form.role.${key.role}` as const)}</span>{/if}
+              <FieldName friendly={labelFor([`label.recipe.key.${name}`])} code={name} />
+              {#if showsRole(key) && !labelFor([`label.recipe.key.${name}`])}<span class="role {key.role}">{t(`recipe.form.role.${key.role}` as const)}</span>{/if}
               {#if key.optional}<span class="muted">{t('recipe.form.optional')}{key.defaultValue ? ` (${key.defaultValue})` : ''}</span>{/if}
               <HelpButton entry={help} />
             </span>
@@ -225,8 +229,8 @@
 
       {#if written}
         <pre class="preview">{written.code}</pre>
-        {#if written.missing.length}<p class="warn">{t('recipe.form.missing', { keys: written.missing.join(', ') })}</p>{/if}
-        {#if written.dropped.length}<p class="warn">{t('recipe.form.dropped', { keys: written.dropped.join(', ') })}</p>{/if}
+        {#if written.missing.length}<p class="warn">{t('recipe.form.missing', { keys: written.missing.map(keyName).join(', ') })}</p>{/if}
+        {#if written.dropped.length}<p class="warn">{t('recipe.form.dropped', { keys: written.dropped.map(keyName).join(', ') })}</p>{/if}
       {/if}
     {/if}
 

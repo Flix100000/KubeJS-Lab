@@ -31,10 +31,10 @@
     height: 16px;
     padding: 0;
     border-radius: 50%;
-    border: 1px solid var(--border);
+    border: 1px solid color-mix(in srgb, var(--muted) 55%, transparent);
     background: none;
     color: var(--muted);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     font-family: system-ui, sans-serif;
     line-height: 14px;
