@@ -33,6 +33,8 @@
   import { loadBuilderCatalog, readBuilderCall, type BuilderCatalog } from './lib/builders/catalog';
   import { builderAt } from './lib/builders/model';
   import CallForm, { type CallFormRequest } from './lib/forms/CallForm.svelte';
+  import ModifyForm, { type ModifyFormRequest } from './lib/forms/ModifyForm.svelte';
+  import { loadModifyCatalog, MODIFY_EVENTS, modifyAt, readModify, type ModifyCatalog, type ModifyKind } from './lib/forms/modify';
   import ChangePreview, { type ChangeRequest } from './lib/ChangePreview.svelte';
   import { spotAt, type CallSpot, type EventSpot } from './lib/forms/calls';
   import { readTag, readTooltip } from './lib/forms/model';
@@ -387,16 +389,82 @@
     });
   }
 
+  let modifyForm = $state<{ request: ModifyFormRequest; catalog: ModifyCatalog } | null>(null);
+  function showModifyForm(catalog: ModifyCatalog, request: Omit<ModifyFormRequest, 'resolve'>): Promise<string | null> {
+    return new Promise((resolve) => {
+      modifyForm = {
+        catalog,
+        request: {
+          ...request,
+          resolve: (result) => {
+            modifyForm = null;
+            resolve(result);
+          },
+        },
+      };
+    });
+  }
+
+  /** The `modify` call under the cursor in the form, or a new one (with its event if there is none). */
+  async function modifyFormAtCursor(kind: ModifyKind | null) {
+    if (!editor) return;
+    const model = editor.getModel();
+    const position = editor.getPosition();
+    if (!model || !position) return;
+    try {
+      const catalog = await loadModifyCatalog();
+      const spot = modifyAt(model.getValue(), model.getOffsetAt(position));
+      const eventKind = spot.event?.kind ?? kind;
+      const call = spot.found && eventKind ? readModify(spot.found.expression, model.getValue(), eventKind, catalog.fields[eventKind]) : null;
+      if (spot.found && !call) status = { error: false, text: t('form.notReadable') };
+      const line = spot.found && call ? model.getPositionAt(spot.found.start).lineNumber : position.lineNumber;
+      const indent = spot.found && call ? model.getLineContent(line).match(/^\s*/)![0] : indentAt(model, line);
+      const replace = spot.found && call ? { start: spot.found.start, end: spot.found.end } : null;
+      const code = await showModifyForm(catalog, {
+        call,
+        kind: spot.event?.kind ?? kind,
+        receiver: spot.event?.receiver ?? 'event',
+        indent,
+        wrap: !spot.event,
+        confirm: confirmFor(model, replace, line, indent),
+      });
+      if (code === null || model.isDisposed()) return;
+      placeCode(model, replace, line, indent, code);
+    } catch (error) {
+      showError(error);
+    }
+  }
+
   /** The item or block under the cursor in the form, or a new one at the cursor. */
   async function builderFormAtCursor() {
     if (!editor || formKind !== 'builder' || showBlocks) return;
     const model = editor.getModel();
     const position = editor.getPosition();
     if (!model || !position) return;
+    const offset = model.getOffsetAt(position);
+    if (modifyAt(model.getValue(), offset).event) return modifyFormAtCursor(null);
     try {
       const catalog = await loadBuilderCatalog();
       const source = model.getValue();
-      const spot = builderAt(source, model.getOffsetAt(position));
+      const spot = builderAt(source, offset);
+      if (!spot.event && !spot.found) {
+        // Outside any event: a new object, or a change to one the game already has.
+        let chosen = 'builder';
+        const confirmed = await ask({
+          title: t('form.choose.title'),
+          message: t('form.choose.message'),
+          confirmLabel: t('form.choose.ok'),
+          choiceLabel: t('form.choose.label'),
+          choices: [
+            { value: 'builder', label: t('form.choose.builder') },
+            { value: 'item', label: t('form.choose.modifyItem') },
+            { value: 'block', label: t('form.choose.modifyBlock') },
+          ],
+          onchoice: (value) => (chosen = value),
+        });
+        if (confirmed === null) return;
+        if (chosen !== 'builder') return modifyFormAtCursor(chosen as ModifyKind);
+      }
       const call = spot.found ? await readBuilderCall(catalog, spot.found.expression, source, spot.found.registry) : null;
       const line = spot.found ? model.getPositionAt(spot.found.start).lineNumber : position.lineNumber;
       const indent = spot.found ? model.getLineContent(line).match(/^\s*/)![0] : indentAt(model, line);
@@ -506,6 +574,19 @@
       );
     }
     if (formKind !== 'builder') return openRecipeForm(code, receiver, '');
+    const modifyKind = (Object.keys(MODIFY_EVENTS) as ModifyKind[]).find((k) => MODIFY_EVENTS[k] === eventName);
+    if (modifyKind) {
+      const catalog = await loadModifyCatalog();
+      const head = `${eventName}(${receiver} => {\n`;
+      const source = `${head}${code}\n})`;
+      const spot = modifyAt(source, head.length + 1);
+      const call = spot.found ? readModify(spot.found.expression, source, modifyKind, catalog.fields[modifyKind]) : null;
+      if (!call) {
+        status = { error: true, text: t('form.notReadable') };
+        return null;
+      }
+      return showModifyForm(catalog, { call, kind: modifyKind, receiver, indent: '', wrap: false });
+    }
     const catalog = await loadBuilderCatalog();
     const registry = target || 'item';
     const head = `StartupEvents.registry('${registry.replace(/'/g, '')}', ${receiver} => {\n`;
@@ -1367,6 +1448,9 @@
 {/if}
 {#if builderForm}
   <BuilderForm request={builderForm.request} catalog={builderForm.catalog} pick={pickFor} />
+{/if}
+{#if modifyForm}
+  <ModifyForm request={modifyForm.request} catalog={modifyForm.catalog} pick={pickFor} />
 {/if}
 {#if pickerOpen}
   <Picker
