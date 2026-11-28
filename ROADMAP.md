@@ -110,13 +110,48 @@ Gate: example scripts survive code → blocks → code and behave the same.
       `BlockEvents.modification`: stack size, durability, rarity, hardness, light, sound … of items
       and blocks the game already has.
 
+## Phase 8 · Help, no raw JSON, comfort
+
+Two audiences: experienced users who want speed, and people who cannot code and need every field
+explained. Inspiration: MCStacker (every setting a real field, no "type JSON here"), KubeJS Studio
+(scope of its visual tabs and settings), LuckPerms (web editor without an open port).
+
+- [ ] **8.1 Field help** – a "?" on every form field with one sentence (EN/DE) on what it does and
+      an example; where the dump has docs, use them, else curated lang keys. Each change says when it
+      takes effect (restart / `/reload` / F3+T). Optional beginner mode (more help text, fewer
+      fields) vs. compact mode for experienced users.
+- [ ] **8.2 Loot functions and conditions as forms** – replace the JSON fields in entries, pools
+      and tables: set_enchantments, enchant_with_levels, set_name, set_lore, set_components,
+      bonus/looting functions, explosion decay, match_tool, random_chance(_with_enchanted_bonus),
+      entity_properties, killed_by_player, all_of/any_of/inverted; number providers without JSON.
+      JSON stays only as fallback for unknown types.
+- [ ] **8.3 Item stack editor** – on every item slot (recipes, loot, tooltips): enchantments,
+      custom name, lore, attribute modifiers, unbreakable, custom data; writes the matching
+      `Item.of(…)` / components. Plus a text editor (colours, bold/italic, preview) for names,
+      lore and tooltip lines.
+- [ ] **8.4 Recipe browser actions** – on a loaded recipe: override (same id), duplicate into a
+      new recipe, disable; "new recipe" from the browser; bulk remove by regex. Fewer raw-code
+      fields for addon recipe components (map more component types to widgets).
+- [ ] **8.5 Tag browser** – pick a registry and tag, see current members with icons, add/remove
+      with an inline diff against the loaded state.
+- [ ] **8.6 More properties** – attribute modifiers on items; rename and retexture existing items
+      and blocks (lang entry + model override under `kubejs/assets`); a list of all objects this
+      project created or changed, to reopen them.
+- [ ] **8.7 Lang tool** – list items, blocks, entities, effects, enchantments without a
+      translation and add the missing keys.
+- [ ] **8.8 Settings and console** – settings dialog (theme, font size, keybinds, autosave,
+      default recipe namespace); command box (`/reload`, `/kubejs errors`, any command);
+      more checks: event in the wrong script folder, misspelled ids.
+- [ ] **8.9 Web editor without open port (LuckPerms style)** – optional, off by default: upload a
+      session to a paste/relay service, open a hosted web app by code, apply with a command. For
+      admins on rented servers without a game client and without an open port. Clearly marked
+      because scripts leave the server.
+
 ## Ideas, not planned yet
 
 Picked up along the way; each may become a milestone later. Release is not planned: it comes when
 the maintainer decides, after the phases above.
 
-- **Loot tables** – a form for the JSON loot tables in `kubejs/data/<mod>/loot_table/` (KubeJS 7 has no loot events); tree view of pools and entries; a roll simulator that runs a table many times
-  and lists drop rates.
 - **Inspired by:** KubeJS Studio (an in-game GUI/IDE for KubeJS, client only, MC 26.1). This
   project differs by running in the browser, on dedicated servers with permissions and an audit
   log, with the generated wiki and the block editor.
@@ -164,3 +199,4 @@ Kubeworks, ScriptBench. The mod id is `kjslab` since 2026-11-28 (was `kjseditor`
 | 2026-11-28 | 7.2 | Preview before applying (`ChangePreview.svelte`): recipe, item/block, tag/tooltip and loot forms and the recipe browser's removals show the whole file before → after in a Monaco diff (unchanged parts folded, long lines wrapped, number of changed places). The forms got an optional `confirm(code)`; "Zurück" keeps the form open with its inputs, "Übernehmen" applies into the editor (still unsaved). The app builds the new text with `textWith`, the same placement `placeCode` then uses, so preview and result match. Removals are previewed before the file is created or opened: going back creates nothing. Checked live: recipe id change (back keeps `test:iron_fast`, apply writes it), wrapped diff, removal preview without file, loot pool added. Block view's "edit as form" has no preview (the code beside the blocks shows the change). |
 | 2026-11-28 | 7.3 | Block state picker: the block registry dump now carries each block's state properties (name, values, placed-as value; 688 of 1,060 vanilla blocks have some). In the picker's Blocks tab such rows get a `[n]` button, and → at the end of the search opens it too: one row per property, values as toggle buttons (dashed = placed as), more than six values (power, rotation, age …) as a dropdown, live text. Only set properties are written, so `minecraft:oak_log` stays plain until a value is clicked; Enter or Insert writes it, Esc goes back to the list. Item icons of a state string show the block. Checked live: `minecraft:oak_log[axis=x]` by mouse, `redstone_wire` by keyboard with north/power and east, Esc back and reopen starts fresh. |
 | 2026-11-28 | 7.4 | Form for changing existing items and blocks (`web/src/lib/forms/modify.ts`, `ModifyForm.svelte`). Fields come from the dump: the class the `modify` callback receives (read from the event's `modify(predicate, Consumer<X>)`, here `ItemModifications` / `BlockModifications` with their component, attribute and behaviour interfaces). One-argument setters are written as properties (`item.maxStackSize = 64`), setters without or with several arguments as calls (`item.setFireResistant()`, `item.setFood(4, 0.3)`), item behaviours as their call (`item.glow(true)`); enums as dropdowns, sound types from the game's `SoundType` constants (lower case, as KubeJS reads them). Targets: one or more ids, `#tags`, `@mods` (blocks also states) with the picker. Reads `event.modify(…)` with one id or a list; setters and calls in any order (kept on write-back), other lines kept as written. In startup scripts the Form button opens it inside a modification event; outside any event it now asks: new object, change items, change blocks (the event is written around it). Block view: code blocks in these events open it too. Checked live: ender pearl edit (max stack 64, fire resistant, glow, burn time 200, rarity epic) and a new obsidian change (hardness 10, light 7, glass sound) through the preview, saved, server restarted: KubeJS 0 errors, a server script read back stack 64 / EPIC / fire resistant and obsidian state hardness 10, light 7, glass sound. Not clicked through: the block view's "edit as form" on a modify block. |
+| 2026-11-28 | Roadmap | Phase 8 planned from a comparison with MCStacker, KubeJS Studio and LuckPerms: field help for beginners, loot functions/conditions and item stacks as forms instead of JSON, recipe browser actions, tag browser, more properties, lang tool, settings/console, optional LuckPerms-style web editor. Done loot idea removed from Ideas. |
