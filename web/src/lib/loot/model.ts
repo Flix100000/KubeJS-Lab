@@ -140,7 +140,7 @@ export function toggleCondition(node: Json, id: string, on: boolean) {
   if (node.conditions?.length === 0) delete node.conditions;
 }
 
-/** Functions and conditions besides the shortcuts above, to show as JSON. */
+/** Functions and conditions besides the shortcuts above, which get a card each. */
 export function others(list: Json[] | undefined, key: 'function' | 'condition'): Json[] {
   return (list ?? []).filter((x) => {
     const id = typeOf(x, key);
@@ -150,14 +150,9 @@ export function others(list: Json[] | undefined, key: 'function' | 'condition'):
   });
 }
 
-/** Replaces everything besides the shortcuts with `rest`, keeping the shortcuts. */
-export function setOthers(node: Json, field: 'functions' | 'conditions', rest: Json[]) {
-  const key = field === 'functions' ? 'function' : 'condition';
-  const kept = (node[field] ?? []).filter((x: Json) => !others([x], key).length);
-  const next = [...kept, ...rest];
-  if (next.length) node[field] = next;
-  else delete node[field];
-}
+/** Conditions with a field of their own on entries and pools: a plain chance, survives explosion. */
+export const SHORTCUT_CONDITIONS = ['minecraft:random_chance', 'minecraft:survives_explosion'];
+export const conditionShortcut = (item: Json) => others([item], 'condition').length === 0;
 
 export function newEntry(): Json {
   return { type: 'minecraft:item', name: '' };

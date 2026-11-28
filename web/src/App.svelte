@@ -118,6 +118,7 @@
   }
   let pickerOpen = $state(false);
   let pickerKind = $state<PickKind>('item');
+  let pickerRegistry = $state<string | undefined>(undefined);
 
   /** Opens the picker on the list that fits where the cursor is, e.g. blocks in BlockEvents.broken(''). */
   async function openPicker() {
@@ -138,13 +139,16 @@
       kind = await expectedKind(model, position, string?.start);
     }
     pickerKind = pickKindFor(kind);
+    pickerRegistry = undefined;
     pickerOpen = true;
   }
   /** Set while an id block waits for the picker: the pick goes there instead of into the code. */
   let pickerResolve: ((pick: Pick | null) => void) | null = null;
-  function pickFor(kind: PickKind): Promise<Pick | null> {
+  /** Opens the picker; `registry` presets the registry of the "other" and "tag" tabs. */
+  function pickFor(kind: PickKind, registry?: string): Promise<Pick | null> {
     pickerResolve?.(null);
     pickerKind = kind;
+    pickerRegistry = registry;
     pickerOpen = true;
     return new Promise((resolve) => (pickerResolve = resolve));
   }
@@ -1455,6 +1459,7 @@
 {#if pickerOpen}
   <Picker
     initial={pickerKind}
+    registry={pickerRegistry}
     onpick={(pick) => {
       pickerOpen = false;
       if (pickerResolve) {

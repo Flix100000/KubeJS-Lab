@@ -10,7 +10,7 @@
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
   import EntryEditor from './EntryEditor.svelte';
-  import JsonField from './JsonField.svelte';
+  import ModifierList from './ModifierList.svelte';
   import NumberField from './NumberField.svelte';
   import { helpFor } from '../help.svelte';
   import HelpButton from '../help/HelpButton.svelte';
@@ -24,9 +24,10 @@
     hasCondition,
     newEntry,
     others,
+    conditionShortcut,
+    SHORTCUT_CONDITIONS,
     setChance,
     setCount,
-    setOthers,
     toggleCondition,
     typeOf,
     type Json,
@@ -34,7 +35,7 @@
 
   interface Props {
     entry: Json;
-    pick: (kind: PickKind) => Promise<Pick | null>;
+    pick: (kind: PickKind, registry?: string) => Promise<Pick | null>;
     onremove: () => void;
     /** The first entry of the table: only its help texts start open for beginners. */
     first?: boolean;
@@ -66,6 +67,10 @@
     const text = (e.currentTarget as HTMLInputElement).value;
     return text === '' ? undefined : Number(text);
   };
+  /** The plain count is the Count field above (items only), so it gets no card. */
+  const countShown = $derived(type === 'minecraft:item' && countEditable(entry));
+  const countShortcut = (item: Json) => countShown && others([item], 'function').length === 0;
+
   function setOptional(key: 'weight' | 'quality', value: number | undefined) {
     if (value === undefined) delete entry[key];
     else entry[key] = value;
@@ -128,9 +133,9 @@
     <div class="json">
       <HelpText entry={h('json')} />
       <span class="label">{t('loot.functions')}</span>
-      <JsonField value={others(entry.functions, 'function')} onchange={(v) => setOthers(entry, 'functions', Array.isArray(v) ? v : v === undefined ? [] : [v])} placeholder="[]" />
+      <ModifierList node={entry} field="functions" kind="function" {pick} skip={countShortcut} hide={countShown ? ['minecraft:set_count'] : []} />
       <span class="label">{t('loot.conditions')}</span>
-      <JsonField value={others(entry.conditions, 'condition')} onchange={(v) => setOthers(entry, 'conditions', Array.isArray(v) ? v : v === undefined ? [] : [v])} placeholder="[]" />
+      <ModifierList node={entry} field="conditions" kind="condition" {pick} skip={conditionShortcut} hide={SHORTCUT_CONDITIONS} />
     </div>
   {/if}
   {#if COMPOSITE.has(type) && Array.isArray(entry.children)}

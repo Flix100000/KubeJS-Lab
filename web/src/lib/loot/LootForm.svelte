@@ -16,7 +16,7 @@
   import { t } from '../i18n.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import EntryEditor from './EntryEditor.svelte';
-  import JsonField from './JsonField.svelte';
+  import ModifierList from './ModifierList.svelte';
   import NumberField from './NumberField.svelte';
   import Simulation from './Simulation.svelte';
   import { helpFor } from '../help.svelte';
@@ -24,11 +24,11 @@
   import HelpButton from '../help/HelpButton.svelte';
   import HelpText from '../help/HelpText.svelte';
   import HelpToggle from '../help/HelpToggle.svelte';
-  import { chanceOf, formatTable, hasCondition, missingNames, newEntry, newPool, others, setChance, setOthers, TABLE_TYPES, toggleCondition, typeOf } from './model';
+  import { chanceOf, conditionShortcut, formatTable, hasCondition, missingNames, newEntry, newPool, setChance, SHORTCUT_CONDITIONS, TABLE_TYPES, toggleCondition, typeOf } from './model';
 
   interface Props {
     request: LootFormRequest;
-    pick: (kind: PickKind) => Promise<Pick | null>;
+    pick: (kind: PickKind, registry?: string) => Promise<Pick | null>;
     /** The game's own version of a table, as JSON text. */
     loadTable: (id: string) => Promise<string>;
     onerror: (error: unknown) => void;
@@ -175,9 +175,9 @@
               <summary>{t('loot.poolMore')}</summary>
               <HelpText entry={helpFor(['help.loot.json'], undefined, `help.loot.json.pool.${p}`)} quiet={p > 0} />
               <span class="label">{t('loot.functions')}</span>
-              <JsonField value={pool.functions} onchange={(v) => (v === undefined ? delete pool.functions : (pool.functions = v))} placeholder="[]" />
+              <ModifierList node={pool} field="functions" kind="function" {pick} />
               <span class="label">{t('loot.conditions')}</span>
-              <JsonField value={others(pool.conditions, 'condition')} onchange={(v) => setOthers(pool, 'conditions', Array.isArray(v) ? v : v === undefined ? [] : [v])} placeholder="[]" />
+              <ModifierList node={pool} field="conditions" kind="condition" {pick} skip={conditionShortcut} hide={SHORTCUT_CONDITIONS} />
             </details>
           </section>
         {/each}
@@ -186,7 +186,7 @@
         <details>
           <summary>{t('loot.tableFunctions')}</summary>
           <HelpText entry={helpFor(['help.loot.json'], undefined, 'help.loot.json.table')} />
-          <JsonField value={table.functions} onchange={(v) => (v === undefined ? delete table.functions : (table.functions = v))} placeholder="[]" />
+          <ModifierList node={table} field="functions" kind="function" {pick} />
         </details>
 
         <details class="simulate">

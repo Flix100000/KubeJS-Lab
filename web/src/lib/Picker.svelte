@@ -34,11 +34,13 @@
 
   interface Props {
     initial?: PickKind;
+    /** The registry the "other" and "tag" tabs start on, e.g. minecraft:enchantment. */
+    registry?: string;
     onpick: (pick: Pick) => void;
     onclose: () => void;
   }
 
-  let { initial = 'item', onpick, onclose }: Props = $props();
+  let { initial = 'item', registry, onpick, onclose }: Props = $props();
 
   interface Row extends Searchable {
     id: string;
@@ -68,8 +70,10 @@
   // The dialog is mounted fresh each time, so the starting tab is read once on purpose.
   // svelte-ignore state_referenced_locally
   let kind = $state<PickKind>(initial);
-  let tagRegistry = $state('minecraft:item');
-  let otherRegistry = $state('minecraft:mob_effect');
+  // svelte-ignore state_referenced_locally
+  let tagRegistry = $state(registry ?? 'minecraft:item');
+  // svelte-ignore state_referenced_locally
+  let otherRegistry = $state(registry ?? 'minecraft:mob_effect');
   let registries = $state<RegistryInfo[]>([]);
   let query = $state('');
   let rows = $state<Row[]>([]);
