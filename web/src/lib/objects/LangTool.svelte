@@ -72,7 +72,8 @@
         const contents = await loadRegistry(registry).catch(() => null);
         for (const e of contents?.entries ?? []) {
           const key = keyOf(PREFIX[registry], e.id);
-          if (!e.name || e.name === key) add(key, e.id, '', registry === 'minecraft:item' || registry === 'minecraft:block');
+          // Only a name that is the key itself: registries without names in the dump say nothing.
+          if (e.name === key) add(key, e.id, '', registry === 'minecraft:item' || registry === 'minecraft:block');
         }
       }
       // What the pack's lang files already say.
