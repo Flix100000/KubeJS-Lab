@@ -224,6 +224,11 @@ export async function getLootTable(id: string): Promise<string> {
   return (await call('GET', `/api/dump/loot?${query({ id })}`)).text();
 }
 
+/** A recipe as the game has it loaded (data pack, mod or script), as data pack JSON. */
+export async function getRecipeJson(id: string): Promise<string> {
+  return (await call('GET', `/api/dump/recipe?${query({ id })}`)).text();
+}
+
 export interface LootSimulation {
   rolls: number;
   block?: string;

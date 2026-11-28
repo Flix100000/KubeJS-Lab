@@ -12,7 +12,7 @@ import { splitStack } from './components';
 
 export type Widget =
   | { kind: 'item' }
-  | { kind: 'ingredient'; pick: 'item' | 'fluid' }
+  | { kind: 'ingredient'; pick: 'item' | 'fluid' | 'block' | 'entity' | 'tag' | 'loot' | 'other' }
   | { kind: 'bool' }
   | { kind: 'number'; integer: boolean; min?: number; max?: number }
   | { kind: 'text' }
@@ -37,14 +37,23 @@ function widgetOf(def: Definition | undefined, javaType: string | undefined, enu
     if (def.type === 'int' || def.type === 'long') return { kind: 'number', integer: true, min: num(def.min), max: num(def.max) };
     return { kind: 'code' };
   }
-  const c = def ?? '';
-  if (c === 'item_stack' || c === 'item' || c.endsWith(':item_stack')) return { kind: 'item' };
+  // `optional_x` takes the same values as `x`; whether it may stay empty comes from the key.
+  const c = (def ?? '').replace(/^optional_/, '');
+  if (c === 'item_stack' || c === 'item' || c === 'filtered_item_stack' || c.endsWith(':item_stack')) return { kind: 'item' };
+  // Tags are written with # in front, the way KubeJS' tag components read them.
+  if (/^(hashed_)?(item|block|fluid|entity_type|biome)_tag$/.test(c) || c === 'tag') return { kind: 'ingredient', pick: 'tag' };
+  if (/^block(_state(_string)?)?$/.test(c)) return { kind: 'ingredient', pick: 'block' };
+  if (c === 'loot_table_resource_key') return { kind: 'ingredient', pick: 'loot' };
   if (c.includes('fluid')) return { kind: 'ingredient', pick: 'fluid' };
   if (c.includes('ingredient')) return { kind: 'ingredient', pick: 'item' };
   if (c === 'boolean') return { kind: 'bool' };
   if (c === 'ticks' || c === 'int' || c === 'long') return { kind: 'number', integer: true, min: c === 'ticks' ? 0 : undefined };
+  if (c === 'seconds' || c === 'minutes' || c === 'hours') return { kind: 'number', integer: false, min: 0 };
+  const bounded = c.match(/^(non_negative|positive)_(int|long|float|double)$/);
+  if (bounded) return { kind: 'number', integer: bounded[2] === 'int' || bounded[2] === 'long', min: bounded[1] === 'positive' && (bounded[2] === 'int' || bounded[2] === 'long') ? 1 : 0 };
   if (c === 'float' || c === 'double') return { kind: 'number', integer: false };
-  if (c === 'string' || c === 'non_blank_string') return { kind: 'text' };
+  if (c === 'string' || c === 'non_blank_string' || c === 'character') return { kind: 'text' };
+  if (c === 'id' || c.endsWith('resource_key') || c === 'registry_element') return { kind: 'text' };
   if (javaType && enums.has(javaType)) return { kind: 'enum', className: javaType };
   return { kind: 'code' };
 }

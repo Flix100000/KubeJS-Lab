@@ -1145,6 +1145,14 @@ const en = {
   'help.item.flags': 'Unbreakable: never wears out. Shine: force the enchantment shine on or off. Rarity: colour of the name.',
   'help.item.numbers': 'Damage: wear the item already has. Model number: lets a resource pack show another model.',
   'help.item.attributes': 'Changes stats while the item is in that slot, e.g. +5 attack damage in the main hand or +2 armour on the head.',
+  'browser.newRecipe': 'New recipe',
+  'browser.override': 'Change this recipe (overrides it under the same id)',
+  'browser.copy': 'Copy into a new recipe',
+  'browser.searchHint': 'Words, @mod, #tag, or /regex/ for recipe ids',
+  'browser.editTo.title': 'Which script?',
+  'browser.editTo.message': 'The recipe goes at the end of this server script (created if missing). It stays unsaved until you save.',
+  'browser.editTo.ok': 'Open form',
+  'browser.asJson': 'The form cannot show this recipe, so it was added as JSON (event.custom). Edit it in the code.',
 };
 
 export type Key = keyof typeof en;
@@ -2294,6 +2302,14 @@ const de: Record<Key, string> = {
   'help.item.flags': 'Unzerbrechlich: nutzt sich nie ab. Glanz: Verzauberungsglanz fest an oder aus. Seltenheit: Farbe des Namens.',
   'help.item.numbers': 'Abnutzung: wie abgenutzt das Item schon ist. Modellnummer: lässt ein Ressourcenpaket ein anderes Modell zeigen.',
   'help.item.attributes': 'Ändert Werte, solange das Item in diesem Platz ist, z. B. +5 Angriffsschaden in der Haupthand oder +2 Rüstung auf dem Kopf.',
+  'browser.newRecipe': 'Neues Rezept',
+  'browser.override': 'Dieses Rezept ändern (überschreibt es unter derselben ID)',
+  'browser.copy': 'Als neues Rezept kopieren',
+  'browser.searchHint': 'Wörter, @mod, #tag oder /Regex/ für Rezept-IDs',
+  'browser.editTo.title': 'In welches Script?',
+  'browser.editTo.message': 'Das Rezept kommt ans Ende dieses Server-Scripts (wird angelegt, falls es fehlt). Es bleibt ungespeichert, bis du speicherst.',
+  'browser.editTo.ok': 'Formular öffnen',
+  'browser.asJson': 'Das Formular kann dieses Rezept nicht darstellen, deshalb wurde es als JSON (event.custom) eingefügt. Bearbeite es im Code.',
 };
 
 const LANG_KEY = 'kjslab.lang';

@@ -12,10 +12,14 @@
     canRemove: boolean;
     /** Writes removals; resolves when the code is in a script. */
     onremove: (lines: string[]) => void;
+    /** Opens a loaded recipe in the recipe form: to override it (same id) or as a new copy. */
+    onedit: (id: string, mode: 'override' | 'copy') => void;
+    /** Opens the recipe form for a new recipe. */
+    onnew: () => void;
     onerror: (error: unknown) => void;
   }
 
-  let { canRemove, onremove, onerror }: Props = $props();
+  let { canRemove, onremove, onedit, onnew, onerror }: Props = $props();
 
   let recipes = $state<RecipeEntry[]>([]);
   let names = $state(new Map<string, string>());
@@ -52,10 +56,22 @@
     return [...counts].sort(([a], [b]) => a.localeCompare(b));
   });
 
-  const parsed = $derived(parseQuery(query));
+  /** `/pattern/` searches recipe ids with a regular expression, as KubeJS' remove filters can. */
+  const regex = $derived.by(() => {
+    const m = query.trim().match(/^\/(.+)\/([i]?)$/);
+    if (!m) return null;
+    try {
+      return new RegExp(m[1], m[2]);
+    } catch {
+      return null;
+    }
+  });
+  const regexBad = $derived(/^\/.+\/[a-z]*$/.test(query.trim()) && regex === null);
+  const parsed = $derived(parseQuery(regex ? '' : query));
 
   function matches(r: RecipeEntry): boolean {
     if (serializer && r.serializer !== serializer) return false;
+    if (regex && !regex.test(r.id)) return false;
     if (focus?.as === 'output' && r.output !== focus.item) return false;
     if (focus?.as === 'input' && !(r.uses ?? []).includes(focus.item)) return false;
     // @mod: the recipe's own namespace or its result's.
@@ -102,6 +118,7 @@
   const filterCode = $derived.by(() => {
     if (parsed.words.length || parsed.tags.length || parsed.mods.length > 1) return null;
     const parts: string[] = [];
+    if (regex) parts.push(`id: ${regex.toString()}`);
     if (focus) parts.push(`${focus.as}: '${focus.item}'`);
     if (serializer) parts.push(`type: '${serializer}'`);
     if (parsed.mods.length === 1) {
@@ -145,7 +162,7 @@
 
 <div class="browser">
   <div class="bar">
-    <input class="search" bind:value={query} oninput={() => (shown = 150)} placeholder={t('browser.search')} spellcheck="false" />
+    <input class="search" class:bad={regexBad} title={t('browser.searchHint')} bind:value={query} oninput={() => (shown = 150)} placeholder={t('browser.search')} spellcheck="false" />
     <select bind:value={serializer} aria-label={t('browser.type')}>
       <option value="">{t('browser.allTypes')}</option>
       {#each serializers as [id, n] (id)}<option value={id}>{label(id)} ({n})</option>{/each}
@@ -176,6 +193,7 @@
     </span>
     <span class="grow"></span>
     {#if canRemove}
+      <button type="button" class="small" onclick={onnew}>+ {t('browser.newRecipe')}</button>
       {#if filterCode}
         <button type="button" class="quiet small" onclick={() => onremove([filterCode!])} title={filterCode}>{t('browser.removeFilter')}</button>
       {/if}
@@ -232,6 +250,12 @@
           <code class="id">{r.id}</code>
         </span>
         <span class="type">{label(r.serializer)}</span>
+        {#if canRemove}
+          <span class="row-actions">
+            <button type="button" class="quiet small" onclick={() => onedit(r.id, 'override')} title={t('browser.override')} aria-label={t('browser.override')}>✎</button>
+            <button type="button" class="quiet small" onclick={() => onedit(r.id, 'copy')} title={t('browser.copy')} aria-label={t('browser.copy')}>⧉</button>
+          </span>
+        {/if}
       </li>
     {/each}
   </ul>
@@ -241,6 +265,14 @@
 </div>
 
 <style>
+  .search.bad {
+    border-color: var(--error);
+  }
+  .row-actions {
+    display: flex;
+    gap: 2px;
+    flex: none;
+  }
   .browser {
     display: flex;
     flex-direction: column;

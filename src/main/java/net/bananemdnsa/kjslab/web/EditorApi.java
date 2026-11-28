@@ -293,6 +293,20 @@ public final class EditorApi {
                     return json;
                 }, request.header("If-None-Match"));
             }
+            case "GET /api/dump/recipe" -> {
+                requireWikiOrRead(caller);
+                ResourceLocation id = ResourceLocation.tryParse(request.query("id"));
+                if (id == null) {
+                    throw new HttpError(400, "Not a recipe id: " + request.query("id"));
+                }
+                return dumps.respondText("recipe:" + id, () -> {
+                    String json = onServer(() -> RegistryDump.recipe(server, id));
+                    if (json == null) {
+                        throw new HttpError(404, "No such recipe: " + id);
+                    }
+                    return json;
+                }, request.header("If-None-Match"));
+            }
             case "POST /api/loot/simulate" -> {
                 requireWikiOrRead(caller);
                 LootSimulator.Request simulate;
@@ -344,6 +358,7 @@ public final class EditorApi {
                 dumps.forget("recipe-ids");
                 dumps.forget("data-ids");
                 dumps.forgetPrefix("loot:");
+                dumps.forgetPrefix("recipe:");
                 dumps.forgetPrefix("registry:");
                 dumps.forget("typings:server");
                 return json(problems());

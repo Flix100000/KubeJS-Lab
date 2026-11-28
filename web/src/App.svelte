@@ -10,6 +10,7 @@
     deleteEntry,
     fileHashes,
     getMe,
+    getRecipeJson,
     hasToken,
     listFiles,
     listProblems,
@@ -28,7 +29,8 @@
   import BlockView from './lib/BlockView.svelte';
   import RecipeForm, { type RecipeFormRequest } from './lib/recipes/RecipeForm.svelte';
   import { loadCatalog, type RecipeCatalog } from './lib/recipes/catalog';
-  import { findAt } from './lib/recipes/model';
+  import { findAt, type RecipeCall } from './lib/recipes/model';
+  import { callFromJson, customCall } from './lib/recipes/fromJson';
   import BuilderForm, { type BuilderFormRequest } from './lib/builders/BuilderForm.svelte';
   import { loadBuilderCatalog, readBuilderCall, type BuilderCatalog } from './lib/builders/catalog';
   import { builderAt } from './lib/builders/model';
@@ -191,7 +193,8 @@
   }
 
   /** The recipe under the cursor in the form, or a new one at the cursor. */
-  async function recipeFormAtCursor() {
+  /** `initial`: a recipe to start a new one from (copy or override from the recipe browser). */
+  async function recipeFormAtCursor(initial: RecipeCall | null = null) {
     if (!editor || formKind !== 'recipe' || showBlocks) return;
     const model = editor.getModel();
     const position = editor.getPosition();
@@ -209,7 +212,7 @@
         recipeForm = {
           catalog,
           request: {
-            call: found?.call ?? null,
+            call: found?.call ?? initial,
             receiver: receiver ?? 'event',
             indent,
             confirm: confirmFor(model, replace, line, indent, shape),
@@ -235,6 +238,62 @@
   const away = $derived(inWiki || inRecipes);
   /** Where the recipe browser writes removals by default. */
   const REMOVALS = 'server_scripts/removed_recipes.js';
+  const NEW_RECIPES = 'server_scripts/recipes.js';
+
+  /**
+   * From the recipe browser: a new recipe, or a loaded one to copy or override, opened in the recipe
+   * form at the end of a server script. An override removes the original first, then adds the
+   * changed recipe under the same id. Recipes the form cannot show are written as JSON.
+   */
+  async function recipeFromBrowser(id: string | null, mode: 'override' | 'copy' | 'new') {
+    const path = await ask({
+      title: t('browser.editTo.title'),
+      message: t('browser.editTo.message'),
+      value: NEW_RECIPES,
+      confirmLabel: t('browser.editTo.ok'),
+    });
+    if (!path) return;
+    try {
+      const catalog = await loadCatalog();
+      const json = id ? JSON.parse(await getRecipeJson(id)) : null;
+      const newId = id && mode === 'copy' ? `${id}_copy` : (id ?? '');
+      if (!entries.some((e) => e.path === path)) {
+        await createFile(path, '');
+        await refreshFiles();
+      }
+      openEditor();
+      await openFile(path);
+      const model = editor?.getModel();
+      if (!editor || !model) return;
+      // A fresh line at the end, outside any event, for the recipe and its event.
+      const last = model.getLineCount();
+      const tail = model.getLineContent(last);
+      const prefix = (tail.trim() ? '\n' : '') + (model.getValue().trim() ? '\n' : '');
+      if (prefix) editor.executeEdits('recipe-browser', [{ range: new monaco.Range(last, tail.length + 1, last, tail.length + 1), text: prefix }]);
+      const line = model.getLineCount();
+      editor.setPosition({ lineNumber: line, column: 1 });
+      editor.revealLine(line);
+      const removal = mode === 'override' && id ? `event.remove({ id: '${id}' })\n  ` : '';
+      const call = json ? callFromJson(json, catalog, 'event') : null;
+      if (json && !call) {
+        // No form for this one: the JSON itself, which KubeJS adds as it is.
+        const code = `ServerEvents.recipes(event => {\n  ${removal}${customCall(json, 'event', newId, '  ')}\n})\n`;
+        editor.executeEdits('recipe-browser', [{ range: new monaco.Range(line, 1, line, 1), text: code }]);
+        editor.pushUndoStop();
+        status = { error: false, text: t('browser.asJson') };
+        return;
+      }
+      if (removal) {
+        // The removal goes in first; the form then adds the recipe inside the same event.
+        editor.executeEdits('recipe-browser', [{ range: new monaco.Range(line, 1, line, 1), text: `ServerEvents.recipes(event => {\n  ${removal}\n})\n` }]);
+        editor.setPosition({ lineNumber: line + 2, column: 3 });
+      }
+      if (call) call.id = newId;
+      await recipeFormAtCursor(call);
+    } catch (error) {
+      showError(error);
+    }
+  }
 
   /** Puts `event.remove(...)` lines into a server script, opened in the editor for a check. */
   async function addRemovals(lines: string[]) {
@@ -1331,7 +1390,13 @@
 
   {#if inRecipes}
     <section class="wiki-area">
-      <RecipeBrowser canRemove={canWrite(me, 'server_scripts/x.js')} onremove={addRemovals} onerror={showError} />
+      <RecipeBrowser
+        canRemove={canWrite(me, 'server_scripts/x.js')}
+        onremove={addRemovals}
+        onedit={(id, mode) => recipeFromBrowser(id, mode)}
+        onnew={() => recipeFromBrowser(null, 'new')}
+        onerror={showError}
+      />
     </section>
   {/if}
   {#if inWiki}

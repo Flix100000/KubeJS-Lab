@@ -107,6 +107,23 @@ public final class RegistryDump {
         }).get(30, TimeUnit.SECONDS);
     }
 
+    /**
+     * A recipe as the game has it loaded (from a data pack, a mod or a script), written as the
+     * JSON a data pack would hold, so it can be copied or overridden. Null if there is no such recipe.
+     */
+    public static String recipe(MinecraftServer server, ResourceLocation id) throws Exception {
+        return server.submit(() -> {
+            RecipeHolder<?> holder = server.getRecipeManager().byKey(id).orElse(null);
+            if (holder == null) {
+                return null;
+            }
+            JsonElement json = Recipe.CODEC
+                    .encodeStart(server.registryAccess().createSerializationContext(JsonOps.INSTANCE), holder.value())
+                    .getOrThrow(message -> new IllegalStateException("Cannot write recipe " + id + ": " + message));
+            return new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(json);
+        }).get(30, TimeUnit.SECONDS);
+    }
+
     public static DataIds dataIds(MinecraftServer server) throws Exception {
         return server.submit(() -> {
             var reloadable = server.reloadableRegistries();
