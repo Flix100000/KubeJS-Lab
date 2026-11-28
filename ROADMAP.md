@@ -97,14 +97,17 @@ Gate: example scripts survive code → blocks → code and behave the same.
       conditions; anything else kept as JSON. Start from a table the game has loaded.
 - [x] **6.2 Roll simulator** – run a table many times and list the drop rates.
 
+## Phase 7 · Tools
+
+- [x] **7.1 Recipe browser** – every loaded recipe, JEI-like search and type filter, "made by" /
+      "used in" per item, clashing recipes, removing selected recipes or a whole filter into a
+      server script.
+
 ## Ideas, not planned yet
 
 Picked up along the way; each may become a milestone later. Release is not planned: it comes when
 the maintainer decides, after the phases above.
 
-- **Recipe browser** – every loaded recipe, filtered by mod, type or item; "used in" / "made by"
-  for an item; recipes that clash over the same inputs; bulk remove by pattern. Builds on the
-  recipe ids and schemas from 2.3/2.4.
 - **Preview before write** – forms show the exact file text (as a diff) before anything is saved.
 - **Loot tables** – a form for the JSON loot tables in `kubejs/data/<mod>/loot_table/` (KubeJS 7 has no loot events); tree view of pools and entries; a roll simulator that runs a table many times
   and lists drop rates.
@@ -153,3 +156,4 @@ Kubeworks, ScriptBench. The mod id is `kjslab` since 2026-11-28 (was `kjseditor`
 | 2026-11-28 | Push, 6.1 | Repo renamed to KubeJS-Lab: origin updated, 29 commits pushed. Loot table form (`web/src/lib/loot/`) for `data/<mod>/loot_table/**.json`: the "Form" button edits the file's JSON in place, so every key without a field is kept. Table type and random sequence; pools with rolls and bonus rolls (fixed, from–to, binomial or JSON), chance and survives-explosion shortcuts; entries item/tag/other table/empty/dynamic and nested alternatives/group/sequence, with weight, quality, count (`set_count`, written first so fortune still applies), chance, survives explosion; other functions and conditions as JSON. "Start from the game's version" / "Copy another table…" load a table the game has loaded via new `GET /api/dump/loot?id=` (Minecraft's own codec, forgotten on reload). New files in loot folders get .json and block/chest templates. Checked live: copied iron ore into a diamond ore override, swapped the drop to 1–2 diamonds, `/reload` without errors, the game's loaded table matches. |
 | 2026-11-28 | Mod id | Mod id `kjseditor` → `kjslab`: package `net.bananemdnsa.kjslab`, main class `KjsLab`, `assets/kjslab`, `kjslab_web/` in the jar, command `/kjslab` (and `/kjslab web`), permission nodes `kjslab.*` (servers with a permission plugin must rename their nodes), config `kjslab-common.toml`, game folder `kjslab/`, network channels and browser storage keys. No migration of old `kjseditor/` data (not needed, nothing released yet). Old worlds log a one-time "kjseditor MISSING" note (the mod registers no content). |
 | 2026-11-28 | 6.2 | Roll simulator: `POST /api/loot/simulate` (`LootSimulator`) rolls a loaded table or the form's unsaved JSON up to 10,000 times on the server thread and returns per item: average per roll, chance of at least one, min–max, plus the share of empty rolls. Context filled per table type from its param set: origin at spawn, tool with enchantments (`ItemStack.enchant`), block state (from `blocks/<name>` or chosen), killed entity (from `entities/<name>` or chosen) with damage source, a fake player holding the tool as killer (looting, "killed by player"), luck; required params it cannot fill give a clear 400. Panel "Drops simulieren" in the loot form: rolls, tool (pickaxe/sword/fishing rod by type), Silk Touch, Fortune, Looting, luck, by player, block/entity; numbers formatted per UI language. Checked against vanilla: iron ore 1 / Fortune III 2.2 (1–4) / Silk Touch ore, zombie flesh ~1 (0–2) and Looting III ~2.5 (0–5), rare drops ~1% only when a player kills, dungeon chest, inline JSON, unsaved form edits. |
+| 2026-11-28 | 7.1 | Recipe browser: header tab "Rezepte" (`#/recipes`, `RecipeBrowser.svelte`). The recipe-ids dump now also carries the serializer (`minecraft:crafting_shaped`, what KubeJS filters call type), every item an ingredient accepts (`uses`) and the grid width of shaped recipes. Search like JEI (words incl. item names, `@mod`, `#tag` of the result), type filter with counts, shaped recipes as their grid; click an item = made by, right-click = used in. Clashes: same recipe type and same inputs (first item per ingredient, layout for shaped), the stonecutter left out because the player picks there. Remove selected (`event.remove({ id })`) or the whole filter (`{ output / input / type / mod }`) into a server script chosen in a dialog (default `server_scripts/removed_recipes.js`), appended as a new `ServerEvents.recipes` block and opened unsaved in the editor. After a reload the page forgets recipes, tags and data ids, so the browser and pickers show the new state. Checked live: 1,290 vanilla recipes, 0 clashes, iron ingot used in 35, removing anvil + bucket ("removed 2 recipes") and all smoking recipes (1,288 → 1,279). |

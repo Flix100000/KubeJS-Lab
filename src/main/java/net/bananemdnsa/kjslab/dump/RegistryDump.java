@@ -61,10 +61,14 @@ public final class RegistryDump {
     /**
      * @param output the item it makes, where the recipe has a fixed one
      * @param count  how many of it
-     * @param inputs one item per ingredient (the first that matches), to show what it is made of;
-     *               null where an ingredient matches nothing
+     * @param inputs     one item per ingredient (the first that matches), to show what it is made of;
+     *                   null where an ingredient matches nothing
+     * @param serializer the recipe's own type as KubeJS filters name it, e.g. {@code minecraft:crafting_shaped}
+     * @param uses       every item any ingredient accepts, for "used in"
+     * @param width      grid width of a shaped recipe, 0 otherwise
      */
-    public record RecipeId(String id, String type, String output, int count, List<String> inputs) {
+    public record RecipeId(String id, String type, String output, int count, List<String> inputs,
+                           String serializer, List<String> uses, int width) {
     }
 
     public record RecipeIds(List<RecipeId> recipes) {
@@ -171,6 +175,9 @@ public final class RegistryDump {
                 String output = null;
                 int count = 0;
                 List<String> inputs = new ArrayList<>();
+                java.util.TreeSet<String> uses = new java.util.TreeSet<>();
+                ResourceLocation serializer = BuiltInRegistries.RECIPE_SERIALIZER.getKey(recipe.getSerializer());
+                int width = recipe instanceof net.minecraft.world.item.crafting.ShapedRecipe shaped ? shaped.getWidth() : 0;
                 try {
                     ItemStack result = recipe.getResultItem(server.registryAccess());
                     if (!result.isEmpty()) {
@@ -180,11 +187,15 @@ public final class RegistryDump {
                     for (Ingredient ingredient : recipe.getIngredients()) {
                         ItemStack[] items = ingredient.getItems();
                         inputs.add(items.length == 0 ? null : BuiltInRegistries.ITEM.getKey(items[0].getItem()).toString());
+                        for (ItemStack item : items) {
+                            uses.add(BuiltInRegistries.ITEM.getKey(item.getItem()).toString());
+                        }
                     }
                 } catch (RuntimeException e) {
                     // Special recipes (map cloning, dyeing ...) have no fixed result or ingredients.
                 }
-                list.add(new RecipeId(holder.id().toString(), type == null ? null : type.toString(), output, count, inputs));
+                list.add(new RecipeId(holder.id().toString(), type == null ? null : type.toString(), output, count, inputs,
+                        serializer == null ? null : serializer.toString(), List.copyOf(uses), width));
             }
             list.sort(Comparator.comparing(RecipeId::id));
             return new RecipeIds(list);

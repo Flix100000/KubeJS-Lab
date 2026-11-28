@@ -124,6 +124,16 @@ export interface RegistryContents {
 /** Each part is fetched once per page load; the browser revalidates it with the ETag. */
 const cache = new Map<string, Promise<unknown>>();
 
+/**
+ * Forgets what a reload can change (recipes, tags, data ids), so it is fetched again the next time
+ * it is shown. The server sends it anew too; the ETag only saves the transfer when nothing changed.
+ */
+export function forgetReloadable(): void {
+  for (const key of [...cache.keys()]) {
+    if (key === 'recipes' || key === 'recipe-ids' || key === 'data-ids' || key.startsWith('registry?')) cache.delete(key);
+  }
+}
+
 function load<T>(part: string): Promise<T> {
   let promise = cache.get(part) as Promise<T> | undefined;
   if (!promise) {
@@ -153,10 +163,23 @@ export interface BuilderRegistry {
 }
 /** What startup registry events can create: per registry the builder types and their classes. */
 export const loadBuilders = () => load<{ registries: BuilderRegistry[] }>('builders').then((d) => d.registries);
-export const loadRecipeIds = () =>
-  load<{ recipes: { id: string; type?: string; output?: string; count?: number; inputs?: (string | null)[] }[] }>(
-    'recipe-ids',
-  ).then((d) => d.recipes);
+/** A loaded recipe, as the recipe browser and the picker show it. */
+export interface RecipeEntry {
+  id: string;
+  /** The recipe type, e.g. `minecraft:crafting`. */
+  type?: string;
+  /** The recipe's own type, as KubeJS filters name it: `minecraft:crafting_shaped`. */
+  serializer?: string;
+  output?: string;
+  count?: number;
+  /** One item per ingredient, null for an empty slot. */
+  inputs?: (string | null)[];
+  /** Every item any ingredient accepts. */
+  uses?: string[];
+  /** Grid width of a shaped recipe, 0 otherwise. */
+  width?: number;
+}
+export const loadRecipeIds = () => load<{ recipes: RecipeEntry[] }>('recipe-ids').then((d) => d.recipes);
 
 /** Loads the class a full name points at, from its package. */
 export async function loadClass(fullName: string): Promise<ClassEntry | undefined> {

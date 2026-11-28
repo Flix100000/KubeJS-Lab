@@ -41,8 +41,10 @@
   import ContextMenu, { type MenuItem } from './lib/ContextMenu.svelte';
   import Dialog, { type DialogRequest } from './lib/Dialog.svelte';
   import FileTree from './lib/FileTree.svelte';
-  import { openEditor, openWiki, route } from './lib/wiki/route.svelte';
+  import { openEditor, openRecipes, openWiki, route } from './lib/wiki/route.svelte';
+  import RecipeBrowser from './lib/recipes/RecipeBrowser.svelte';
   import Wiki from './lib/wiki/Wiki.svelte';
+  import { forgetReloadable } from './lib/wiki/data';
   import HistoryPanel from './lib/HistoryPanel.svelte';
   import SearchPanel from './lib/SearchPanel.svelte';
   import TabBar from './lib/TabBar.svelte';
@@ -232,6 +234,42 @@
   let me = $state<Me | null>(null);
   const wikiAllowed = $derived(me !== null && (me.wiki || me.read));
   const inWiki = $derived(route.mode === 'wiki' && wikiAllowed);
+  const inRecipes = $derived(route.mode === 'recipes' && wikiAllowed);
+  /** The editor's own views are hidden (but kept) while the wiki or the recipe browser is open. */
+  const away = $derived(inWiki || inRecipes);
+  /** Where the recipe browser writes removals by default. */
+  const REMOVALS = 'server_scripts/removed_recipes.js';
+
+  /** Puts `event.remove(...)` lines into a server script, opened in the editor for a check. */
+  async function addRemovals(lines: string[]) {
+    if (lines.length === 0) return;
+    const path = await ask({
+      title: t('browser.removeTo.title'),
+      message: t('browser.removeTo.message'),
+      value: REMOVALS,
+      confirmLabel: t('browser.removeTo.ok'),
+    });
+    if (!path) return;
+    try {
+      if (!entries.some((e) => e.path === path)) {
+        await createFile(path, '');
+        await refreshFiles();
+      }
+      openEditor();
+      await openFile(path);
+      const model = editor?.getModel();
+      if (!editor || !model) return;
+      const end = model.getFullModelRange().getEndPosition();
+      const before = model.getValue().length > 0 && !model.getValue().endsWith('\n') ? '\n' : '';
+      const block = `${before}${model.getValue().trim() ? '\n' : ''}ServerEvents.recipes(event => {\n${lines.map((l) => `  ${l}`).join('\n')}\n})\n`;
+      editor.executeEdits('recipe-browser', [{ range: new monaco.Range(end.lineNumber, end.column, end.lineNumber, end.column), text: block }]);
+      editor.pushUndoStop();
+      editor.revealLine(model.getLineCount());
+      status = { error: false, text: t('status.removalsAdded', { count: String(lines.length), path }) };
+    } catch (error) {
+      showError(error);
+    }
+  }
   const readOnly = $derived(current !== null && !canWrite(me, current));
   /** Forms: recipes in server scripts, items and blocks in startup scripts. */
   const formKind = $derived(
@@ -986,6 +1024,8 @@
     status = { error: false, text: t('status.reloading') };
     try {
       problems = await reload();
+      // Recipes, tags and data may have changed: the browser and the pickers fetch them again.
+      forgetReloadable();
       stale.clear();
       showProblemMarkers();
       const warnings = problems.length - errorCount;
@@ -1148,16 +1188,17 @@
   <header>
     <span class="brand">KubeJS Lab</span>
     <span class="tabs" role="tablist">
-      <button role="tab" class="tab" aria-selected={!inWiki} class:active={!inWiki} onclick={openEditor}>{t('tab.editor')}</button>
+      <button role="tab" class="tab" aria-selected={!away} class:active={!away} onclick={openEditor}>{t('tab.editor')}</button>
       <button role="tab" class="tab" aria-selected={inWiki} class:active={inWiki} disabled={!wikiAllowed} onclick={() => openWiki()}>{t('tab.wiki')}</button>
+      <button role="tab" class="tab" aria-selected={inRecipes} class:active={inRecipes} disabled={!wikiAllowed} onclick={openRecipes}>{t('tab.recipes')}</button>
     </span>
-    <span class="path" class:hidden={inWiki}>
+    <span class="path" class:hidden={away}>
       {current ?? ''}
       {#if current && dirty.has(current)}<span class="unsaved">({t('status.unsaved')})</span>{/if}
       {#if readOnly}<span class="read-only">({t('status.readOnly')})</span>{/if}
     </span>
     {#if me}<span class="user" title={t('user.title', { name: me.name })}>{me.name}</span>{/if}
-    {#if !inWiki}
+    {#if !away}
       <button class="quiet" class:active={showBlocks} onclick={toggleBlocks} disabled={!canShowBlocks(current) || readOnly} title={t('action.blocks.title')}>
         {showBlocks ? t('action.code') : t('action.blocks')}
       </button>
@@ -1166,7 +1207,7 @@
       <button onclick={save} disabled={!current || busy || readOnly || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
       <button class:active={historyOpen} onclick={() => (historyOpen = !historyOpen)} disabled={!current}>{t('action.history')}</button>
     {/if}
-    {#if !inWiki && reloadable(current)}
+    {#if !away && reloadable(current)}
       <button onclick={saveAndReload} disabled={reloading || busy} title="Ctrl+Shift+S">{t('action.saveReload')}</button>
     {/if}
     <button onclick={reloadScripts} disabled={reloading || !me?.reload}>{reloading ? t('action.reloading') : t('action.reload')}</button>
@@ -1181,6 +1222,11 @@
     <button class="quiet" onclick={toggleLang}>{t('lang.switch')}</button>
   </header>
 
+  {#if inRecipes}
+    <section class="wiki-area">
+      <RecipeBrowser canRemove={canWrite(me, 'server_scripts/x.js')} onremove={addRemovals} onerror={showError} />
+    </section>
+  {/if}
   {#if inWiki}
     <section class="wiki-area">
       <Wiki />
@@ -1188,7 +1234,7 @@
   {/if}
 
   <aside
-    class:hidden={inWiki}
+    class:hidden={away}
     oncontextmenu={(event) => {
       event.preventDefault();
       openMenu(null, event);
@@ -1223,7 +1269,7 @@
     {/if}
   </aside>
 
-  <main class:hidden={inWiki}>
+  <main class:hidden={away}>
     {#if tabs.length > 0}
       <TabBar {tabs} {current} onselect={openFile} onclose={requestClose} />
     {/if}
