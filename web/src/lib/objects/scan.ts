@@ -10,6 +10,8 @@ export interface FoundObject {
   registry: string;
   path: string;
   line: number;
+  /** The English name a script gives a created object (`.displayName('Ruby')`). */
+  displayName?: string;
 }
 
 const lineAt = (text: string, offset: number) => text.slice(0, offset).split('\n').length;
@@ -22,10 +24,15 @@ export function scanStartup(path: string, text: string): FoundObject[] {
     const start = events[i].index!;
     const end = i + 1 < events.length ? events[i + 1].index! : text.length;
     const registry = events[i][1];
-    for (const m of text.slice(start, end).matchAll(/\.create\(\s*['"]([^'"]+)['"]/g)) {
+    const body = text.slice(start, end);
+    const creates = [...body.matchAll(/\.create\(\s*['"]([^'"]+)['"]/g)];
+    creates.forEach((m, j) => {
       const raw = m[1];
-      out.push({ id: raw.includes(':') ? raw : `kubejs:${raw}`, kind: 'created', registry, path, line: lineAt(text, start + m.index!) });
-    }
+      // The chain of this create, up to the next one: where its display name would be.
+      const chain = body.slice(m.index!, j + 1 < creates.length ? creates[j + 1].index! : body.length);
+      const displayName = chain.match(/\.displayName\(\s*['"]([^'"]+)['"]/)?.[1];
+      out.push({ id: raw.includes(':') ? raw : `kubejs:${raw}`, kind: 'created', registry, path, line: lineAt(text, start + m.index!), displayName });
+    });
   }
   for (const event of text.matchAll(/(Item|Block)Events\.modification\(/g)) {
     const registry = event[1].toLowerCase();

@@ -11,6 +11,7 @@
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
   import { loadRegistry } from '../wiki/data';
+  import LangTool from './LangTool.svelte';
   import { langPath, lookAlikeModel, modelPath, scanLang, scanModel, scanStartup, withName, type FoundObject } from './scan';
 
   interface Props {
@@ -30,6 +31,7 @@
   let found = $state<FoundObject[]>([]);
   let scanning = $state(true);
   let filter = $state('');
+  let view = $state<'list' | 'lang'>('list');
 
   async function scan() {
     scanning = true;
@@ -144,10 +146,17 @@
 <div class="objects">
   <div class="bar">
     <h2>{t('objects.title')}</h2>
+    <span class="views">
+      <button type="button" class:on={view === 'list'} onclick={() => (view = 'list')}>{t('objects.viewList')}</button>
+      <button type="button" class:on={view === 'lang'} onclick={() => (view = 'lang')}>{t('objects.viewLang')}</button>
+    </span>
     <input class="search" bind:value={filter} placeholder={t('objects.search')} spellcheck="false" />
     <button type="button" class="quiet small" onclick={scan} disabled={scanning}>⟳</button>
     <HelpToggle />
   </div>
+  {#if view === 'lang'}
+    <LangTool {paths} {read} {onchange} created={found.filter((f) => f.kind === 'created')} {onerror} />
+  {:else}
   <HelpText entry={h('page')} />
 
   <div class="split">
@@ -200,6 +209,7 @@
       </div>
     {/if}
   </div>
+  {/if}
 </div>
 
 <style>
@@ -216,6 +226,19 @@
     display: flex;
     gap: 8px;
     align-items: center;
+  }
+  .views {
+    display: flex;
+  }
+  .views button {
+    padding: 3px 10px;
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .views button.on {
+    background: var(--selected);
+    color: var(--text);
   }
   h2 {
     margin: 0;

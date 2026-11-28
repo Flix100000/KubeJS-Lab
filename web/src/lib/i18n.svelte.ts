@@ -1194,6 +1194,15 @@ const en = {
   'help.objects.page': 'Found in this pack\'s own files: what startup scripts create, what modification events change, and names and looks set under kubejs/assets. "Open" jumps to the line.',
   'help.objects.rename': 'Gives any item or block (also from Minecraft or other mods) a new name in English and German. Written into kubejs/assets/<mod>/lang; empty = the normal name again.',
   'help.objects.looks': 'The item gets the look of another item, e.g. a stick that looks like a blaze rod. Written as an item model into kubejs/assets/<mod>/models/item. For your own picture, put a PNG into kubejs/assets/<mod>/textures/item instead.',
+  'objects.viewList': 'Overview',
+  'objects.viewLang': 'Translations',
+  'langtool.onlyMissing': 'Only missing or changed',
+  'langtool.count': '{shown} of {total}',
+  'langtool.save': 'Save {count} names',
+  'langtool.none': 'No objects without a name found.',
+  'langtool.key': 'Language key',
+  'langtool.missing': 'missing',
+  'help.objects.lang': 'Everything this pack creates, plus anything the game shows as a raw key (item.kubejs.ruby). Fill in English and German; saving writes kubejs/assets/<mod>/lang. A grey English text comes from the script\'s displayName.',
 };
 
 export type Key = keyof typeof en;
@@ -2392,6 +2401,15 @@ const de: Record<Key, string> = {
   'help.objects.page': 'Gefunden in den eigenen Dateien dieses Pakets: was Startup-Scripts erstellen, was Änderungs-Events ändern, und Namen und Aussehen unter kubejs/assets. „Öffnen“ springt zur Zeile.',
   'help.objects.rename': 'Gibt jedem Item oder Block (auch von Minecraft oder anderen Mods) einen neuen Namen auf Englisch und Deutsch. Wird in kubejs/assets/<mod>/lang geschrieben; leer = wieder der normale Name.',
   'help.objects.looks': 'Das Item bekommt das Aussehen eines anderen, z. B. ein Stock, der wie eine Lohenrute aussieht. Wird als Item-Modell in kubejs/assets/<mod>/models/item geschrieben. Für ein eigenes Bild leg stattdessen eine PNG in kubejs/assets/<mod>/textures/item.',
+  'objects.viewList': 'Übersicht',
+  'objects.viewLang': 'Übersetzungen',
+  'langtool.onlyMissing': 'Nur fehlende oder geänderte',
+  'langtool.count': '{shown} von {total}',
+  'langtool.save': '{count} Namen speichern',
+  'langtool.none': 'Keine Objekte ohne Namen gefunden.',
+  'langtool.key': 'Sprachschlüssel',
+  'langtool.missing': 'fehlt',
+  'help.objects.lang': 'Alles, was dieses Paket erstellt, plus alles, was das Spiel als rohen Schlüssel zeigt (item.kubejs.ruby). Englisch und Deutsch eintragen; Speichern schreibt kubejs/assets/<mod>/lang. Ein grauer englischer Text kommt aus displayName im Script.',
 };
 
 const LANG_KEY = 'kjslab.lang';
