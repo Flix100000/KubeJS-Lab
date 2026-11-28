@@ -139,13 +139,14 @@ explained. Inspiration: MCStacker (every setting a real field, no "type JSON her
       project created or changed, to reopen them.
 - [ ] **8.7 Lang tool** – list items, blocks, entities, effects, enchantments without a
       translation and add the missing keys.
-- [ ] **8.8 Settings and console** – settings dialog (theme, font size, keybinds, autosave,
-      default recipe namespace); command box (`/reload`, `/kubejs errors`, any command);
+- [ ] **8.8 Settings and console** – settings dialog (font size, keybinds, autosave, default
+      recipe namespace; no themes or colour schemes, not wanted); command box (`/reload`, `/kubejs errors`, any command);
       more checks: event in the wrong script folder, misspelled ids.
-- [ ] **8.9 Web editor without open port (LuckPerms style)** – optional, off by default: upload a
-      session to a paste/relay service, open a hosted web app by code, apply with a command. For
-      admins on rented servers without a game client and without an open port. Clearly marked
-      because scripts leave the server.
+- [ ] **8.9 Web editor without open port** – in the direction of LuckPerms' web editor, not a
+      copy of it: admins on rented servers without a game client and without an open port reach
+      the editor through a link the server hands out. The exact way (relay, hosted page, apply
+      by command or live) is decided when the milestone starts. Optional, off by default, clearly
+      marked if scripts leave the server.
 
 ## Ideas, not planned yet
 
