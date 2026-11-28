@@ -9,6 +9,7 @@ import net.bananemdnsa.kjslab.dump.ClassDump;
 import net.bananemdnsa.kjslab.dump.ClassReflector;
 import net.bananemdnsa.kjslab.dump.DumpCache;
 import net.bananemdnsa.kjslab.dump.GameDump;
+import net.bananemdnsa.kjslab.dump.LootSimulator;
 import net.bananemdnsa.kjslab.dump.RecipeDump;
 import net.bananemdnsa.kjslab.dump.RegistryDump;
 import net.bananemdnsa.kjslab.dump.Typings;
@@ -291,6 +292,23 @@ public final class EditorApi {
                     }
                     return json;
                 }, request.header("If-None-Match"));
+            }
+            case "POST /api/loot/simulate" -> {
+                requireWikiOrRead(caller);
+                LootSimulator.Request simulate;
+                try {
+                    simulate = GSON.fromJson(request.bodyText(), LootSimulator.Request.class);
+                } catch (RuntimeException e) {
+                    throw new HttpError(400, "Expected a simulation request as JSON");
+                }
+                if (simulate == null) {
+                    throw new HttpError(400, "Expected a simulation request as JSON");
+                }
+                try {
+                    return json(onServer(() -> LootSimulator.simulate(server, simulate)));
+                } catch (LootSimulator.Invalid e) {
+                    throw new HttpError(400, e.getMessage());
+                }
             }
             case "GET /api/dump/recipe-ids" -> {
                 requireWikiOrRead(caller);

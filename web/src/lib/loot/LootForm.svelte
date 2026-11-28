@@ -16,6 +16,7 @@
   import EntryEditor from './EntryEditor.svelte';
   import JsonField from './JsonField.svelte';
   import NumberField from './NumberField.svelte';
+  import Simulation from './Simulation.svelte';
   import { chanceOf, formatTable, hasCondition, missingNames, newEntry, newPool, others, setChance, setOthers, TABLE_TYPES, toggleCondition, typeOf } from './model';
 
   interface Props {
@@ -157,6 +158,11 @@
           <summary>{t('loot.tableFunctions')}</summary>
           <JsonField value={table.functions} onchange={(v) => (v === undefined ? delete table.functions : (table.functions = v))} placeholder="[]" />
         </details>
+
+        <details class="simulate">
+          <summary>{t('loot.sim.title')}</summary>
+          <Simulation {table} id={request.id} {pick} />
+        </details>
       </div>
     {/key}
 
@@ -286,6 +292,15 @@
     margin: 0;
     color: var(--error);
     font-size: 12px;
+  }
+  .simulate {
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+  }
+  .simulate summary {
+    color: var(--text);
+    font-weight: 600;
+    font-size: 13px;
   }
   .buttons {
     display: flex;
