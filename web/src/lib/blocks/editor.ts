@@ -163,8 +163,8 @@ function readableCode() {
 }
 
 const theme = () =>
-  Blockly.Theme.defineTheme('kjseditor-dark', {
-    name: 'kjseditor-dark',
+  Blockly.Theme.defineTheme('kjslab-dark', {
+    name: 'kjslab-dark',
     base: Blockly.Themes.Classic,
     componentStyles: {
       workspaceBackgroundColour: '#1e1e1e',

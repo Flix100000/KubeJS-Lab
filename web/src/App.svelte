@@ -1062,7 +1062,7 @@
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, save);
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyS, saveAndReload);
     editor.addAction({
-      id: 'kjseditor.recipeForm',
+      id: 'kjslab.recipeForm',
       label: t('action.form.title'),
       keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Alt | monaco.KeyCode.KeyR],
       contextMenuGroupId: 'navigation',
@@ -1073,7 +1073,7 @@
     });
     // Ctrl+Alt+I: Ctrl+Shift+I would open the browser's developer tools instead.
     editor.addAction({
-      id: 'kjseditor.insertId',
+      id: 'kjslab.insertId',
       label: t('action.insertId'),
       keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Alt | monaco.KeyCode.KeyI],
       contextMenuGroupId: 'navigation',

@@ -100,7 +100,7 @@ tasks.named('test', Test) {
 
 // ---- Web UI ----
 
-// The Svelte app in web/ is built with npm and shipped inside the jar under kjseditor_web/.
+// The Svelte app in web/ is built with npm and shipped inside the jar under kjslab_web/.
 def npm = System.getProperty('os.name').toLowerCase().contains('windows') ? 'npm.cmd' : 'npm'
 
 var npmInstall = tasks.register('npmInstall', Exec) {
@@ -121,7 +121,7 @@ var buildWeb = tasks.register('buildWeb', Exec) {
 
 tasks.named('processResources', ProcessResources) {
     from(buildWeb) {
-        into 'kjseditor_web'
+        into 'kjslab_web'
     }
 }
 

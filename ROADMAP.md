@@ -1,6 +1,6 @@
 # KubeJS Lab – Roadmap
 
-Name: KubeJS Lab (mod id `kjseditor`). Concept and all design decisions:
+Name: KubeJS Lab (mod id `kjslab`, until 2026-11-28 `kjseditor`). Concept and all design decisions:
 [concept doc](https://claude.ai/artifact/EsW4NR8JCWuoUUgH2tnas8).
 
 Side project: built in small steps over many sessions. Each milestone below is sized for one or
@@ -10,7 +10,7 @@ two sessions and ends in something that can be tried in the dev client.
 
 1. At the start of a session: read this file, pick the first unchecked milestone (or the one the
    maintainer names).
-2. Build it, then test it in the dev client (`./gradlew runClient`, world with cheats, `/kjseditor`).
+2. Build it, then test it in the dev client (`./gradlew runClient`, world with cheats, `/kjslab`).
 3. Tick the boxes, add a line to the session log at the bottom, note anything left open.
 4. Commit only after the maintainer says so. One milestone = one commit (or a few).
 
@@ -19,12 +19,12 @@ Monaco (later Blockly) · UI in English and German · wiki = generated vocabular
 written docs · code ↔ blocks round trip "functionally equal".
 
 Build notes: `./gradlew build` also runs `npm install` + `npm run build` in `web/` and ships the
-result under `kjseditor_web/` in the jar. Minecraft makes Java prefer IPv6, so anything that binds
+result under `kjslab_web/` in the jar. Minecraft makes Java prefer IPv6, so anything that binds
 a socket must name `127.0.0.1` explicitly.
 
 ## Phase 1 · Foundation
 
-- [x] **1.1 Prototype** – `/kjseditor` link with per-session token, local web server on
+- [x] **1.1 Prototype** – `/kjslab` link with per-session token, local web server on
       127.0.0.1, file tree of `kubejs/`, Monaco, save (Ctrl+S), trigger `/reload`, EN/DE.
 - [x] **1.2 File operations** – new file, new folder, rename/move, delete. Deleted items go to a
       trash outside `kubejs/` (so KubeJS never loads them). Open editor models follow a rename.
@@ -117,7 +117,7 @@ the maintainer decides, after the phases above.
 Release notes for later: the name is **KubeJS Lab** (chosen 2026-11-27; free on Modrinth then).
 "KubeJS Studio" is taken. Free on Modrinth as of 2026-11-27 (CurseForge
 not checked): KubeJS Lens, KubeJS Workshop, KubeJS Atelier, KubeJS Codex, KubeJS Desk, KubeLens,
-Kubeworks, ScriptBench. The mod id stays `kjseditor` whatever the display name.
+Kubeworks, ScriptBench. The mod id is `kjslab` since 2026-11-28 (was `kjseditor`).
 
 ## Session log
 
@@ -151,3 +151,4 @@ Kubeworks, ScriptBench. The mod id stays `kjseditor` whatever the display name.
 | 2026-11-28 | 5.2 | Startup form for `StartupEvents.registry(…)` (`web/src/lib/builders/`). New dump part `/api/dump/builders` (`BuilderDump`, from KubeJS' `BuilderTypeRegistryHandler`): per registry the default type and every builder type with its class (item: 12 types + default, block: 15 + default, fluid); the builder classes are now roots of the class dump. Fields come from the builder's chainable methods: simple parameters (numbers, ticks, booleans, text/Component, ids, tag lists, enums as dropdowns) become inputs, methods without parameters checkboxes (three states where a boolean overload exists), the `…SoundType()` methods one "sound" dropdown; common fields first, the rest under "More" with a filter. Reads `event.create(id[, type])` chains (unknown calls such as `.color(…)` kept as written), switching type keeps values. The header button is now "Form" (recipes in server scripts, objects in startup scripts, Ctrl+Alt+R); outside a registry event it inserts the whole event. Block view: "Edit as form" on code blocks, registry taken from the event block's target. Typings: methods returning their own class or a superclass return `this` (builder chains keep their type), enum parameters accept the lower-case constant names, and `StartupEvents.registry('item', …)` gets an overload whose `create` returns the right builder per type — `event.create('x').displayName(…).maxStackSize(…)` no longer shows false errors. 64 unit tests green; checked live (item and block edit, type change, new item with wrapper, block view). |
 | 2026-11-28 | 5.3 | Tag and tooltip forms (`web/src/lib/forms/`). Tags (`ServerEvents.tags`): add / remove / removeAll / removeAllTagsFrom, tag with tag picker, entries (ids, `#tags`, `@mods`) with the picker list of the event's registry; reads one value, a list or several arguments. Tooltips (`ItemEvents.modifyTooltips`, server and client): filter, lines with optional `Text.<colour>`, conditions shift/ctrl/alt/advanced/creative from `TooltipRequirements`. The "Form" button now picks the form from the event around the cursor; outside any known event a server script asks (recipe, tag, tooltip) and the result gets its event written around it (recipes too now). Block view: "Edit as form" also on tag/tooltip method blocks; the result is read back inside the same event. Loot dropped from this milestone: KubeJS 7 has no loot events (survey of the dump), noted under Ideas. Checked live: tag edit and new wrapped tag, tooltip edit with colours and Shift, block-view tag edit; KubeJS reload 0 errors, "added 4 objects, removed 11 objects" in the item tags. |
 | 2026-11-28 | Push, 6.1 | Repo renamed to KubeJS-Lab: origin updated, 29 commits pushed. Loot table form (`web/src/lib/loot/`) for `data/<mod>/loot_table/**.json`: the "Form" button edits the file's JSON in place, so every key without a field is kept. Table type and random sequence; pools with rolls and bonus rolls (fixed, from–to, binomial or JSON), chance and survives-explosion shortcuts; entries item/tag/other table/empty/dynamic and nested alternatives/group/sequence, with weight, quality, count (`set_count`, written first so fortune still applies), chance, survives explosion; other functions and conditions as JSON. "Start from the game's version" / "Copy another table…" load a table the game has loaded via new `GET /api/dump/loot?id=` (Minecraft's own codec, forgotten on reload). New files in loot folders get .json and block/chest templates. Checked live: copied iron ore into a diamond ore override, swapped the drop to 1–2 diamonds, `/reload` without errors, the game's loaded table matches. |
+| 2026-11-28 | Mod id | Mod id `kjseditor` → `kjslab`: package `net.bananemdnsa.kjslab`, main class `KjsLab`, `assets/kjslab`, `kjslab_web/` in the jar, command `/kjslab` (and `/kjslab web`), permission nodes `kjslab.*` (servers with a permission plugin must rename their nodes), config `kjslab-common.toml`, game folder `kjslab/`, network channels and browser storage keys. `LegacyNames` moves an existing `kjseditor/` folder and `config/kjseditor-common.toml` on first start (never over existing new ones); checked on the test server: history, audit log and the open web port carried over. Old worlds log a one-time "kjseditor MISSING" note (the mod registers no content). 67 unit tests green. |

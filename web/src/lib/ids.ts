@@ -38,7 +38,7 @@ export function insertId(editor: monaco.editor.IStandaloneCodeEditor, pick: Pick
   const value = pick.prefix + pick.id;
   const inString = stringAt(model.getLineContent(selection.startLineNumber), selection.startColumn) !== null;
   const text = inString ? value : `'${value}'`;
-  editor.executeEdits('kjseditor-picker', [{ range: selection, text, forceMoveMarkers: true }]);
+  editor.executeEdits('kjslab-picker', [{ range: selection, text, forceMoveMarkers: true }]);
   editor.focus();
 }
 

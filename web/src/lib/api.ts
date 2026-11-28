@@ -3,7 +3,7 @@
 
 import type { Me } from './permissions';
 
-const TOKEN_KEY = 'kjseditor.token';
+const TOKEN_KEY = 'kjslab.token';
 
 export interface FileEntry {
   path: string;

@@ -10,8 +10,8 @@ const en = {
   'status.saved': 'Saved {path}',
   'status.reloading': 'Reloading data and server scripts…',
   'status.unsaved': 'unsaved',
-  'error.noToken': 'No access token. Open the editor with /kjseditor in game.',
-  'error.unauthorized': 'The link is no longer valid. Run /kjseditor (or /kjseditor web) again for a new one.',
+  'error.noToken': 'No access token. Open the editor with /kjslab in game.',
+  'error.unauthorized': 'The link is no longer valid. Run /kjslab (or /kjslab web) again for a new one.',
   'error.offline': 'The game is not reachable. Is the world still open?',
   'error.generic': 'Error: {message}',
   'confirm.leave': 'You have unsaved changes.',
@@ -28,7 +28,7 @@ const en = {
   'dialog.rename.title': 'Rename {name}',
   'dialog.rename.hint': 'A path with / moves it to another folder.',
   'dialog.delete.title': 'Delete {name}?',
-  'dialog.delete.message': 'It is moved to kjseditor/trash in the game folder, so KubeJS no longer loads it.',
+  'dialog.delete.message': 'It is moved to kjslab/trash in the game folder, so KubeJS no longer loads it.',
   'dialog.delete.dirty': 'Unsaved changes in it will be lost.',
   'dialog.create': 'Create',
   'dialog.rename': 'Rename',
@@ -418,8 +418,8 @@ const de: Record<Key, string> = {
   'status.saved': '{path} gespeichert',
   'status.reloading': 'Daten und Server-Scripts werden neu geladen…',
   'status.unsaved': 'ungespeichert',
-  'error.noToken': 'Kein Zugangs-Token. Öffne den Editor im Spiel mit /kjseditor.',
-  'error.unauthorized': 'Der Link gilt nicht mehr. Hol dir mit /kjseditor (oder /kjseditor web) einen neuen.',
+  'error.noToken': 'Kein Zugangs-Token. Öffne den Editor im Spiel mit /kjslab.',
+  'error.unauthorized': 'Der Link gilt nicht mehr. Hol dir mit /kjslab (oder /kjslab web) einen neuen.',
   'error.offline': 'Das Spiel ist nicht erreichbar. Ist die Welt noch offen?',
   'error.generic': 'Fehler: {message}',
   'confirm.leave': 'Du hast ungespeicherte Änderungen.',
@@ -436,7 +436,7 @@ const de: Record<Key, string> = {
   'dialog.rename.title': '{name} umbenennen',
   'dialog.rename.hint': 'Ein Pfad mit / verschiebt es in einen anderen Ordner.',
   'dialog.delete.title': '{name} löschen?',
-  'dialog.delete.message': 'Es wird nach kjseditor/trash im Spielordner verschoben, KubeJS lädt es dann nicht mehr.',
+  'dialog.delete.message': 'Es wird nach kjslab/trash im Spielordner verschoben, KubeJS lädt es dann nicht mehr.',
   'dialog.delete.dirty': 'Ungespeicherte Änderungen darin gehen verloren.',
   'dialog.create': 'Anlegen',
   'dialog.rename': 'Umbenennen',
@@ -814,7 +814,7 @@ const de: Record<Key, string> = {
   'template.tooltips': 'Tooltips',
 };
 
-const LANG_KEY = 'kjseditor.lang';
+const LANG_KEY = 'kjslab.lang';
 
 function initialLang(): 'en' | 'de' {
   try {

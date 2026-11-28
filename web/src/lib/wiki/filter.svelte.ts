@@ -3,7 +3,7 @@
 
 import type { ScriptType } from './data';
 
-const KEY = 'kjseditor.wiki.types';
+const KEY = 'kjslab.wiki.types';
 
 function initial(): Record<ScriptType, boolean> {
   try {
