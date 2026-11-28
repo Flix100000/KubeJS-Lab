@@ -47,6 +47,8 @@ export interface ModifyCall {
   order: string[];
   /** Lines of the callback the form does not know, kept as written. */
   extra: string[];
+  /** Item components set with `item.set('[...]')` (attributes, lore …), or ''. */
+  components?: string;
 }
 
 export interface ModifyCatalog {
@@ -168,6 +170,7 @@ export function writeModify(call: ModifyCall, fields: ModifyField[], indent = ''
     else if (field.assign) lines.push(`${call.param}.${field.name} = ${valueCode(value.values[0])}`);
     else lines.push(`${call.param}.${field.method}(${value.values.map(valueCode).join(', ')})`);
   }
+  if (call.components) lines.push(`${call.param}.set(${quote(call.components)})`);
   lines.push(...call.extra);
   const body = lines.length === 0 ? '{}' : `{\n${lines.map((l) => `${indent}  ${l}`).join('\n')}\n${indent}}`;
   return { code: `${call.receiver}.modify(${target}, ${call.param} => ${body})`, missing: targets.length === 0 };
@@ -228,6 +231,14 @@ export function readModify(expression: Node, source: string, kind: ModifyKind, f
       if (field && !isModifySet(call.values[field.name])) {
         call.values[field.name] = field.params.length === 0 ? { on: true } : { values: field.params.map((p, i) => readValue(e.arguments[i], p.widget, source)) };
         call.order.push(field.name);
+        read = true;
+      }
+    }
+    // item.set('[attribute_modifiers=...]'): components, edited with the item data dialog.
+    if (!read && e?.type === 'CallExpression' && onParam(e.callee as AnyNode) === 'set' && e.arguments.length === 1 && !call.components) {
+      const arg = e.arguments[0] as AnyNode;
+      if (arg.type === 'Literal' && typeof arg.value === 'string' && arg.value.trim().startsWith('[')) {
+        call.components = arg.value.trim();
         read = true;
       }
     }

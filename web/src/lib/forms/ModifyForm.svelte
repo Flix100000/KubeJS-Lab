@@ -21,6 +21,7 @@
   import { t } from '../i18n.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
+  import ItemStackEditor from '../recipes/ItemStackEditor.svelte';
   import ValueField from '../recipes/ValueField.svelte';
   import { isEmpty, type Value } from '../recipes/model';
   import { helpFor, labelFor } from '../help.svelte';
@@ -34,7 +35,7 @@
   interface Props {
     request: ModifyFormRequest;
     catalog: ModifyCatalog;
-    pick: (kind: PickKind) => Promise<Pick | null>;
+    pick: (kind: PickKind, registry?: string) => Promise<Pick | null>;
   }
 
   let { request, catalog, pick }: Props = $props();
@@ -48,6 +49,9 @@
   let values = $state<Record<string, ModifyValue>>(start.call ? structuredClone($state.snapshot(start.call.values) as Record<string, ModifyValue>) : {});
   const extra = start.call?.extra ?? [];
   let moreOpen = $state(false);
+  // svelte-ignore state_referenced_locally
+  let components = $state(start.call?.components ?? '');
+  let editingStack = $state(false);
   let filter = $state('');
 
   const fields = $derived(catalog.fields[kind]);
@@ -68,7 +72,7 @@
   const partly = (v: ModifyValue | undefined) => !!v && ('on' in v ? v.on : v.values.some((x) => !isEmpty(x)));
 
   const written = $derived.by(() => {
-    const call: ModifyCall = { kind, receiver: start.call?.receiver ?? start.receiver, targets, param, values, order: start.call?.order ?? [], extra };
+    const call: ModifyCall = { kind, receiver: start.call?.receiver ?? start.receiver, targets, param, values, order: start.call?.order ?? [], extra, components: kind === 'item' ? components : '' };
     const { code, missing } = writeModify(call, fields, start.wrap ? '' : start.indent);
     if (!start.wrap) return { code, missing };
     const inner = code.split('\n').join('\n  ');
@@ -151,6 +155,29 @@
       <HelpText entry={helpFor(['help.modify.targets'])} />
     </div>
 
+    {#if kind === 'item'}
+      <div class="field">
+        <span class="label"><FieldName friendly={t('item.title')} code={`${param}.set('[…]')`} /> <HelpButton entry={helpFor(['help.modify.components'])} /></span>
+        <span class="row">
+          <button type="button" class="quiet small" onclick={() => (editingStack = true)}>⚙ {components ? t('item.edit') : t('item.open')}</button>
+          {#if components}<code class="components" title={components}>{components}</code>{/if}
+        </span>
+        <HelpText entry={helpFor(['help.modify.components'])} />
+      </div>
+      {#if editingStack}
+        <ItemStackEditor
+          id={targets.find((x) => x.trim() && !/^[#@]/.test(x.trim())) ?? ''}
+          {components}
+          {pick}
+          onsave={(c) => {
+            components = c;
+            editingStack = false;
+          }}
+          oncancel={() => (editingStack = false)}
+        />
+      {/if}
+    {/if}
+
     <div class="fields">
       {#if fields.length === 0}
         <p class="muted">{t('modify.form.noFields')}</p>
@@ -186,6 +213,15 @@
 </div>
 
 <style>
+  .components {
+    font-size: 11px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    flex: 1;
+  }
   .param-name {
     display: block;
     font-size: 11px;

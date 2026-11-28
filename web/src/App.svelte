@@ -46,7 +46,8 @@
   import ContextMenu, { type MenuItem } from './lib/ContextMenu.svelte';
   import Dialog, { type DialogRequest } from './lib/Dialog.svelte';
   import FileTree from './lib/FileTree.svelte';
-  import { openEditor, openRecipes, openTags, openWiki, route } from './lib/wiki/route.svelte';
+  import { openEditor, openObjects, openRecipes, openTags, openWiki, route } from './lib/wiki/route.svelte';
+  import ObjectsPage from './lib/objects/ObjectsPage.svelte';
   import TagBrowser from './lib/tags/TagBrowser.svelte';
   import RecipeBrowser from './lib/recipes/RecipeBrowser.svelte';
   import Wiki from './lib/wiki/Wiki.svelte';
@@ -236,12 +237,33 @@
   const inWiki = $derived(route.mode === 'wiki' && wikiAllowed);
   const inRecipes = $derived(route.mode === 'recipes' && wikiAllowed);
   const inTags = $derived(route.mode === 'tags' && wikiAllowed);
+  const inObjects = $derived(route.mode === 'objects' && wikiAllowed);
   /** The editor's own views are hidden (but kept) while the wiki or the recipe browser is open. */
-  const away = $derived(inWiki || inRecipes || inTags);
+  const away = $derived(inWiki || inRecipes || inTags || inObjects);
   /** Where the recipe browser writes removals by default. */
   const REMOVALS = 'server_scripts/removed_recipes.js';
   const NEW_RECIPES = 'server_scripts/recipes.js';
   const TAG_CHANGES = 'server_scripts/tags.js';
+
+  /**
+   * Writes a whole small file straight to disk (lang entries, item models) after showing the change.
+   * A file open with unsaved edits is left alone, so nothing typed there is lost.
+   */
+  async function writeWholeFile(path: string, content: string): Promise<boolean> {
+    const open = openFiles.get(path);
+    if (open && open.model.getAlternativeVersionId() !== open.savedVersion) {
+      status = { error: true, text: t('objects.unsaved', { path }) };
+      return false;
+    }
+    const exists = entries.some((e) => e.path === path);
+    const before = exists ? await readFile(path) : null;
+    if (!(await previewChange(path, before?.content ?? '', content))) return false;
+    if (before) await writeFile(path, content, before.hash);
+    else await createFile(path, content);
+    await refreshFiles();
+    status = { error: false, text: t('status.saved', { path }) };
+    return true;
+  }
 
   /** From the tag browser: the changes as a `ServerEvents.tags` block at the end of a server script. */
   async function addTagChanges(registry: string, lines: string[]) {
@@ -1395,6 +1417,7 @@
       <button role="tab" class="tab" aria-selected={inWiki} class:active={inWiki} disabled={!wikiAllowed} onclick={() => openWiki()}>{t('tab.wiki')}</button>
       <button role="tab" class="tab" aria-selected={inRecipes} class:active={inRecipes} disabled={!wikiAllowed} onclick={openRecipes}>{t('tab.recipes')}</button>
       <button role="tab" class="tab" aria-selected={inTags} class:active={inTags} disabled={!wikiAllowed} onclick={openTags}>{t('tab.tags')}</button>
+      <button role="tab" class="tab" aria-selected={inObjects} class:active={inObjects} disabled={!wikiAllowed} onclick={openObjects}>{t('tab.objects')}</button>
     </span>
     <span class="path" class:hidden={away}>
       {current ?? ''}
@@ -1433,6 +1456,22 @@
         onremove={addRemovals}
         onedit={(id, mode) => recipeFromBrowser(id, mode)}
         onnew={() => recipeFromBrowser(null, 'new')}
+        onerror={showError}
+      />
+    </section>
+  {/if}
+  {#if inObjects}
+    <section class="wiki-area">
+      <ObjectsPage
+        paths={entries.filter((e) => !e.dir).map((e) => e.path)}
+        read={async (path) => openFiles.get(path)?.model.getValue() ?? (await readFile(path)).content}
+        onopen={(path, line) => {
+          openEditor();
+          jumpTo({ path, line });
+        }}
+        onchange={writeWholeFile}
+        pick={pickFor}
+        canWrite={canWrite(me, 'assets/x.json')}
         onerror={showError}
       />
     </section>
