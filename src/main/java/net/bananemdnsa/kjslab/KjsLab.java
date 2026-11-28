@@ -24,8 +24,6 @@ public class KjsLab {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public KjsLab(IEventBus modBus, ModContainer container) {
-        // Before the config is registered, so its old file is found under the new name.
-        LegacyNames.migrate();
         container.registerConfig(ModConfig.Type.COMMON, EditorConfig.SPEC);
         modBus.addListener(EditorNetwork::register);
         NeoForge.EVENT_BUS.addListener(EditorCommand::register);
