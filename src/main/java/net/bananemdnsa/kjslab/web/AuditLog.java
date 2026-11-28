@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -23,10 +24,17 @@ public final class AuditLog {
 
     private final Path file;
     private final Clock clock;
+    /** Past this size the log moves to audit.log.1; 0 = it grows forever. */
+    private final long maxBytes;
 
     public AuditLog(Path file, Clock clock) {
+        this(file, clock, 0);
+    }
+
+    public AuditLog(Path file, Clock clock, long maxBytes) {
         this.file = file;
         this.clock = clock;
+        this.maxBytes = maxBytes;
     }
 
     /**
@@ -38,6 +46,9 @@ public final class AuditLog {
                 + (detail == null || detail.isEmpty() ? "" : " " + detail.replaceAll("[\\r\\n]+", " ")) + "\n";
         try {
             Files.createDirectories(file.getParent());
+            if (maxBytes > 0 && Files.isRegularFile(file) && Files.size(file) >= maxBytes) {
+                Files.move(file, file.resolveSibling(file.getFileName() + ".1"), StandardCopyOption.REPLACE_EXISTING);
+            }
             Files.writeString(file, line, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (IOException e) {
             // A missing log line must not undo or block the change itself, but it must not vanish.

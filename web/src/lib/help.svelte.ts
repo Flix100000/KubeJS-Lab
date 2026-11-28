@@ -18,6 +18,10 @@ function initialLevel(): HelpLevel {
 
 export const help = $state<{ level: HelpLevel; flipped: Record<string, boolean> }>({ level: initialLevel(), flipped: {} });
 
+export function setHelpLevel(level: HelpLevel): void {
+  if (help.level !== level) toggleHelpLevel();
+}
+
 export function toggleHelpLevel(): void {
   help.level = help.level === 'beginner' ? 'compact' : 'beginner';
   // A new level starts clean: every text follows it again.

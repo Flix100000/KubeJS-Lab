@@ -49,6 +49,9 @@
   import { openEditor, openObjects, openRecipes, openTags, openWiki, route } from './lib/wiki/route.svelte';
   import ObjectsPage from './lib/objects/ObjectsPage.svelte';
   import TagBrowser from './lib/tags/TagBrowser.svelte';
+  import SettingsDialog from './lib/SettingsDialog.svelte';
+  import { matchesChord, parseChord, settings, type Chord } from './lib/settings.svelte';
+  import { setTypeChecks } from './lib/typings';
   import RecipeBrowser from './lib/recipes/RecipeBrowser.svelte';
   import Wiki from './lib/wiki/Wiki.svelte';
   import { forgetReloadable } from './lib/wiki/data';
@@ -142,7 +145,8 @@
       const string = stringAt(model.getLineContent(position.lineNumber), position.column);
       kind = await expectedKind(model, position, string?.start);
     }
-    pickerKind = pickKindFor(kind);
+    // Where the spot does not say what it expects, the tab from the settings.
+    pickerKind = kind === null && settings.pickerTab !== 'auto' ? settings.pickerTab : pickKindFor(kind);
     pickerRegistry = undefined;
     pickerOpen = true;
   }
@@ -231,6 +235,85 @@
       showError(error);
     }
   }
+  let settingsOpen = $state(false);
+
+  /** A chord from the settings as a Monaco keybinding, or null if it cannot be one. */
+  function keybinding(chord: Chord | null): number | null {
+    if (!chord) return null;
+    const name = /^[A-Z]$/.test(chord.key) ? `Key${chord.key}` : /^[0-9]$/.test(chord.key) ? `Digit${chord.key}` : chord.key;
+    const code = (monaco.KeyCode as unknown as Record<string, number>)[name];
+    if (code === undefined) return null;
+    return (chord.ctrl ? monaco.KeyMod.CtrlCmd : 0) | (chord.shift ? monaco.KeyMod.Shift : 0) | (chord.alt ? monaco.KeyMod.Alt : 0) | code;
+  }
+  /** The rebindable editor shortcuts, registered again whenever the settings change them. */
+  let keyBindings: monaco.IDisposable[] = [];
+  function bindKeys() {
+    if (!editor) return;
+    keyBindings.forEach((d) => d.dispose());
+    const keys = (text: string) => {
+      const key = keybinding(parseChord(text));
+      return key === null ? [] : [key];
+    };
+    keyBindings = [
+      editor.addAction({
+        id: 'kjslab.recipeForm',
+        label: t('action.form.title'),
+        keybindings: keys(settings.keyForm),
+        contextMenuGroupId: 'navigation',
+        contextMenuOrder: 0.5,
+        run: () => void formAtCursor(),
+      }),
+      // Ctrl+Alt+I by default: Ctrl+Shift+I would open the browser's developer tools instead.
+      editor.addAction({
+        id: 'kjslab.insertId',
+        label: t('action.insertId'),
+        keybindings: keys(settings.keyPicker),
+        contextMenuGroupId: 'navigation',
+        contextMenuOrder: 0,
+        run: () => void openPicker(),
+      }),
+      editor.addAction({ id: 'kjslab.saveReload', label: t('action.saveReload'), keybindings: keys(settings.keySaveReload), run: () => void saveAndReload() }),
+    ];
+  }
+  $effect(() => {
+    void settings.keyForm;
+    void settings.keyPicker;
+    void settings.keySaveReload;
+    bindKeys();
+  });
+  // Editor look and behaviour from the settings.
+  /** Puts the editor settings into effect; also called once the editor exists. */
+  function applyEditorSettings() {
+    document.body.style.fontSize = `${settings.uiFontSize}px`;
+    setTypeChecks(settings.typeChecks);
+    const options: monaco.editor.IEditorOptions = {
+      fontSize: settings.editorFontSize,
+      wordWrap: settings.wordWrap ? 'on' : 'off',
+      minimap: { enabled: settings.minimap },
+      hover: { delay: settings.hoverDelay },
+      quickSuggestionsDelay: settings.suggestDelay,
+    };
+    const tabSize = settings.tabSize;
+    if (!editor) return;
+    editor.updateOptions(options);
+    for (const file of openFiles.values()) file.model.updateOptions({ tabSize, indentSize: tabSize });
+  }
+  // Every setting is read before the editor check, so the effect re-runs on each change.
+  $effect(applyEditorSettings);
+  // The search panel's shortcut works everywhere on the page, not only in the editor.
+  $effect(() => {
+    const chord = parseChord(settings.keySearch);
+    const onKey = (event: KeyboardEvent) => {
+      if (!matchesChord(event, chord)) return;
+      event.preventDefault();
+      openEditor();
+      asideView = 'search';
+      setTimeout(() => document.querySelector<HTMLInputElement>('.search-panel input, aside input')?.focus());
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   let trashOpen = $state(false);
   let me = $state<Me | null>(null);
   const wikiAllowed = $derived(me !== null && (me.wiki || me.read));
@@ -241,9 +324,10 @@
   /** The editor's own views are hidden (but kept) while the wiki or the recipe browser is open. */
   const away = $derived(inWiki || inRecipes || inTags || inObjects);
   /** Where the recipe browser writes removals by default. */
-  const REMOVALS = 'server_scripts/removed_recipes.js';
-  const NEW_RECIPES = 'server_scripts/recipes.js';
-  const TAG_CHANGES = 'server_scripts/tags.js';
+  // Default target files, from the settings.
+  const REMOVALS = $derived(settings.removalsFile);
+  const NEW_RECIPES = $derived(settings.recipesFile);
+  const TAG_CHANGES = $derived(settings.tagsFile);
 
   /**
    * Writes a whole small file straight to disk (lang entries, item models) after showing the change.
@@ -413,6 +497,7 @@
 
   /** Shows a change to a file before it is made; resolves true to make it. */
   function previewChange(path: string, before: string, after: string): Promise<boolean> {
+    if (settings.preview === 'never') return Promise.resolve(true);
     return new Promise((resolve) => {
       changePreview = {
         path,
@@ -824,8 +909,18 @@
     else syntaxProblems.delete(path);
   }
 
+  /** Saves the file a while after the last change, if the settings ask for it and it is still shown. */
+  let autosaveTimer: ReturnType<typeof setTimeout> | undefined;
+  function scheduleAutosave(path: string) {
+    if (settings.autosave !== 'delay') return;
+    clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(() => {
+      if (current === path && dirty.has(path) && !busy) save();
+    }, settings.autosaveDelay);
+  }
+
   function scheduleSyntaxCheck(path: string, model: monaco.editor.ITextModel) {
-    if (!path.endsWith('.js')) return;
+    if (!path.endsWith('.js') || !settings.syntaxChecks) return;
     clearTimeout(syntaxTimers.get(path));
     syntaxTimers.set(
       path,
@@ -924,6 +1019,7 @@
       await refreshFiles();
       status = { error: false, text: t('status.created', { path }) };
       await openFile(path);
+      if (settings.newJsInBlocks && path.endsWith('.js') && !showBlocks) toggleBlocks();
     } catch (error) {
       showError(error);
     }
@@ -1042,10 +1138,12 @@
         file = { model, savedVersion: model.getAlternativeVersionId(), hash };
         const opened = file;
         // Undo back to the saved text clears the marker again, which a plain "changed" flag would not.
+        model.updateOptions({ tabSize: settings.tabSize, indentSize: settings.tabSize });
         model.onDidChangeContent(() => {
           if (model.getAlternativeVersionId() === opened.savedVersion) dirty.delete(path);
           else dirty.add(path);
           scheduleSyntaxCheck(path, model);
+          scheduleAutosave(path);
         });
         openFiles.set(path, file);
         if (!openOrder.includes(path)) openOrder = [...openOrder, path];
@@ -1068,6 +1166,9 @@
     busy = true;
     saves++;
     try {
+      if (settings.formatOnSave && path.endsWith('.js') && editor?.getModel() === file.model) {
+        await editor.getAction('editor.action.formatDocument')?.run();
+      }
       const version = file.model.getAlternativeVersionId();
       const text = file.model.getValue();
       const syntaxError = await firstSyntaxError(path, file.model, text);
@@ -1325,28 +1426,11 @@
       quickSuggestions: { other: true, comments: false, strings: true },
     });
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, save);
-    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyS, saveAndReload);
-    editor.addAction({
-      id: 'kjslab.recipeForm',
-      label: t('action.form.title'),
-      keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Alt | monaco.KeyCode.KeyR],
-      contextMenuGroupId: 'navigation',
-      contextMenuOrder: 0.5,
-      run: () => {
-        formAtCursor();
-      },
+    editor.onDidBlurEditorWidget(() => {
+      if (settings.autosave === 'blur' && current && dirty.has(current) && !busy) save();
     });
-    // Ctrl+Alt+I: Ctrl+Shift+I would open the browser's developer tools instead.
-    editor.addAction({
-      id: 'kjslab.insertId',
-      label: t('action.insertId'),
-      keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Alt | monaco.KeyCode.KeyI],
-      contextMenuGroupId: 'navigation',
-      contextMenuOrder: 0,
-      run: () => {
-        openPicker();
-      },
-    });
+    bindKeys();
+    applyEditorSettings();
     registerIdCompletion();
     registerHover();
     registerSnippets();
@@ -1435,7 +1519,7 @@
       <button class:active={historyOpen} onclick={() => (historyOpen = !historyOpen)} disabled={!current}>{t('action.history')}</button>
     {/if}
     {#if !away && reloadable(current)}
-      <button onclick={saveAndReload} disabled={reloading || busy} title="Ctrl+Shift+S">{t('action.saveReload')}</button>
+      <button onclick={saveAndReload} disabled={reloading || busy} title={settings.keySaveReload}>{t('action.saveReload')}</button>
     {/if}
     <button onclick={reloadScripts} disabled={reloading || !me?.reload}>{reloading ? t('action.reloading') : t('action.reload')}</button>
     <button
@@ -1447,6 +1531,7 @@
       {t('action.problems', { count: String(panelProblems.length) })}
     </button>
     <button class="quiet" onclick={toggleLang}>{t('lang.switch')}</button>
+    <button class="quiet" onclick={() => (settingsOpen = true)} title={t('settings.title')} aria-label={t('settings.title')}>⚙</button>
   </header>
 
   {#if inRecipes}
@@ -1587,6 +1672,9 @@
 {/if}
 {#if recipeForm}
   <RecipeForm request={recipeForm.request} catalog={recipeForm.catalog} pick={pickFor} />
+{/if}
+{#if settingsOpen}
+  <SettingsDialog onclose={() => (settingsOpen = false)} />
 {/if}
 {#if changePreview}
   <ChangePreview request={changePreview} />

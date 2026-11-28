@@ -1203,6 +1203,93 @@ const en = {
   'langtool.key': 'Language key',
   'langtool.missing': 'missing',
   'help.objects.lang': 'Everything this pack creates, plus anything the game shows as a raw key (item.kubejs.ruby). Fill in English and German; saving writes kubejs/assets/<mod>/lang. A grey English text comes from the script\'s displayName.',
+  'settings.title': 'Settings',
+  'settings.search': 'Search settings',
+  'settings.reset': 'Reset all to default',
+  'settings.close': 'Close',
+  'settings.change': 'Change',
+  'settings.pressKeys': 'Press the new keys … (Esc = cancel)',
+  'settings.group.language': 'Language and help',
+  'settings.group.ui': 'Interface',
+  'settings.group.editor': 'Code editor',
+  'settings.group.keys': 'Shortcuts',
+  'settings.group.forms': 'Forms and tools',
+  'settings.group.server': 'Server (config file, read only)',
+  'settings.language': 'Language',
+  'settings.opt.language.auto': 'like the browser',
+  'settings.helpLevel': 'Explanations',
+  'settings.uiFontSize': 'Text size (px)',
+  'settings.preview': 'Show changes before applying',
+  'settings.opt.preview.always': 'always',
+  'settings.opt.preview.never': 'never, apply at once',
+  'settings.editorFontSize': 'Code size (px)',
+  'settings.tabSize': 'Indent',
+  'settings.opt.tabSize.2': '2 spaces',
+  'settings.opt.tabSize.4': '4 spaces',
+  'settings.wordWrap': 'Wrap long lines',
+  'settings.minimap': 'Minimap',
+  'settings.formatOnSave': 'Format on save',
+  'settings.autosave': 'Save automatically',
+  'settings.opt.autosave.off': 'off',
+  'settings.opt.autosave.delay': 'shortly after typing',
+  'settings.opt.autosave.blur': 'when leaving the editor',
+  'settings.autosaveDelay': 'Autosave delay (ms)',
+  'settings.hoverDelay': 'Hover delay (ms)',
+  'settings.suggestDelay': 'Suggestion delay (ms)',
+  'settings.typeChecks': 'Type checks while typing',
+  'settings.syntaxChecks': 'Syntax check while typing',
+  'settings.newJsInBlocks': 'Open new scripts in blocks',
+  'settings.keyForm': 'Form at the cursor',
+  'settings.keyPicker': 'Insert id',
+  'settings.keySaveReload': 'Save and reload',
+  'settings.keySearch': 'Search in all files',
+  'settings.recipeNamespace': 'Namespace for recipe ids',
+  'settings.recipesFile': 'Script for new recipes',
+  'settings.removalsFile': 'Script for removed recipes',
+  'settings.tagsFile': 'Script for tag changes',
+  'settings.pickerTab': 'Picker starts on',
+  'settings.opt.pickerTab.auto': 'what the spot needs',
+  'settings.opt.pickerTab.item': 'items',
+  'settings.opt.pickerTab.block': 'blocks',
+  'settings.opt.pickerTab.fluid': 'fluids',
+  'settings.opt.pickerTab.entity': 'entities',
+  'settings.opt.pickerTab.tag': 'tags',
+  'settings.server': 'Server',
+  'settings.server.history': 'File history',
+  'settings.server.historyValue': 'at least {versions} versions per file, all from the last {days} days',
+  'settings.server.trash': 'Empty the trash',
+  'settings.server.trashDays': 'after {days} days',
+  'settings.server.audit': 'Audit log',
+  'settings.server.auditSize': 'new file after {kb} KiB',
+  'settings.server.never': 'never',
+  'settings.server.port': 'Direct web port',
+  'settings.server.unavailable': 'The server did not send its settings.',
+  'help.settings.language': 'The language of the editor. "Like the browser" follows your browser\'s language.',
+  'help.settings.helpLevel': 'On: every field explains itself. Off: compact, explanations behind the ?.',
+  'help.settings.uiFontSize': 'Size of the normal text around the editor.',
+  'help.settings.preview': 'Forms and tools show the file before and after a change. "Never" applies at once (the change can still be undone with Ctrl+Z).',
+  'help.settings.editorFontSize': 'Size of the code in the editor.',
+  'help.settings.tabSize': 'How far a new line is indented.',
+  'help.settings.wordWrap': 'Long lines continue on the next line instead of running off to the right.',
+  'help.settings.minimap': 'A small overview of the whole file on the right edge.',
+  'help.settings.formatOnSave': 'Tidies up spaces and indentation of a script before it is saved.',
+  'help.settings.autosave': 'Saves the open file by itself. Saving does not reload the scripts; that stays your choice.',
+  'help.settings.autosaveDelay': 'How long to wait after the last key before saving.',
+  'help.settings.hoverDelay': 'How long the mouse rests on a word before its explanation appears.',
+  'help.settings.suggestDelay': 'How quickly suggestions appear while typing.',
+  'help.settings.typeChecks': 'Red marks for unknown names and wrong arguments, from what the running game offers.',
+  'help.settings.syntaxChecks': 'Checks the script with KubeJS\' own parser while typing (missing brackets …).',
+  'help.settings.newJsInBlocks': 'A new .js file opens in the block view instead of the code.',
+  'help.settings.keyForm': 'Opens the form for the recipe, object or change under the cursor.',
+  'help.settings.keyPicker': 'Opens the id picker and inserts the chosen id.',
+  'help.settings.keySaveReload': 'Saves and reloads the scripts in the game.',
+  'help.settings.keySearch': 'Opens the search across all files, from anywhere on the page.',
+  'help.settings.recipeNamespace': 'E.g. mypack: new recipes without an id get mypack:<result>, so they can be found and removed later. Empty = no id.',
+  'help.settings.recipesFile': 'Where recipes from the recipe browser (new, copy, change) go by default.',
+  'help.settings.removalsFile': 'Where recipe removals from the recipe browser go by default.',
+  'help.settings.tagsFile': 'Where changes from the tag browser go by default.',
+  'help.settings.pickerTab': 'The tab the id picker opens on where the cursor\'s spot does not decide it.',
+  'help.settings.server': 'These come from config/kjslab-common.toml on the server; an admin changes them there.',
 };
 
 export type Key = keyof typeof en;
@@ -2410,29 +2497,128 @@ const de: Record<Key, string> = {
   'langtool.key': 'Sprachschlüssel',
   'langtool.missing': 'fehlt',
   'help.objects.lang': 'Alles, was dieses Paket erstellt, plus alles, was das Spiel als rohen Schlüssel zeigt (item.kubejs.ruby). Englisch und Deutsch eintragen; Speichern schreibt kubejs/assets/<mod>/lang. Ein grauer englischer Text kommt aus displayName im Script.',
+  'settings.title': 'Einstellungen',
+  'settings.search': 'Einstellungen durchsuchen',
+  'settings.reset': 'Alles zurücksetzen',
+  'settings.close': 'Schließen',
+  'settings.change': 'Ändern',
+  'settings.pressKeys': 'Neue Tasten drücken … (Esc = abbrechen)',
+  'settings.group.language': 'Sprache und Hilfe',
+  'settings.group.ui': 'Oberfläche',
+  'settings.group.editor': 'Code-Editor',
+  'settings.group.keys': 'Tastenkürzel',
+  'settings.group.forms': 'Formulare und Werkzeuge',
+  'settings.group.server': 'Server (Config-Datei, nur lesen)',
+  'settings.language': 'Sprache',
+  'settings.opt.language.auto': 'wie der Browser',
+  'settings.helpLevel': 'Erklärungen',
+  'settings.uiFontSize': 'Schriftgröße (px)',
+  'settings.preview': 'Änderungen vor dem Übernehmen zeigen',
+  'settings.opt.preview.always': 'immer',
+  'settings.opt.preview.never': 'nie, sofort übernehmen',
+  'settings.editorFontSize': 'Code-Schriftgröße (px)',
+  'settings.tabSize': 'Einrückung',
+  'settings.opt.tabSize.2': '2 Leerzeichen',
+  'settings.opt.tabSize.4': '4 Leerzeichen',
+  'settings.wordWrap': 'Lange Zeilen umbrechen',
+  'settings.minimap': 'Minimap',
+  'settings.formatOnSave': 'Beim Speichern formatieren',
+  'settings.autosave': 'Automatisch speichern',
+  'settings.opt.autosave.off': 'aus',
+  'settings.opt.autosave.delay': 'kurz nach dem Tippen',
+  'settings.opt.autosave.blur': 'beim Verlassen des Editors',
+  'settings.autosaveDelay': 'Autosave-Verzögerung (ms)',
+  'settings.hoverDelay': 'Hover-Verzögerung (ms)',
+  'settings.suggestDelay': 'Vorschlags-Verzögerung (ms)',
+  'settings.typeChecks': 'Typprüfung beim Tippen',
+  'settings.syntaxChecks': 'Syntaxprüfung beim Tippen',
+  'settings.newJsInBlocks': 'Neue Scripts als Blöcke öffnen',
+  'settings.keyForm': 'Formular am Cursor',
+  'settings.keyPicker': 'ID einfügen',
+  'settings.keySaveReload': 'Speichern und neu laden',
+  'settings.keySearch': 'In allen Dateien suchen',
+  'settings.recipeNamespace': 'Namespace für Rezept-IDs',
+  'settings.recipesFile': 'Script für neue Rezepte',
+  'settings.removalsFile': 'Script für entfernte Rezepte',
+  'settings.tagsFile': 'Script für Tag-Änderungen',
+  'settings.pickerTab': 'Auswahl startet bei',
+  'settings.opt.pickerTab.auto': 'was die Stelle braucht',
+  'settings.opt.pickerTab.item': 'Items',
+  'settings.opt.pickerTab.block': 'Blöcke',
+  'settings.opt.pickerTab.fluid': 'Flüssigkeiten',
+  'settings.opt.pickerTab.entity': 'Wesen',
+  'settings.opt.pickerTab.tag': 'Tags',
+  'settings.server': 'Server',
+  'settings.server.history': 'Dateiverlauf',
+  'settings.server.historyValue': 'mindestens {versions} Versionen pro Datei, alle der letzten {days} Tage',
+  'settings.server.trash': 'Papierkorb leeren',
+  'settings.server.trashDays': 'nach {days} Tagen',
+  'settings.server.audit': 'Audit-Log',
+  'settings.server.auditSize': 'neue Datei nach {kb} KiB',
+  'settings.server.never': 'nie',
+  'settings.server.port': 'Direkter Web-Port',
+  'settings.server.unavailable': 'Der Server hat seine Einstellungen nicht geschickt.',
+  'help.settings.language': 'Die Sprache des Editors. „Wie der Browser“ folgt der Sprache deines Browsers.',
+  'help.settings.helpLevel': 'An: jedes Feld erklärt sich selbst. Aus: kompakt, Erklärungen hinter dem ?.',
+  'help.settings.uiFontSize': 'Größe des normalen Texts rund um den Editor.',
+  'help.settings.preview': 'Formulare und Werkzeuge zeigen die Datei vor und nach einer Änderung. „Nie“ übernimmt sofort (rückgängig geht trotzdem mit Strg+Z).',
+  'help.settings.editorFontSize': 'Größe des Codes im Editor.',
+  'help.settings.tabSize': 'Wie weit eine neue Zeile eingerückt wird.',
+  'help.settings.wordWrap': 'Lange Zeilen laufen in der nächsten Zeile weiter statt nach rechts hinaus.',
+  'help.settings.minimap': 'Eine kleine Übersicht der ganzen Datei am rechten Rand.',
+  'help.settings.formatOnSave': 'Räumt Leerzeichen und Einrückung eines Scripts vor dem Speichern auf.',
+  'help.settings.autosave': 'Speichert die offene Datei von selbst. Speichern lädt die Scripts nicht neu; das bleibt deine Entscheidung.',
+  'help.settings.autosaveDelay': 'Wie lange nach dem letzten Tastendruck gewartet wird.',
+  'help.settings.hoverDelay': 'Wie lange die Maus auf einem Wort ruht, bevor die Erklärung erscheint.',
+  'help.settings.suggestDelay': 'Wie schnell Vorschläge beim Tippen erscheinen.',
+  'help.settings.typeChecks': 'Rote Markierungen für unbekannte Namen und falsche Argumente, nach dem, was das laufende Spiel anbietet.',
+  'help.settings.syntaxChecks': 'Prüft das Script beim Tippen mit KubeJS\' eigenem Parser (fehlende Klammern …).',
+  'help.settings.newJsInBlocks': 'Eine neue .js-Datei öffnet sich in der Blockansicht statt im Code.',
+  'help.settings.keyForm': 'Öffnet das Formular für das Rezept, Objekt oder die Änderung unter dem Cursor.',
+  'help.settings.keyPicker': 'Öffnet die ID-Auswahl und fügt die gewählte ID ein.',
+  'help.settings.keySaveReload': 'Speichert und lädt die Scripts im Spiel neu.',
+  'help.settings.keySearch': 'Öffnet die Suche über alle Dateien, von überall auf der Seite.',
+  'help.settings.recipeNamespace': 'Z. B. mypack: Neue Rezepte ohne ID bekommen mypack:<Ergebnis>, damit sie später auffindbar sind. Leer = keine ID.',
+  'help.settings.recipesFile': 'Wohin Rezepte aus dem Rezept-Browser (neu, kopieren, ändern) standardmäßig kommen.',
+  'help.settings.removalsFile': 'Wohin Rezept-Entfernungen aus dem Rezept-Browser standardmäßig kommen.',
+  'help.settings.tagsFile': 'Wohin Änderungen aus dem Tag-Browser standardmäßig kommen.',
+  'help.settings.pickerTab': 'Der Reiter, mit dem die ID-Auswahl startet, wo die Stelle am Cursor es nicht vorgibt.',
+  'help.settings.server': 'Diese Werte stehen in config/kjslab-common.toml auf dem Server; ein Admin ändert sie dort.',
 };
 
 const LANG_KEY = 'kjslab.lang';
 
-function initialLang(): 'en' | 'de' {
+const browserLang = (): 'en' | 'de' => (navigator.language.toLowerCase().startsWith('de') ? 'de' : 'en');
+
+/** 'auto' follows the browser's language; 'en' / 'de' are fixed choices. */
+export type LangMode = 'auto' | 'en' | 'de';
+
+function initialMode(): LangMode {
   try {
     const stored = localStorage.getItem(LANG_KEY);
-    if (stored === 'en' || stored === 'de') return stored;
+    if (stored === 'en' || stored === 'de' || stored === 'auto') return stored;
   } catch {
     // Storage can be blocked; the browser language is a fine fallback.
   }
-  return navigator.language.toLowerCase().startsWith('de') ? 'de' : 'en';
+  return 'auto';
 }
 
-export const locale = $state({ lang: initialLang() });
+const startMode = initialMode();
+export const locale = $state<{ lang: 'en' | 'de'; mode: LangMode }>({ lang: startMode === 'auto' ? browserLang() : startMode, mode: startMode });
 
-export function toggleLang(): void {
-  locale.lang = locale.lang === 'en' ? 'de' : 'en';
+export function setLangMode(mode: LangMode): void {
+  locale.mode = mode;
+  locale.lang = mode === 'auto' ? browserLang() : mode;
   try {
-    localStorage.setItem(LANG_KEY, locale.lang);
+    localStorage.setItem(LANG_KEY, mode);
   } catch {
     // Not remembered, still switched.
   }
+}
+
+/** The header button: the other language, as a fixed choice. */
+export function toggleLang(): void {
+  setLangMode(locale.lang === 'en' ? 'de' : 'en');
 }
 
 export function t(key: Key, params: Record<string, string> = {}): string {

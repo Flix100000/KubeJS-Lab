@@ -11,6 +11,7 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -51,10 +52,42 @@ public final class KubeJsFiles {
      * @param history where earlier versions of saved files go, also outside {@code root}.
      */
     public KubeJsFiles(Path root, Path trash, Path history, Clock clock) {
+        this(root, trash, history, clock, FileHistory.KEEP_AT_LEAST, FileHistory.KEEP_FOR);
+    }
+
+    /**
+     * @param keepVersions versions kept per file no matter how old
+     * @param keepFor      versions younger than this are kept no matter how many
+     */
+    public KubeJsFiles(Path root, Path trash, Path history, Clock clock, int keepVersions, Duration keepFor) {
         this.root = root.toAbsolutePath().normalize();
         this.trash = trash.toAbsolutePath().normalize();
-        this.history = new FileHistory(history, clock);
+        this.history = new FileHistory(history, clock, keepVersions, keepFor);
         this.clock = clock;
+    }
+
+    /**
+     * Removes trash entries deleted longer ago than {@code age} for good. Folders not named like a
+     * trash entry are left alone.
+     *
+     * @return how many were removed
+     */
+    public int emptyTrashOlderThan(Duration age) throws IOException {
+        if (!Files.isDirectory(trash)) {
+            return 0;
+        }
+        long cutoff = clock.millis() - age.toMillis();
+        int removed = 0;
+        try (Stream<Path> folders = Files.list(trash)) {
+            for (Path folder : folders.toList()) {
+                String id = folder.getFileName().toString();
+                if (TRASH_ID.matcher(id).matches() && stampTime(id) < cutoff) {
+                    deleteTree(folder);
+                    removed++;
+                }
+            }
+        }
+        return removed;
     }
 
     public KubeJsFiles(Path root, Path trash, Path history) {

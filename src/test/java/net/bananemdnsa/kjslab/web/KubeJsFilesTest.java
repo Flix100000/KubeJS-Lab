@@ -187,6 +187,32 @@ class KubeJsFilesTest {
     }
 
     @Test
+    void configuredLimitsReplaceTheDefaults() throws IOException {
+        files = new KubeJsFiles(root, trash, historyDir, clock, 3, Duration.ofDays(1));
+        save("a.js", "v0");
+        for (int i = 1; i <= 6; i++) {
+            save("a.js", "v" + i);
+        }
+        clock.now = clock.now.plus(Duration.ofDays(2));
+        save("a.js", "late");
+        assertEquals(List.of("v6", "v5", "v4"), versionTexts("a.js"));
+    }
+
+    @Test
+    void oldTrashIsEmptiedAndNewTrashStays() throws IOException {
+        files.write("old.js", "old".getBytes(StandardCharsets.UTF_8));
+        files.delete("old.js");
+        clock.now = clock.now.plus(Duration.ofDays(10));
+        files.write("new.js", "new".getBytes(StandardCharsets.UTF_8));
+        files.delete("new.js");
+
+        assertEquals(1, files.emptyTrashOlderThan(Duration.ofDays(5)));
+        List<KubeJsFiles.TrashEntry> left = files.listTrash();
+        assertEquals(1, left.size());
+        assertEquals("new.js", left.get(0).path());
+    }
+
+    @Test
     void historyFollowsRenamesOfFilesAndFolders() throws IOException {
         save("server_scripts/a.js", "one");
         save("server_scripts/a.js", "two");

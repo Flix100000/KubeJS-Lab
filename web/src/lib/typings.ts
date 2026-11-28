@@ -29,6 +29,11 @@ js.setDiagnosticsOptions({
 });
 js.setEagerModelSync(true);
 
+/** Turns the type checks (unknown names, wrong arguments) on or off; syntax stays Rhino's. */
+export function setTypeChecks(on: boolean): void {
+  js.setDiagnosticsOptions({ noSemanticValidation: !on, noSyntaxValidation: true });
+}
+
 /** Which typings a file gets: by its top folder, like KubeJS decides which scripts run where. */
 export function scriptTypeOf(path: string): ScriptType | null {
   const top = path.split('/')[0].toLowerCase();

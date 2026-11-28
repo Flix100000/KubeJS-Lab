@@ -22,6 +22,7 @@
   import type { RecipeCatalog } from './catalog';
   import ValueField from './ValueField.svelte';
   import { help, helpFor, labelFor } from '../help.svelte';
+  import { settings } from '../settings.svelte';
   import EffectNote from '../help/EffectNote.svelte';
   import HelpButton from '../help/HelpButton.svelte';
   import HelpText from '../help/HelpText.svelte';
@@ -84,11 +85,19 @@
   }
 
   /** The call with the grid written into pattern and key. */
+  /** With a namespace in the settings, a recipe without an id gets `<namespace>:<result>`. */
+  const autoId = $derived.by(() => {
+    const ns = settings.recipeNamespace.trim();
+    if (!call || !ns) return '';
+    const result = Object.values(call.values).find((v) => v.kind === 'item' && v.id.trim());
+    return result && result.kind === 'item' ? `${ns}:${result.id.trim().replace(/^.*:/, '').replace(/[^a-z0-9_/.-]/g, '_')}` : '';
+  });
   const effective = $derived.by(() => {
     if (!call) return null;
-    if (!grid) return call;
+    const id = call.id || autoId;
+    if (!grid) return { ...call, id };
     const { pattern, key } = gridToValues(grid);
-    return { ...call, values: { ...call.values, pattern, key } };
+    return { ...call, id, values: { ...call.values, pattern, key } };
   });
   const written = $derived(effective ? writeCall(effective, request.indent) : null);
   const keys = $derived(call ? call.type.keys.filter((k) => !k.excluded && !(grid && (k.names[0] === 'pattern' || k.names[0] === 'key'))) : []);
@@ -216,7 +225,7 @@
         {/each}
         <div class="field">
           <span class="label">{t('recipe.form.id')} <span class="muted">{t('recipe.form.optional')}</span> <HelpButton entry={helpFor(['help.recipe.id'])} /></span>
-          <input class="id-input" bind:value={call.id} placeholder={t('recipe.form.idHint')} spellcheck="false" />
+          <input class="id-input" bind:value={call.id} placeholder={autoId || t('recipe.form.idHint')} spellcheck="false" />
           <HelpText entry={helpFor(['help.recipe.id'])} />
         </div>
         {#if call.extra.length}

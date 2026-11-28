@@ -36,10 +36,19 @@ final class FileHistory {
 
     private final Path dir;
     private final Clock clock;
+    private final int keepAtLeast;
+    private final Duration keepFor;
 
     FileHistory(Path dir, Clock clock) {
+        this(dir, clock, KEEP_AT_LEAST, KEEP_FOR);
+    }
+
+    /** With other limits than the defaults, from the config. */
+    FileHistory(Path dir, Clock clock, int keepAtLeast, Duration keepFor) {
         this.dir = dir.toAbsolutePath().normalize();
         this.clock = clock;
+        this.keepAtLeast = keepAtLeast;
+        this.keepFor = keepFor;
     }
 
     /** @param time epoch milliseconds when this version was replaced */
@@ -122,9 +131,9 @@ final class FileHistory {
     }
 
     private void prune(Path folder) throws IOException {
-        long cutoff = clock.millis() - KEEP_FOR.toMillis();
+        long cutoff = clock.millis() - keepFor.toMillis();
         List<Path> versions = versionFiles(folder);
-        for (int i = KEEP_AT_LEAST; i < versions.size(); i++) {
+        for (int i = keepAtLeast; i < versions.size(); i++) {
             Path version = versions.get(i);
             if (time(version.getFileName().toString()) < cutoff) {
                 Files.delete(version);

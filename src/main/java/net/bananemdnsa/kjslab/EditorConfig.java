@@ -9,6 +9,10 @@ public final class EditorConfig {
     public static final ModConfigSpec.ConfigValue<String> DIRECT_BIND;
     public static final ModConfigSpec.IntValue DIRECT_PORT;
     public static final ModConfigSpec.ConfigValue<String> DIRECT_PUBLIC_URL;
+    public static final ModConfigSpec.IntValue HISTORY_KEEP_VERSIONS;
+    public static final ModConfigSpec.IntValue HISTORY_KEEP_DAYS;
+    public static final ModConfigSpec.IntValue TRASH_KEEP_DAYS;
+    public static final ModConfigSpec.IntValue AUDIT_MAX_KB;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -30,7 +34,28 @@ public final class EditorConfig {
                         "links, and the only other host name accepted. Empty = http://<bindAddress>:<port>.")
                 .define("publicUrl", "");
         builder.pop();
+
+        builder.comment("Earlier versions of saved files, the trash and the audit log, all under <game>/kjslab/.")
+                .push("files");
+        HISTORY_KEEP_VERSIONS = builder.comment("Versions kept per file no matter how old they are.")
+                .defineInRange("historyKeepVersions", 20, 1, 10000);
+        HISTORY_KEEP_DAYS = builder.comment("Versions younger than this many days are kept no matter how many there are.")
+                .defineInRange("historyKeepDays", 30, 0, 36500);
+        TRASH_KEEP_DAYS = builder.comment("Deleted files older than this many days are removed for good at server start. 0 = never.")
+                .defineInRange("trashKeepDays", 0, 0, 36500);
+        AUDIT_MAX_KB = builder.comment("When audit.log grows past this size (KiB), it becomes audit.log.1 and a new one starts. 0 = never.")
+                .defineInRange("auditMaxKb", 1024, 0, 1048576);
+        builder.pop();
         SPEC = builder.build();
+    }
+
+    /** A config value, or its default while the config is not loaded (e.g. in tests). */
+    public static int intOr(ModConfigSpec.IntValue value) {
+        try {
+            return value.get();
+        } catch (IllegalStateException e) {
+            return value.getDefault();
+        }
     }
 
     private EditorConfig() {

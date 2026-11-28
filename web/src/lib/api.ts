@@ -224,6 +224,19 @@ export async function getLootTable(id: string): Promise<string> {
   return (await call('GET', `/api/dump/loot?${query({ id })}`)).text();
 }
 
+/** Values from the server's config file, shown read-only in the settings. */
+export interface ServerSettings {
+  historyKeepVersions: number;
+  historyKeepDays: number;
+  trashKeepDays: number;
+  auditMaxKb: number;
+  webPort: number;
+}
+
+export async function getServerSettings(): Promise<ServerSettings> {
+  return (await call('GET', '/api/settings/server')).json();
+}
+
 /** A recipe as the game has it loaded (data pack, mod or script), as data pack JSON. */
 export async function getRecipeJson(id: string): Promise<string> {
   return (await call('GET', `/api/dump/recipe?${query({ id })}`)).text();

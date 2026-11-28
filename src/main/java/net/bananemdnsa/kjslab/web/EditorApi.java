@@ -2,6 +2,7 @@ package net.bananemdnsa.kjslab.web;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
+import net.bananemdnsa.kjslab.EditorConfig;
 import net.bananemdnsa.kjslab.EditorPermissions;
 import net.bananemdnsa.kjslab.KjsLab;
 import net.bananemdnsa.kjslab.dump.BuilderDump;
@@ -23,6 +24,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -42,6 +44,7 @@ import java.util.regex.PatternSyntaxException;
  * allow at that moment.
  */
 public final class EditorApi {
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(EditorApi.class);
     private static final Gson GSON = new Gson();
     /** Carries a file's hash on reads and writes, so the next save can be checked against it. */
     public static final String HASH_HEADER = "X-File-Hash";
@@ -74,8 +77,22 @@ public final class EditorApi {
         Path gameDir = FMLPaths.GAMEDIR.get();
         Path own = gameDir.resolve(KjsLab.MOD_ID);
         this.kubejs = gameDir.resolve("kubejs");
-        this.files = new KubeJsFiles(kubejs, own.resolve("trash"), own.resolve("history"));
-        this.audit = new AuditLog(own.resolve("audit.log"), Clock.systemDefaultZone());
+        this.files = new KubeJsFiles(kubejs, own.resolve("trash"), own.resolve("history"), Clock.systemDefaultZone(),
+                EditorConfig.intOr(EditorConfig.HISTORY_KEEP_VERSIONS),
+                Duration.ofDays(EditorConfig.intOr(EditorConfig.HISTORY_KEEP_DAYS)));
+        this.audit = new AuditLog(own.resolve("audit.log"), Clock.systemDefaultZone(),
+                EditorConfig.intOr(EditorConfig.AUDIT_MAX_KB) * 1024L);
+        int trashDays = EditorConfig.intOr(EditorConfig.TRASH_KEEP_DAYS);
+        if (trashDays > 0) {
+            try {
+                int removed = files.emptyTrashOlderThan(Duration.ofDays(trashDays));
+                if (removed > 0) {
+                    LOGGER.info("KubeJS Lab removed {} trash entries older than {} days", removed, trashDays);
+                }
+            } catch (IOException e) {
+                LOGGER.warn("Could not empty the KubeJS Lab trash", e);
+            }
+        }
     }
 
     /** @param player null for the server console */
@@ -102,6 +119,15 @@ public final class EditorApi {
 
     private ApiResponse route(ApiRequest request, Caller caller) throws IOException {
         switch (request.method() + " " + request.path()) {
+            case "GET /api/settings/server" -> {
+                requireWikiOrRead(caller);
+                return json(Map.of(
+                        "historyKeepVersions", EditorConfig.intOr(EditorConfig.HISTORY_KEEP_VERSIONS),
+                        "historyKeepDays", EditorConfig.intOr(EditorConfig.HISTORY_KEEP_DAYS),
+                        "trashKeepDays", EditorConfig.intOr(EditorConfig.TRASH_KEEP_DAYS),
+                        "auditMaxKb", EditorConfig.intOr(EditorConfig.AUDIT_MAX_KB),
+                        "webPort", EditorConfig.intOr(EditorConfig.DIRECT_PORT)));
+            }
             case "GET /api/me" -> {
                 EditorPermissions.Access access = caller.access();
                 return json(Map.of("name", caller.name(), "wiki", access.wiki(), "read", access.read(),
