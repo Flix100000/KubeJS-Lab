@@ -52,6 +52,8 @@
   import SettingsDialog from './lib/SettingsDialog.svelte';
   import ConsolePanel from './lib/ConsolePanel.svelte';
   import ViewerForm, { type ViewerFormRequest } from './lib/forms/ViewerForm.svelte';
+  import CreativeForm, { type CreativeFormRequest } from './lib/forms/CreativeForm.svelte';
+  import { CREATIVE_EVENT, readCreative } from './lib/forms/creative';
   import { readViewer, VIEWER_ACTIONS, VIEWER_EVENT, VIEWER_EVENTS, type ViewerAction } from './lib/forms/viewer';
   import { checkAgainstGame, forgetChecks } from './lib/checks';
   import { matchesChord, parseChord, settings, type Chord } from './lib/settings.svelte';
@@ -239,6 +241,38 @@
       showError(error);
     }
   }
+  let creativeForm = $state<CreativeFormRequest | null>(null);
+
+  /** Creative tabs at the cursor: the call there, a new one in the event, or a new event. */
+  async function creativeFormAtCursor(spot: { event: EventSpot | null; call: CallSpot | null }) {
+    if (!editor) return;
+    const model = editor.getModel();
+    const position = editor.getPosition();
+    if (!model || !position) return;
+    const receiver = spot.event?.receiver ?? 'event';
+    const read = spot.call ? readCreative(spot.call, receiver, spot.event?.target ?? null) : null;
+    if (spot.call && !read) status = { error: false, text: t('form.notReadable') };
+    const line = read && spot.call ? model.getPositionAt(spot.call.start).lineNumber : position.lineNumber;
+    const indent = read ? model.getLineContent(line).match(/^\s*/)![0] : indentAt(model, line);
+    const replace = read && spot.call ? { start: spot.call.start, end: spot.call.end } : null;
+    const code = await new Promise<string | null>((resolve) => {
+      creativeForm = {
+        call: read,
+        tab: spot.event?.target ?? null,
+        receiver,
+        indent,
+        wrap: !spot.event,
+        confirm: confirmFor(model, replace, line, indent),
+        resolve: (result) => {
+          creativeForm = null;
+          resolve(result);
+        },
+      };
+    });
+    if (code === null || model.isDisposed()) return;
+    placeCode(model, replace, line, indent, code);
+  }
+
   let viewerForm = $state<ViewerFormRequest | null>(null);
 
   /** The recipe viewer form at the cursor: the call there, a new one in the event, or a new event. */
@@ -688,6 +722,8 @@
     const position = editor.getPosition();
     if (!model || !position) return;
     const offset = model.getOffsetAt(position);
+    const creativeSpot = spotAt(model.getValue(), offset, [CREATIVE_EVENT]);
+    if (creativeSpot.event) return creativeFormAtCursor(creativeSpot);
     if (modifyAt(model.getValue(), offset).event) return modifyFormAtCursor(null);
     try {
       const catalog = await loadBuilderCatalog();
@@ -705,10 +741,12 @@
             { value: 'builder', label: t('form.choose.builder') },
             { value: 'item', label: t('form.choose.modifyItem') },
             { value: 'block', label: t('form.choose.modifyBlock') },
+            { value: 'creative', label: t('form.choose.creative') },
           ],
           onchoice: (value) => (chosen = value),
         });
         if (confirmed === null) return;
+        if (chosen === 'creative') return creativeFormAtCursor({ event: null, call: null });
         if (chosen !== 'builder') return modifyFormAtCursor(chosen as ModifyKind);
       }
       const call = spot.found ? await readBuilderCall(catalog, spot.found.expression, source, spot.found.registry) : null;
@@ -1767,6 +1805,9 @@
 {/if}
 {#if recipeForm}
   <RecipeForm request={recipeForm.request} catalog={recipeForm.catalog} pick={pickFor} />
+{/if}
+{#if creativeForm}
+  <CreativeForm request={creativeForm} pick={pickFor} />
 {/if}
 {#if viewerForm}
   <ViewerForm request={viewerForm} pick={pickFor} />
