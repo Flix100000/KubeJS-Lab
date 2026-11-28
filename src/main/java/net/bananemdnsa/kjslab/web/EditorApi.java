@@ -62,6 +62,9 @@ public final class EditorApi {
     private record Caller(UUID player, String name, EditorPermissions.Access access) {
     }
 
+    private record CommandRequest(String command) {
+    }
+
     private final MinecraftServer server;
     private final AuditLog audit;
     private final KubeJsFiles files;
@@ -370,6 +373,28 @@ public final class EditorApi {
                                 .collect(java.util.stream.Collectors.toSet()),
                         // Registry events only exist in startup scripts.
                         type.equals("startup") ? BuilderDump.builders() : null), request.header("If-None-Match"));
+            }
+            case "POST /api/command" -> {
+                // Runs as the caller with their own permissions, so it needs no permission of its own;
+                // only who can use the editor at all may send one.
+                requireWikiOrRead(caller);
+                CommandRequest body = GSON.fromJson(request.bodyText(), CommandRequest.class);
+                if (body == null || body.command() == null) {
+                    throw new HttpError(400, "Expected {\"command\": \"...\"}");
+                }
+                log(caller, "command", body.command());
+                try {
+                    return json(CommandRunner.run(server, caller.player(), body.command()));
+                } catch (java.util.concurrent.ExecutionException e) {
+                    if (e.getCause() instanceof HttpError error) {
+                        throw error;
+                    }
+                    throw new HttpError(500, "The command failed: " + e.getCause());
+                } catch (HttpError e) {
+                    throw e;
+                } catch (Exception e) {
+                    throw new HttpError(500, "The command did not finish: " + e.getMessage());
+                }
             }
             case "POST /api/reload" -> {
                 if (!caller.access().reload()) {

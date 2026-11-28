@@ -224,6 +224,11 @@ export async function getLootTable(id: string): Promise<string> {
   return (await call('GET', `/api/dump/loot?${query({ id })}`)).text();
 }
 
+/** Runs a command in the game as the player using the editor; what it answered comes back. */
+export async function runCommand(command: string): Promise<{ ok: boolean; lines: string[] }> {
+  return (await call('POST', '/api/command', JSON.stringify({ command }))).json();
+}
+
 /** Values from the server's config file, shown read-only in the settings. */
 export interface ServerSettings {
   historyKeepVersions: number;

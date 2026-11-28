@@ -1290,6 +1290,21 @@ const en = {
   'help.settings.tagsFile': 'Where changes from the tag browser go by default.',
   'help.settings.pickerTab': 'The tab the id picker opens on where the cursor\'s spot does not decide it.',
   'help.settings.server': 'These come from config/kjslab-common.toml on the server; an admin changes them there.',
+  'console.title': 'Console',
+  'console.button': 'Console',
+  'console.clear': 'Clear',
+  'console.placeholder': 'Command, e.g. give @s minecraft:diamond (↑ ↓ for earlier ones)',
+  'console.running': 'running …',
+  'console.done': 'Done.',
+  'console.noAnswer': 'The command did not work (no answer).',
+  'help.console': 'Runs commands in the game as you, with your own permissions, as if typed in chat. /kubejs errors lists script errors, /kubejs hand shows the item in your hand.',
+  'check.wrongFolder': '{event} never runs in {here}: it only fires in {folders}. Move it there.',
+  'check.recipeType': 'No mod registers the recipe type {type}. Is the mod installed, and is the name right?',
+  'check.unknownId': 'The game has nothing called {id}.',
+  'check.unknownIdNear': 'The game has nothing called {id}. Did you mean {near}?',
+  'check.unknownTag': 'The game has no tag #{tag} (yet). Fine if a script creates it.',
+  'settings.gameChecks': 'Check events, ids and recipe types',
+  'help.settings.gameChecks': 'Yellow hints from what the game has loaded: an event in the wrong script folder, an id that does not exist (with the closest real one), a recipe type no mod has.',
 };
 
 export type Key = keyof typeof en;
@@ -2584,6 +2599,21 @@ const de: Record<Key, string> = {
   'help.settings.tagsFile': 'Wohin Änderungen aus dem Tag-Browser standardmäßig kommen.',
   'help.settings.pickerTab': 'Der Reiter, mit dem die ID-Auswahl startet, wo die Stelle am Cursor es nicht vorgibt.',
   'help.settings.server': 'Diese Werte stehen in config/kjslab-common.toml auf dem Server; ein Admin ändert sie dort.',
+  'console.title': 'Konsole',
+  'console.button': 'Konsole',
+  'console.clear': 'Leeren',
+  'console.placeholder': 'Befehl, z. B. give @s minecraft:diamond (↑ ↓ für frühere)',
+  'console.running': 'läuft …',
+  'console.done': 'Erledigt.',
+  'console.noAnswer': 'Der Befehl hat nicht geklappt (keine Antwort).',
+  'help.console': 'Führt Befehle im Spiel als du aus, mit deinen eigenen Rechten, wie im Chat getippt. /kubejs errors zeigt Script-Fehler, /kubejs hand das Item in deiner Hand.',
+  'check.wrongFolder': '{event} läuft nie in {here}: es feuert nur in {folders}. Verschiebe es dorthin.',
+  'check.recipeType': 'Keine Mod registriert den Rezepttyp {type}. Ist die Mod installiert und der Name richtig?',
+  'check.unknownId': 'Im Spiel gibt es nichts namens {id}.',
+  'check.unknownIdNear': 'Im Spiel gibt es nichts namens {id}. Meintest du {near}?',
+  'check.unknownTag': 'Im Spiel gibt es (noch) keinen Tag #{tag}. In Ordnung, wenn ein Script ihn anlegt.',
+  'settings.gameChecks': 'Events, IDs und Rezepttypen prüfen',
+  'help.settings.gameChecks': 'Gelbe Hinweise nach dem, was das Spiel geladen hat: ein Event im falschen Script-Ordner, eine ID, die es nicht gibt (mit der ähnlichsten echten), ein Rezepttyp, den keine Mod hat.',
 };
 
 const LANG_KEY = 'kjslab.lang';

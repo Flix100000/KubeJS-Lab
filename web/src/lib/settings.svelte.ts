@@ -19,6 +19,8 @@ export interface Settings {
   typeChecks: boolean;
   /** Rhino's live syntax check while typing. */
   syntaxChecks: boolean;
+  /** Warnings from the loaded game: events in the wrong folder, unknown ids and recipe types. */
+  gameChecks: boolean;
   keyForm: string;
   keyPicker: string;
   keySaveReload: string;
@@ -48,6 +50,7 @@ export const DEFAULTS: Settings = {
   suggestDelay: 10,
   typeChecks: true,
   syntaxChecks: true,
+  gameChecks: true,
   keyForm: 'Ctrl+Alt+R',
   keyPicker: 'Ctrl+Alt+I',
   keySaveReload: 'Ctrl+Shift+S',

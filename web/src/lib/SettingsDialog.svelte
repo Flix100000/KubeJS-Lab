@@ -39,6 +39,7 @@
         { key: 'suggestDelay', kind: 'number', min: 0, max: 2000, step: 10 },
         { key: 'typeChecks', kind: 'bool' },
         { key: 'syntaxChecks', kind: 'bool' },
+        { key: 'gameChecks', kind: 'bool' },
         { key: 'newJsInBlocks', kind: 'bool' },
       ],
     },

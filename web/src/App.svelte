@@ -50,6 +50,8 @@
   import ObjectsPage from './lib/objects/ObjectsPage.svelte';
   import TagBrowser from './lib/tags/TagBrowser.svelte';
   import SettingsDialog from './lib/SettingsDialog.svelte';
+  import ConsolePanel from './lib/ConsolePanel.svelte';
+  import { checkAgainstGame, forgetChecks } from './lib/checks';
   import { matchesChord, parseChord, settings, type Chord } from './lib/settings.svelte';
   import { setTypeChecks } from './lib/typings';
   import RecipeBrowser from './lib/recipes/RecipeBrowser.svelte';
@@ -236,6 +238,7 @@
     }
   }
   let settingsOpen = $state(false);
+  let consoleOpen = $state(false);
 
   /** A chord from the settings as a Monaco keybinding, or null if it cannot be one. */
   function keybinding(chord: Chord | null): number | null {
@@ -919,7 +922,37 @@
     }, settings.autosaveDelay);
   }
 
+  /** Events in the wrong folder, unknown ids and recipe types: warnings from what the game loaded. */
+  const gameCheckTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  function scheduleGameChecks(path: string, model: monaco.editor.ITextModel) {
+    clearTimeout(gameCheckTimers.get(path));
+    if (!path.endsWith('.js') || !settings.gameChecks) {
+      monaco.editor.setModelMarkers(model, 'kjslab-checks', []);
+      return;
+    }
+    gameCheckTimers.set(
+      path,
+      setTimeout(async () => {
+        gameCheckTimers.delete(path);
+        if (model.isDisposed()) return;
+        const text = model.getValue();
+        const findings = await checkAgainstGame(text, scriptTypeOf(path)).catch(() => null);
+        if (!findings || model.isDisposed() || model.getValue() !== text) return;
+        monaco.editor.setModelMarkers(
+          model,
+          'kjslab-checks',
+          findings.map((f) => {
+            const from = model.getPositionAt(f.start);
+            const to = model.getPositionAt(f.end);
+            return { severity: monaco.MarkerSeverity.Warning, message: f.message, startLineNumber: from.lineNumber, startColumn: from.column, endLineNumber: to.lineNumber, endColumn: to.column };
+          }),
+        );
+      }, 600),
+    );
+  }
+
   function scheduleSyntaxCheck(path: string, model: monaco.editor.ITextModel) {
+    scheduleGameChecks(path, model);
     if (!path.endsWith('.js') || !settings.syntaxChecks) return;
     clearTimeout(syntaxTimers.get(path));
     syntaxTimers.set(
@@ -1352,6 +1385,7 @@
       problems = await reload();
       // Recipes, tags and data may have changed: the browser and the pickers fetch them again.
       forgetReloadable();
+      forgetChecks();
       stale.clear();
       showProblemMarkers();
       const warnings = problems.length - errorCount;
@@ -1530,6 +1564,7 @@
     >
       {t('action.problems', { count: String(panelProblems.length) })}
     </button>
+    <button class="quiet" class:active={consoleOpen} onclick={() => (consoleOpen = !consoleOpen)} title={t('console.title')}>{t('console.button')}</button>
     <button class="quiet" onclick={toggleLang}>{t('lang.switch')}</button>
     <button class="quiet" onclick={() => (settingsOpen = true)} title={t('settings.title')} aria-label={t('settings.title')}>⚙</button>
   </header>
@@ -1663,6 +1698,9 @@
   {#if problemsOpen}
     <ProblemsPanel problems={panelProblems} onjump={jumpTo} onclose={() => (problemsOpen = false)} />
   {/if}
+  {#if consoleOpen}
+    <ConsolePanel onclose={() => (consoleOpen = false)} onreloaded={loadProblems} />
+  {/if}
 
   <footer class:error={status?.error}>{status?.text ?? ''}</footer>
 </div>
@@ -1724,11 +1762,12 @@
   .app {
     display: grid;
     grid-template-columns: 260px 1fr;
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
     grid-template-areas:
       'header header'
       'aside main'
       'problems problems'
+      'console console'
       'footer footer';
     height: 100vh;
   }
