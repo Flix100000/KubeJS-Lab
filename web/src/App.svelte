@@ -54,6 +54,8 @@
   import ViewerForm, { type ViewerFormRequest } from './lib/forms/ViewerForm.svelte';
   import CreativeForm, { type CreativeFormRequest } from './lib/forms/CreativeForm.svelte';
   import { CREATIVE_EVENT, readCreative } from './lib/forms/creative';
+  import DropsForm, { type DropsFormRequest } from './lib/forms/DropsForm.svelte';
+  import { dropsAt, type DropsKind } from './lib/forms/drops';
   import { readViewer, VIEWER_ACTIONS, VIEWER_EVENT, VIEWER_EVENTS, type ViewerAction } from './lib/forms/viewer';
   import { checkAgainstGame, forgetChecks } from './lib/checks';
   import { matchesChord, parseChord, settings, type Chord } from './lib/settings.svelte';
@@ -241,6 +243,32 @@
       showError(error);
     }
   }
+  let dropsFormRequest = $state<DropsFormRequest | null>(null);
+
+  /** The drops form: the whole drops event at the cursor, or a new one at the cursor's line. */
+  async function dropsForm(found: ReturnType<typeof dropsAt>, kind: DropsKind) {
+    if (!editor) return;
+    const model = editor.getModel();
+    const position = editor.getPosition();
+    if (!model || !position) return;
+    const replace = found ? { start: found.start, end: found.end } : null;
+    const line = found ? model.getPositionAt(found.start).lineNumber : position.lineNumber;
+    const indent = found ? model.getLineContent(line).match(/^\s*/)![0] : '';
+    const code = await new Promise<string | null>((resolve) => {
+      dropsFormRequest = {
+        call: found?.call ?? null,
+        kind,
+        confirm: confirmFor(model, replace, line, indent),
+        resolve: (result) => {
+          dropsFormRequest = null;
+          resolve(result);
+        },
+      };
+    });
+    if (code === null || model.isDisposed()) return;
+    placeCode(model, replace, line, indent, code);
+  }
+
   let creativeForm = $state<CreativeFormRequest | null>(null);
 
   /** Creative tabs at the cursor: the call there, a new one in the event, or a new event. */
@@ -809,6 +837,8 @@
     if (!model || !position) return;
     const source = model.getValue();
     const offset = model.getOffsetAt(position);
+    const drops = dropsAt(source, offset);
+    if (drops) return dropsForm(drops, drops.call.kind);
     const spot = spotAt(source, offset, [TAGS, TOOLTIPS, 'ServerEvents.recipes', ...VIEWER_EVENTS]);
     if (spot.event && VIEWER_EVENTS.includes(spot.event.name)) return viewerFormAtCursor(spot);
     if (spot.event?.name === TAGS) return callFormAtCursor('tag', spot);
@@ -852,12 +882,15 @@
         { value: 'tag', label: t('form.choose.tag') },
         { value: 'tooltip', label: t('form.choose.tooltip') },
         { value: 'viewer', label: t('form.choose.viewer') },
+        { value: 'blockDrops', label: t('form.choose.blockDrops') },
+        { value: 'entityDrops', label: t('form.choose.entityDrops') },
       ],
       onchoice: (value) => (chosen = value),
     });
     if (confirmed === null) return;
     if (chosen === 'recipe') return recipeFormAtCursor();
     if (chosen === 'viewer') return viewerFormAtCursor({ event: null, call: null });
+    if (chosen === 'blockDrops' || chosen === 'entityDrops') return dropsForm(null, chosen === 'blockDrops' ? 'block' : 'entity');
     return callFormAtCursor(chosen as 'tag' | 'tooltip', { event: null, call: null });
   }
 
@@ -1805,6 +1838,9 @@
 {/if}
 {#if recipeForm}
   <RecipeForm request={recipeForm.request} catalog={recipeForm.catalog} pick={pickFor} />
+{/if}
+{#if dropsFormRequest}
+  <DropsForm request={dropsFormRequest} pick={pickFor} />
 {/if}
 {#if creativeForm}
   <CreativeForm request={creativeForm} pick={pickFor} />
