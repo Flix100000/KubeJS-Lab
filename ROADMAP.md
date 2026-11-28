@@ -139,14 +139,65 @@ explained. Inspiration: MCStacker (every setting a real field, no "type JSON her
       project created or changed, to reopen them.
 - [ ] **8.7 Lang tool** – list items, blocks, entities, effects, enchantments without a
       translation and add the missing keys.
-- [ ] **8.8 Settings and console** – settings dialog (font size, keybinds, autosave, default
-      recipe namespace; no themes or colour schemes, not wanted); command box (`/reload`, `/kubejs errors`, any command);
-      more checks: event in the wrong script folder, misspelled ids.
-- [ ] **8.9 Web editor without open port** – in the direction of LuckPerms' web editor, not a
+- [ ] **8.8 Settings** – searchable settings dialog, saved per player (no themes or colour
+      schemes, not wanted):
+      - UI: language override (follow game / EN / DE), UI and editor font size, help level
+        (beginner / compact, see 8.1), confirm dialogs on/off.
+      - Editor: tab size, word wrap, minimap, format on save, autosave (off / after delay / on
+        focus loss), hover and suggestion delay, which live checks are on.
+      - Keybinds for form, picker, save & reload, search, tab switching.
+      - Forms: show preview before applying (always / only for big changes), default recipe
+        namespace and id pattern, default target files (removed recipes, modifications, tags),
+        open new `.js` files in code or blocks.
+      - Picker: default tab, show mod names, recent picks count.
+      - Server side (admins, in the config file and shown read-only in the dialog): history
+        retention, auto-empty the trash after N days, audit log rotation, web port.
+- [ ] **8.9 Console and checks** – command box (`/reload`, `/kubejs errors`, any command the
+      player may run), more checks: event in the wrong script folder, misspelled ids, unknown
+      recipe types.
+- [ ] **8.10 Web editor without open port** – in the direction of LuckPerms' web editor, not a
       copy of it: admins on rented servers without a game client and without an open port reach
       the editor through a link the server hands out. The exact way (relay, hosted page, apply
       by command or live) is decided when the milestone starts. Optional, off by default, clearly
       marked if scripts leave the server.
+
+## Phase 9 · More of KubeJS as forms
+
+Everything below exists in KubeJS 7 (`2101.7.2`, checked against its event classes) but can only
+be written as code so far. Each milestone: a form (with field help from 8.1), reads existing code
+back, preview before applying, block view "Edit as form".
+
+- [ ] **9.1 Recipe viewer (JEI/EMI/REI)** – `RecipeViewerEvents`: hide items/fluids
+      (`removeEntries`, `removeEntriesCompletely`), add information pages (`addInformation`),
+      group entries, remove categories and recipes, add entries.
+- [ ] **9.2 Creative tabs** – `StartupEvents.modifyCreativeTab`: add / remove / reorder items in
+      an existing tab; a new tab (registry `creative_mode_tab`) with icon and contents.
+- [ ] **9.3 Drops** – `BlockEvents.drops` and `EntityEvents.drops`: add, remove, replace drops
+      with chance and count, optional conditions (tool, player kill); complements the loot form
+      for people who do not want JSON.
+- [ ] **9.4 Spawn rules** – `EntityEvents.checkSpawn`: block mobs by dimension, biome, light,
+      height; `EntityEvents.spawned` for gear on spawn.
+- [ ] **9.5 Rules "when … then …"** – a beginner-friendly event builder for the common
+      reactions: trigger (player logged in / respawned / chat, block right-clicked / broken /
+      placed, item right-clicked / eaten / crafted / picked up, entity death / hurt, explosion),
+      conditions (held item, block, dimension, stage, chance, creative/survival), actions (give
+      item, message, title, run command, sound, effect, teleport, cancel, add/remove stage,
+      spawn entity). Writes plain KubeJS code that the block view can show too.
+- [ ] **9.6 Commands** – `ServerEvents.basicCommand` / `commandRegistry`: own command with name,
+      permission level, arguments and the actions from 9.5.
+- [ ] **9.7 Small server events** – compostable items with chance (`compostableRecipes`),
+      replace an ingredient or result in all recipes (`replaceInput` / `replaceOutput`,
+      `modifyRecipeIngredient` / `modifyRecipeResult`), player stages (`stageAdded` /
+      `stageRemoved`).
+- [ ] **9.8 More startup objects** – fluids with bucket, custom tool tiers
+      (`toolTierRegistry`), armour, food items, block entity ticking (`blockEntityTick`), random
+      ticks; check what the 5.2 builder form already covers and fill the gaps with nicer layouts.
+- [ ] **9.9 Data-driven JSON forms** – like the loot form, for files under `kubejs/data`:
+      advancements (tree with icon, trigger, rewards), enchantments (1.21 is data-driven), damage
+      types, and ore generation (configured feature + placed feature + NeoForge biome modifier as
+      one "Add ore" form).
+- [ ] **9.10 Client side** – lang entries and names (`ClientEvents` / lang files), item model
+      properties, key binds (`KeyBindEvents`), debug info lines.
 
 ## Ideas, not planned yet
 
@@ -201,3 +252,4 @@ Kubeworks, ScriptBench. The mod id is `kjslab` since 2026-11-28 (was `kjseditor`
 | 2026-11-28 | 7.3 | Block state picker: the block registry dump now carries each block's state properties (name, values, placed-as value; 688 of 1,060 vanilla blocks have some). In the picker's Blocks tab such rows get a `[n]` button, and → at the end of the search opens it too: one row per property, values as toggle buttons (dashed = placed as), more than six values (power, rotation, age …) as a dropdown, live text. Only set properties are written, so `minecraft:oak_log` stays plain until a value is clicked; Enter or Insert writes it, Esc goes back to the list. Item icons of a state string show the block. Checked live: `minecraft:oak_log[axis=x]` by mouse, `redstone_wire` by keyboard with north/power and east, Esc back and reopen starts fresh. |
 | 2026-11-28 | 7.4 | Form for changing existing items and blocks (`web/src/lib/forms/modify.ts`, `ModifyForm.svelte`). Fields come from the dump: the class the `modify` callback receives (read from the event's `modify(predicate, Consumer<X>)`, here `ItemModifications` / `BlockModifications` with their component, attribute and behaviour interfaces). One-argument setters are written as properties (`item.maxStackSize = 64`), setters without or with several arguments as calls (`item.setFireResistant()`, `item.setFood(4, 0.3)`), item behaviours as their call (`item.glow(true)`); enums as dropdowns, sound types from the game's `SoundType` constants (lower case, as KubeJS reads them). Targets: one or more ids, `#tags`, `@mods` (blocks also states) with the picker. Reads `event.modify(…)` with one id or a list; setters and calls in any order (kept on write-back), other lines kept as written. In startup scripts the Form button opens it inside a modification event; outside any event it now asks: new object, change items, change blocks (the event is written around it). Block view: code blocks in these events open it too. Checked live: ender pearl edit (max stack 64, fire resistant, glow, burn time 200, rarity epic) and a new obsidian change (hardness 10, light 7, glass sound) through the preview, saved, server restarted: KubeJS 0 errors, a server script read back stack 64 / EPIC / fire resistant and obsidian state hardness 10, light 7, glass sound. Not clicked through: the block view's "edit as form" on a modify block. |
 | 2026-11-28 | Roadmap | Phase 8 planned from a comparison with MCStacker, KubeJS Studio and LuckPerms: field help for beginners, loot functions/conditions and item stacks as forms instead of JSON, recipe browser actions, tag browser, more properties, lang tool, settings/console, optional LuckPerms-style web editor. Done loot idea removed from Ideas. |
+| 2026-11-28 | Roadmap | 8.8 settings widened (UI, editor, keybinds, forms, picker, server side), console and checks split off as 8.9, web editor now 8.10. Phase 9 added: forms for the KubeJS 7 events that are still code-only (recipe viewer, creative tabs, drops, spawn rules, "when … then …" rules, commands, small server events, startup objects, data-driven JSON incl. ore generation, client side). |
