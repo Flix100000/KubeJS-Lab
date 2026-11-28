@@ -5,6 +5,7 @@
     ApiError,
     checkScript,
     createFile,
+    getLootTable,
     createFolder,
     deleteEntry,
     fileHashes,
@@ -34,6 +35,8 @@
   import CallForm, { type CallFormRequest } from './lib/forms/CallForm.svelte';
   import { spotAt, type CallSpot, type EventSpot } from './lib/forms/calls';
   import { readTag, readTooltip } from './lib/forms/model';
+  import LootForm, { type LootFormRequest } from './lib/loot/LootForm.svelte';
+  import { lootIdOf } from './lib/loot/model';
   import ConflictPanel from './lib/ConflictPanel.svelte';
   import ContextMenu, { type MenuItem } from './lib/ContextMenu.svelte';
   import Dialog, { type DialogRequest } from './lib/Dialog.svelte';
@@ -232,8 +235,12 @@
   const readOnly = $derived(current !== null && !canWrite(me, current));
   /** Forms: recipes in server scripts, items and blocks in startup scripts. */
   const formKind = $derived(
-    current === null || !current.endsWith('.js') || readOnly
+    current === null || readOnly
       ? null
+      : lootIdOf(current) !== null
+        ? 'loot'
+        : !current.endsWith('.js')
+          ? null
       : scriptTypeOf(current) === 'server'
         ? 'recipe'
         : scriptTypeOf(current) === 'startup'
@@ -351,10 +358,40 @@
     }
   }
 
+  let lootForm = $state<LootFormRequest | null>(null);
+
+  /** The open loot table file in the form; the whole file is written back. */
+  async function lootFormForFile() {
+    const model = editor?.getModel();
+    if (!editor || !model || !current) return;
+    let table;
+    try {
+      table = model.getValue().trim() ? JSON.parse(model.getValue()) : {};
+    } catch {
+      status = { error: true, text: t('loot.badJson') };
+      return;
+    }
+    const json = await new Promise<string | null>((resolve) => {
+      lootForm = {
+        table,
+        id: lootIdOf(current!),
+        resolve: (result) => {
+          lootForm = null;
+          resolve(result);
+        },
+      };
+    });
+    if (json === null || model.isDisposed()) return;
+    editor.executeEdits('loot-form', [{ range: model.getFullModelRange(), text: json }]);
+    editor.pushUndoStop();
+    editor.focus();
+  }
+
   /** The form that fits where the cursor is; outside any known event, the player chooses. */
   async function formAtCursor() {
     if (!editor || formKind === null || showBlocks) return;
     if (formKind === 'builder') return builderFormAtCursor();
+    if (formKind === 'loot') return lootFormForFile();
     const model = editor.getModel();
     const position = editor.getPosition();
     if (!model || !position) return;
@@ -614,11 +651,13 @@
       onchoice: (value) => (template = value),
     });
     if (!name) return;
-    if (!/\.[^/]+$/.test(name)) name += '.js';
+    // Data packs hold JSON; scripts are JavaScript.
+    const data = /^data(\/|$)/.test(folder);
+    if (!/\.[^/]+$/.test(name)) name += data ? '.json' : '.js';
     const path = join(folder, name);
     try {
-      // A template only suits scripts; other files start empty.
-      await createFile(path, path.endsWith('.js') ? template : '');
+      // A template only suits the kind of file it was made for; others start empty.
+      await createFile(path, path.endsWith(data ? '.json' : '.js') ? template : '');
       await refreshFiles();
       status = { error: false, text: t('status.created', { path }) };
       await openFile(path);
@@ -1248,6 +1287,9 @@
 {/if}
 {#if recipeForm}
   <RecipeForm request={recipeForm.request} catalog={recipeForm.catalog} pick={pickFor} />
+{/if}
+{#if lootForm}
+  <LootForm request={lootForm} pick={pickFor} loadTable={getLootTable} onerror={showError} />
 {/if}
 {#if callForm}
   <CallForm request={callForm} pick={pickFor} />

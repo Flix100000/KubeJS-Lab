@@ -1,6 +1,10 @@
 package net.bananemdnsa.kjseditor.dump;
 
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.mojang.serialization.JsonOps;
 import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.Registry;
@@ -72,6 +76,24 @@ public final class RegistryDump {
      */
     public record DataIds(List<String> lootTables, List<String> predicates, List<String> itemModifiers,
                           List<String> advancements) {
+    }
+
+    /**
+     * A loot table as the game has it loaded, written as the JSON a data pack would hold, so a
+     * script author can start from it. Null if there is no such table.
+     */
+    public static String lootTable(MinecraftServer server, ResourceLocation id) throws Exception {
+        return server.submit(() -> {
+            var reloadable = server.reloadableRegistries();
+            if (!reloadable.getKeys(Registries.LOOT_TABLE).contains(id)) {
+                return null;
+            }
+            LootTable table = reloadable.getLootTable(ResourceKey.create(Registries.LOOT_TABLE, id));
+            JsonElement json = LootTable.DIRECT_CODEC
+                    .encodeStart(server.registryAccess().createSerializationContext(JsonOps.INSTANCE), table)
+                    .getOrThrow(message -> new IllegalStateException("Cannot write loot table " + id + ": " + message));
+            return new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(json);
+        }).get(30, TimeUnit.SECONDS);
     }
 
     public static DataIds dataIds(MinecraftServer server) throws Exception {

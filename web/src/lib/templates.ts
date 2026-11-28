@@ -27,8 +27,39 @@ const BY_TYPE: Record<'startup' | 'server' | 'client', { key: TemplateKey; event
 
 type TemplateKey = 'recipes' | 'tags' | 'items' | 'blocks' | 'tooltips';
 
+const LOOT_BLOCK = `{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "bonus_rolls": 0,
+      "entries": [{ "type": "minecraft:item", "name": "minecraft:stone" }],
+      "conditions": [{ "condition": "minecraft:survives_explosion" }]
+    }
+  ]
+}
+`;
+const LOOT_CHEST = `{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": { "type": "minecraft:uniform", "min": 2, "max": 4 },
+      "bonus_rolls": 0,
+      "entries": [{ "type": "minecraft:item", "name": "minecraft:diamond", "weight": 1 }]
+    }
+  ]
+}
+`;
+
 /** Templates for a new file in this folder (relative to kubejs/), most useful first. */
 export async function fileTemplates(folder: string): Promise<FileTemplate[]> {
+  // Loot tables are data files, not scripts.
+  if (/^data\/[^/]+\/loot_tables?(\/|$)/.test(folder)) {
+    return [
+      { label: t('template.lootBlock'), content: LOOT_BLOCK },
+      { label: t('template.lootChest'), content: LOOT_CHEST },
+    ];
+  }
   const type = scriptTypeOf(`${folder}/x.js`);
   if (!type) return [];
   const groups = await loadEvents();

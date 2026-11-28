@@ -1,0 +1,295 @@
+<script lang="ts" module>
+  import type { Json } from './model';
+
+  /** A loot table file opened in the form. */
+  export interface LootFormRequest {
+    table: Json;
+    /** The id the file overrides or adds, e.g. `minecraft:blocks/stone`; null if the path has none. */
+    id: string | null;
+    resolve: (json: string | null) => void;
+  }
+</script>
+
+<script lang="ts">
+  import { t } from '../i18n.svelte';
+  import type { Pick, PickKind } from '../Picker.svelte';
+  import EntryEditor from './EntryEditor.svelte';
+  import JsonField from './JsonField.svelte';
+  import NumberField from './NumberField.svelte';
+  import { chanceOf, formatTable, hasCondition, missingNames, newEntry, newPool, others, setChance, setOthers, TABLE_TYPES, toggleCondition, typeOf } from './model';
+
+  interface Props {
+    request: LootFormRequest;
+    pick: (kind: PickKind) => Promise<Pick | null>;
+    /** The game's own version of a table, as JSON text. */
+    loadTable: (id: string) => Promise<string>;
+    onerror: (error: unknown) => void;
+  }
+
+  let { request, pick, loadTable, onerror }: Props = $props();
+
+  // Mounted fresh per request: the start value is read once on purpose.
+  // svelte-ignore state_referenced_locally
+  // A plain copy: the request sits in the app's state, whose proxies cannot be cloned directly.
+  let table = $state<Json>(withPools($state.snapshot(request.table ?? {})));
+  /** The form lists pools; a table without any gets an empty list to add to. */
+  function withPools(value: Json): Json {
+    if (!Array.isArray(value.pools)) value.pools = [];
+    return value;
+  }
+  /** Bumped when a whole table is loaded, so the fields are built anew. */
+  let version = $state(0);
+  let loading = $state(false);
+
+  const type = $derived(typeOf(table));
+  const missing = $derived(missingNames(table));
+
+  async function startFrom(id: string | null) {
+    let target = id;
+    if (!target) {
+      const chosen = await pick('loot');
+      if (!chosen) return;
+      target = chosen.id;
+    }
+    loading = true;
+    try {
+      const loaded = withPools(JSON.parse(await loadTable(target)));
+      // A copy of another table rolls its own sequence, named after this file like the game does.
+      if (request.id && target !== request.id && loaded.random_sequence === target) loaded.random_sequence = request.id;
+      table = loaded;
+      version++;
+    } catch (error) {
+      onerror(error);
+    } finally {
+      loading = false;
+    }
+  }
+
+  const num = (e: Event) => {
+    const text = (e.currentTarget as HTMLInputElement).value;
+    return text === '' ? '' : Number(text);
+  };
+
+  function apply() {
+    if (missing > 0) return;
+    request.resolve(formatTable(table));
+  }
+  const cancel = () => request.resolve(null);
+</script>
+
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="backdrop" onmousedown={cancel} onkeydown={(e) => e.key === 'Escape' && cancel()}>
+  <div class="loot-form" role="dialog" aria-modal="true" tabindex="-1" aria-label={t('loot.title')} onmousedown={(e) => e.stopPropagation()}>
+    <header>
+      <h2>{t('loot.title')}</h2>
+      {#if request.id}<code class="id">{request.id}</code>{/if}
+      <span class="grow"></span>
+      {#if request.id}
+        <button type="button" class="quiet small" onclick={() => startFrom(request.id)} disabled={loading} title={t('loot.fromGame.title')}>{t('loot.fromGame')}</button>
+      {/if}
+      <button type="button" class="quiet small" onclick={() => startFrom(null)} disabled={loading} title={t('loot.fromOther.title')}>{t('loot.fromOther')}</button>
+    </header>
+
+    {#key version}
+      <div class="body">
+        <div class="table-row">
+          <label>
+            {t('loot.type')}
+            <select value={type} onchange={(e) => (table.type = (e.currentTarget as HTMLSelectElement).value)}>
+              {#each TABLE_TYPES as option (option)}<option value={option}>{option.split(':')[1]}</option>{/each}
+              {#if type && !TABLE_TYPES.includes(type)}<option value={type}>{type}</option>{/if}
+            </select>
+          </label>
+          <label class="grow">
+            {t('loot.randomSequence')}
+            <input
+              value={table.random_sequence ?? ''}
+              placeholder={request.id ?? ''}
+              spellcheck="false"
+              oninput={(e) => {
+                const v = (e.currentTarget as HTMLInputElement).value;
+                if (v) table.random_sequence = v;
+                else delete table.random_sequence;
+              }}
+            />
+          </label>
+        </div>
+
+        {#each table.pools as pool, p (p)}
+          <section class="pool">
+            <div class="pool-head">
+              <strong>{t('loot.pool', { n: String(p + 1) })}</strong>
+              <span class="label">{t('loot.rolls')}</span>
+              <NumberField value={pool.rolls ?? 1} onchange={(v) => (pool.rolls = v)} />
+              <span class="label">{t('loot.bonusRolls')}</span>
+              <NumberField value={pool.bonus_rolls ?? 0} onchange={(v) => (pool.bonus_rolls = v)} />
+              <span class="grow"></span>
+              <button type="button" class="quiet small" onclick={() => table.pools.splice(p, 1)} title={t('loot.removePool')} aria-label={t('loot.removePool')}>×</button>
+            </div>
+            <div class="pool-conditions">
+              <label>
+                {t('loot.chance')}
+                <input type="number" min="0" max="1" step="0.05" value={chanceOf(pool)} placeholder="1" oninput={(e) => setChance(pool, num(e) as number | '')} />
+              </label>
+              <label>
+                <input type="checkbox" checked={hasCondition(pool, 'minecraft:survives_explosion')} onchange={(e) => toggleCondition(pool, 'minecraft:survives_explosion', (e.currentTarget as HTMLInputElement).checked)} />
+                {t('loot.survivesExplosion')}
+              </label>
+            </div>
+            <div class="entries">
+              {#each pool.entries ?? [] as _, i (i)}
+                <EntryEditor bind:entry={pool.entries[i]} {pick} onremove={() => pool.entries.splice(i, 1)} />
+              {/each}
+              <button type="button" class="quiet small add" onclick={() => (pool.entries = [...(pool.entries ?? []), newEntry()])}>+ {t('loot.addEntry')}</button>
+            </div>
+            <details>
+              <summary>{t('loot.poolMore')}</summary>
+              <span class="label">{t('loot.functions')}</span>
+              <JsonField value={pool.functions} onchange={(v) => (v === undefined ? delete pool.functions : (pool.functions = v))} placeholder="[]" />
+              <span class="label">{t('loot.conditions')}</span>
+              <JsonField value={others(pool.conditions, 'condition')} onchange={(v) => setOthers(pool, 'conditions', Array.isArray(v) ? v : v === undefined ? [] : [v])} placeholder="[]" />
+            </details>
+          </section>
+        {/each}
+        <button type="button" class="quiet add" onclick={() => table.pools.push(newPool())}>+ {t('loot.addPool')}</button>
+
+        <details>
+          <summary>{t('loot.tableFunctions')}</summary>
+          <JsonField value={table.functions} onchange={(v) => (v === undefined ? delete table.functions : (table.functions = v))} placeholder="[]" />
+        </details>
+      </div>
+    {/key}
+
+    {#if missing}<p class="warn">{t('loot.missing', { count: String(missing) })}</p>{/if}
+    <div class="buttons">
+      <button type="button" class="quiet" onclick={cancel}>{t('dialog.cancel')}</button>
+      <button type="button" onclick={apply} disabled={missing > 0}>{t('recipe.form.apply')}</button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    display: grid;
+    place-items: start center;
+    padding-top: 4vh;
+    z-index: 25;
+  }
+  .loot-form {
+    width: min(760px, calc(100vw - 32px));
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .id {
+    color: var(--accent);
+  }
+  .grow {
+    flex: 1;
+  }
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: auto;
+    padding-right: 4px;
+  }
+  .table-row {
+    display: flex;
+    gap: 8px;
+  }
+  .table-row label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  input,
+  select {
+    font: inherit;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 4px 6px;
+  }
+  input[type='number'] {
+    width: 64px;
+  }
+  .pool {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .pool-head,
+  .pool-conditions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .pool-conditions label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .label {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .entries {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  details {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  details[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .small {
+    padding: 2px 8px;
+  }
+  .add {
+    align-self: flex-start;
+  }
+  .warn {
+    margin: 0;
+    color: var(--error);
+    font-size: 12px;
+  }
+  .buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+</style>

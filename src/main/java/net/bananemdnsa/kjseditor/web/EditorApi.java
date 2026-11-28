@@ -278,6 +278,20 @@ public final class EditorApi {
                 return dumps.respond("data-ids", () -> onServer(() -> RegistryDump.dataIds(server)),
                         request.header("If-None-Match"));
             }
+            case "GET /api/dump/loot" -> {
+                requireWikiOrRead(caller);
+                ResourceLocation id = ResourceLocation.tryParse(request.query("id"));
+                if (id == null) {
+                    throw new HttpError(400, "Not a loot table id: " + request.query("id"));
+                }
+                return dumps.respondText("loot:" + id, () -> {
+                    String json = onServer(() -> RegistryDump.lootTable(server, id));
+                    if (json == null) {
+                        throw new HttpError(404, "No such loot table: " + id);
+                    }
+                    return json;
+                }, request.header("If-None-Match"));
+            }
             case "GET /api/dump/recipe-ids" -> {
                 requireWikiOrRead(caller);
                 return dumps.respond("recipe-ids", () -> onServer(() -> RegistryDump.recipeIds(server)),
@@ -311,6 +325,7 @@ public final class EditorApi {
                 dumps.forget("recipes");
                 dumps.forget("recipe-ids");
                 dumps.forget("data-ids");
+                dumps.forgetPrefix("loot:");
                 dumps.forgetPrefix("registry:");
                 dumps.forget("typings:server");
                 return json(problems());
