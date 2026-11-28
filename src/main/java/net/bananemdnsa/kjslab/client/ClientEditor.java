@@ -52,6 +52,10 @@ public final class ClientEditor {
             return;
         }
         String url = link;
+        if (!net.neoforged.fml.loading.FMLEnvironment.production) {
+            // Dev client only: lets automated tests reach the editor without clicking the chat link.
+            KjsLab.LOGGER.info("Editor link (dev only): {}", url);
+        }
         Component button = Component.translatable("kjslab.command.open.link").withStyle(style -> style
                 .withColor(ChatFormatting.AQUA)
                 .withUnderlined(true)

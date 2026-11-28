@@ -58,6 +58,8 @@
   import { dropsAt, type DropsKind } from './lib/forms/drops';
   import SpawnForm, { type SpawnFormRequest } from './lib/forms/SpawnForm.svelte';
   import { spawnAt, type SpawnKind } from './lib/forms/spawn';
+  import RuleForm, { type RuleFormRequest } from './lib/forms/RuleForm.svelte';
+  import { ruleAt } from './lib/forms/rules';
   import { readViewer, VIEWER_ACTIONS, VIEWER_EVENT, VIEWER_EVENTS, type ViewerAction } from './lib/forms/viewer';
   import { checkAgainstGame, forgetChecks } from './lib/checks';
   import { matchesChord, parseChord, settings, type Chord } from './lib/settings.svelte';
@@ -245,6 +247,31 @@
       showError(error);
     }
   }
+  let ruleFormRequest = $state<RuleFormRequest | null>(null);
+
+  /** The rule form: the whole rule at the cursor, or a new one at the cursor's line. */
+  async function ruleForm(found: ReturnType<typeof ruleAt>) {
+    if (!editor) return;
+    const model = editor.getModel();
+    const position = editor.getPosition();
+    if (!model || !position) return;
+    const replace = found ? { start: found.start, end: found.end } : null;
+    const line = found ? model.getPositionAt(found.start).lineNumber : position.lineNumber;
+    const indent = found ? model.getLineContent(line).match(/^\s*/)![0] : '';
+    const code = await new Promise<string | null>((resolve) => {
+      ruleFormRequest = {
+        call: found?.call ?? null,
+        confirm: confirmFor(model, replace, line, indent),
+        resolve: (result) => {
+          ruleFormRequest = null;
+          resolve(result);
+        },
+      };
+    });
+    if (code === null || model.isDisposed()) return;
+    placeCode(model, replace, line, indent, code);
+  }
+
   let spawnFormRequest = $state<SpawnFormRequest | null>(null);
 
   /** The spawn form: the whole spawn event at the cursor, or a new one at the cursor's line. */
@@ -865,6 +892,8 @@
     if (!model || !position) return;
     const source = model.getValue();
     const offset = model.getOffsetAt(position);
+    const rule = ruleAt(source, offset);
+    if (rule) return ruleForm(rule);
     const drops = dropsAt(source, offset);
     if (drops) return dropsForm(drops, drops.call.kind);
     const spawn = spawnAt(source, offset);
@@ -909,6 +938,7 @@
       choiceLabel: t('form.choose.label'),
       choices: [
         { value: 'recipe', label: t('form.choose.recipe') },
+        { value: 'rule', label: t('form.choose.rule') },
         { value: 'tag', label: t('form.choose.tag') },
         { value: 'tooltip', label: t('form.choose.tooltip') },
         { value: 'viewer', label: t('form.choose.viewer') },
@@ -922,6 +952,7 @@
     if (confirmed === null) return;
     if (chosen === 'recipe') return recipeFormAtCursor();
     if (chosen === 'viewer') return viewerFormAtCursor({ event: null, call: null });
+    if (chosen === 'rule') return ruleForm(null);
     if (chosen === 'spawnBlock' || chosen === 'spawnEquip') return spawnForm(null, chosen === 'spawnBlock' ? 'block' : 'equip');
     if (chosen === 'blockDrops' || chosen === 'entityDrops') return dropsForm(null, chosen === 'blockDrops' ? 'block' : 'entity');
     return callFormAtCursor(chosen as 'tag' | 'tooltip', { event: null, call: null });
@@ -1871,6 +1902,9 @@
 {/if}
 {#if recipeForm}
   <RecipeForm request={recipeForm.request} catalog={recipeForm.catalog} pick={pickFor} />
+{/if}
+{#if ruleFormRequest}
+  <RuleForm request={ruleFormRequest} pick={pickFor} />
 {/if}
 {#if spawnFormRequest}
   <SpawnForm request={spawnFormRequest} pick={pickFor} />
