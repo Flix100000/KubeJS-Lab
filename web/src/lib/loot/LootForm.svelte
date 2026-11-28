@@ -6,6 +6,8 @@
     table: Json;
     /** The id the file overrides or adds, e.g. `minecraft:blocks/stone`; null if the path has none. */
     id: string | null;
+    /** Shows the change before it is made; resolves false to go back to the form. */
+    confirm?: (json: string) => Promise<boolean>;
     resolve: (json: string | null) => void;
   }
 </script>
@@ -71,9 +73,17 @@
     return text === '' ? '' : Number(text);
   };
 
-  function apply() {
-    if (missing > 0) return;
-    request.resolve(formatTable(table));
+  let applying = $state(false);
+  async function apply() {
+    if (missing > 0 || applying) return;
+    const json = formatTable($state.snapshot(table));
+    applying = true;
+    try {
+      if (request.confirm && !(await request.confirm(json))) return;
+    } finally {
+      applying = false;
+    }
+    request.resolve(json);
   }
   const cancel = () => request.resolve(null);
 </script>
@@ -169,7 +179,7 @@
     {#if missing}<p class="warn">{t('loot.missing', { count: String(missing) })}</p>{/if}
     <div class="buttons">
       <button type="button" class="quiet" onclick={cancel}>{t('dialog.cancel')}</button>
-      <button type="button" onclick={apply} disabled={missing > 0}>{t('recipe.form.apply')}</button>
+      <button type="button" onclick={apply} disabled={missing > 0 || applying}>{t('recipe.form.apply')}</button>
     </div>
   </div>
 </div>

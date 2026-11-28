@@ -11,6 +11,8 @@
     indent: string;
     /** Whether the result needs a `StartupEvents.registry(...)` around it (no event at the cursor). */
     wrap: boolean;
+    /** Shows the change before it is made; resolves false to go back to the form. */
+    confirm?: (code: string) => Promise<boolean>;
     resolve: (code: string | null) => void;
   }
 </script>
@@ -89,9 +91,17 @@
 
   const choiceLabel = (option: string) => option.replace(/SoundType$/, '') || option;
 
-  function apply() {
-    if (written.missing) return;
-    request.resolve(written.code);
+  let applying = $state(false);
+  async function apply() {
+    if (written.missing || applying) return;
+    const code = written.code;
+    applying = true;
+    try {
+      if (request.confirm && !(await request.confirm(code))) return;
+    } finally {
+      applying = false;
+    }
+    request.resolve(code);
   }
   const cancel = () => request.resolve(null);
 </script>
@@ -181,7 +191,7 @@
     {#if written.missing}<p class="warn">{t('builder.form.missingId')}</p>{/if}
     <div class="buttons">
       <button type="button" class="quiet" onclick={cancel}>{t('dialog.cancel')}</button>
-      <button type="button" onclick={apply} disabled={written.missing}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
+      <button type="button" onclick={apply} disabled={written.missing || applying}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
     </div>
   </div>
 </div>

@@ -10,6 +10,8 @@
     indent: string;
     /** Whether the event must be written around the call (no event at the cursor). */
     wrap: boolean;
+    /** Shows the change before it is made; resolves false to go back to the form. */
+    confirm?: (code: string) => Promise<boolean>;
     resolve: (code: string | null) => void;
   };
 </script>
@@ -56,9 +58,17 @@
   }
   const actionLabel = (action: string) => t(`form.tag.action.${action}` as 'form.tag.action.add');
 
-  function apply() {
-    if (written.missing) return;
-    start.resolve(written.code);
+  let applying = $state(false);
+  async function apply() {
+    if (written.missing || applying) return;
+    const code = written.code;
+    applying = true;
+    try {
+      if (start.confirm && !(await start.confirm(code))) return;
+    } finally {
+      applying = false;
+    }
+    start.resolve(code);
   }
   const cancel = () => start.resolve(null);
   let dialog: HTMLDivElement | undefined = $state();
@@ -151,7 +161,7 @@
     {#if written.missing}<p class="warn">{start.kind === 'tag' ? t('form.tag.missing') : t('form.tooltip.missing')}</p>{/if}
     <div class="buttons">
       <button type="button" class="quiet" onclick={cancel}>{t('dialog.cancel')}</button>
-      <button type="button" onclick={apply} disabled={written.missing}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
+      <button type="button" onclick={apply} disabled={written.missing || applying}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
     </div>
   </div>
 </div>

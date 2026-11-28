@@ -33,6 +33,7 @@
   import { loadBuilderCatalog, readBuilderCall, type BuilderCatalog } from './lib/builders/catalog';
   import { builderAt } from './lib/builders/model';
   import CallForm, { type CallFormRequest } from './lib/forms/CallForm.svelte';
+  import ChangePreview, { type ChangeRequest } from './lib/ChangePreview.svelte';
   import { spotAt, type CallSpot, type EventSpot } from './lib/forms/calls';
   import { readTag, readTooltip } from './lib/forms/model';
   import LootForm, { type LootFormRequest } from './lib/loot/LootForm.svelte';
@@ -194,6 +195,10 @@
       const { found, receiver } = findAt(model.getValue(), model.getOffsetAt(position), catalog.types, catalog.keyWidget);
       const line = found ? model.getPositionAt(found.start).lineNumber : position.lineNumber;
       const indent = found ? model.getLineContent(line).match(/^\s*/)![0] : indentAt(model, line);
+      // Outside a recipes event, the recipe gets one around it.
+      const shape = (code: string) =>
+        !found && receiver === null ? `ServerEvents.recipes(event => {\n  ${code.split('\n').join('\n  ')}\n})` : code;
+      const replace = found ? { start: found.start, end: found.end } : null;
       const code = await new Promise<string | null>((resolve) => {
         recipeForm = {
           catalog,
@@ -201,6 +206,7 @@
             call: found?.call ?? null,
             receiver: receiver ?? 'event',
             indent,
+            confirm: confirmFor(model, replace, line, indent, shape),
             resolve: (result) => {
               recipeForm = null;
               resolve(result);
@@ -209,23 +215,7 @@
         };
       });
       if (code === null || model.isDisposed()) return;
-      // Outside a recipes event, the recipe gets one around it.
-      if (!found && receiver === null) {
-        placeCode(model, null, line, indent, `ServerEvents.recipes(event => {\n  ${code.split('\n').join('\n  ')}\n})`);
-        return;
-      }
-      if (found) {
-        const start = model.getPositionAt(found.start);
-        const end = model.getPositionAt(found.end);
-        editor.executeEdits('recipe-form', [{ range: new monaco.Range(start.lineNumber, start.column, end.lineNumber, end.column), text: code }]);
-      } else {
-        const text = model.getLineContent(line);
-        const range = new monaco.Range(line, 1, line, text.length + 1);
-        // On an empty line the recipe takes the line; otherwise it goes on a new line below.
-        editor.executeEdits('recipe-form', [{ range, text: text.trim() === '' ? `${indent}${code}` : `${text}\n${indent}${code}` }]);
-      }
-      editor.pushUndoStop();
-      editor.focus();
+      placeCode(model, replace, line, indent, shape(code));
     } catch (error) {
       showError(error);
     }
@@ -251,7 +241,13 @@
     });
     if (!path) return;
     try {
-      if (!entries.some((e) => e.path === path)) {
+      // The file as it is now (open, on disk, or not there yet), and with the removals added.
+      const exists = entries.some((e) => e.path === path);
+      const now = openFiles.get(path)?.model.getValue() ?? (exists ? (await readFile(path)).content : '');
+      const lead = now.length > 0 && !now.endsWith('\n') ? '\n' : '';
+      const added = `${lead}${now.trim() ? '\n' : ''}ServerEvents.recipes(event => {\n${lines.map((l) => `  ${l}`).join('\n')}\n})\n`;
+      if (!(await previewChange(path, now, now + added))) return;
+      if (!exists) {
         await createFile(path, '');
         await refreshFiles();
       }
@@ -260,9 +256,7 @@
       const model = editor?.getModel();
       if (!editor || !model) return;
       const end = model.getFullModelRange().getEndPosition();
-      const before = model.getValue().length > 0 && !model.getValue().endsWith('\n') ? '\n' : '';
-      const block = `${before}${model.getValue().trim() ? '\n' : ''}ServerEvents.recipes(event => {\n${lines.map((l) => `  ${l}`).join('\n')}\n})\n`;
-      editor.executeEdits('recipe-browser', [{ range: new monaco.Range(end.lineNumber, end.column, end.lineNumber, end.column), text: block }]);
+      editor.executeEdits('recipe-browser', [{ range: new monaco.Range(end.lineNumber, end.column, end.lineNumber, end.column), text: added }]);
       editor.pushUndoStop();
       editor.revealLine(model.getLineCount());
       status = { error: false, text: t('status.removalsAdded', { count: String(lines.length), path }) };
@@ -290,6 +284,40 @@
   const TAGS = 'ServerEvents.tags';
   const TOOLTIPS = 'ItemEvents.modifyTooltips';
   let callForm = $state<CallFormRequest | null>(null);
+
+  let changePreview = $state<ChangeRequest | null>(null);
+
+  /** Shows a change to a file before it is made; resolves true to make it. */
+  function previewChange(path: string, before: string, after: string): Promise<boolean> {
+    return new Promise((resolve) => {
+      changePreview = {
+        path,
+        before,
+        after,
+        resolve: (apply) => {
+          changePreview = null;
+          resolve(apply);
+        },
+      };
+    });
+  }
+
+  /** The whole file as `placeCode` would leave it, to preview it first. */
+  function textWith(model: monaco.editor.ITextModel, replace: { start: number; end: number } | null, line: number, indent: string, code: string): string {
+    const text = model.getValue();
+    if (replace) return text.slice(0, replace.start) + code + text.slice(replace.end);
+    const from = model.getOffsetAt({ lineNumber: line, column: 1 });
+    const own = model.getLineContent(line);
+    const to = from + own.length;
+    const indented = code.split('\n').join(`\n${indent}`);
+    return text.slice(0, from) + (own.trim() === '' ? `${indent}${indented}` : `${own}\n${indent}${indented}`) + text.slice(to);
+  }
+
+  /** A form's confirm step: the file with the form's code in place, shown before it is applied. */
+  function confirmFor(model: monaco.editor.ITextModel, replace: { start: number; end: number } | null, line: number, indent: string, shape: (code: string) => string = (c) => c) {
+    const path = current ?? '';
+    return (code: string) => previewChange(path, model.getValue(), textWith(model, replace, line, indent, shape(code)));
+  }
 
   /** Puts a form's code where it belongs: over the call it was read from, or as a new line at `line`. */
   function placeCode(model: monaco.editor.ITextModel, replace: { start: number; end: number } | null, line: number, indent: string, code: string) {
@@ -333,14 +361,15 @@
     if (spot.call && !read) status = { error: false, text: t('form.notReadable') };
     const line = read && spot.call ? model.getPositionAt(spot.call.start).lineNumber : position.lineNumber;
     const indent = read ? model.getLineContent(line).match(/^\s*/)![0] : indentAt(model, line);
-    const base = { receiver, indent, wrap: !spot.event };
+    const replace = read && spot.call ? { start: spot.call.start, end: spot.call.end } : null;
+    const base = { receiver, indent, wrap: !spot.event, confirm: confirmFor(model, replace, line, indent) };
     const code = await showCallForm(
       kind === 'tag'
         ? { kind, call: read as ReturnType<typeof readTag>, registry: spot.event?.target ?? null, ...base }
         : { kind, call: read as ReturnType<typeof readTooltip>, ...base },
     );
     if (code === null || model.isDisposed()) return;
-    placeCode(model, read && spot.call ? spot.call : null, line, indent, code);
+    placeCode(model, replace, line, indent, code);
   }
   let builderForm = $state<{ request: BuilderFormRequest; catalog: BuilderCatalog } | null>(null);
   function showBuilderForm(catalog: BuilderCatalog, request: Omit<BuilderFormRequest, 'resolve'>): Promise<string | null> {
@@ -371,26 +400,17 @@
       const call = spot.found ? await readBuilderCall(catalog, spot.found.expression, source, spot.found.registry) : null;
       const line = spot.found ? model.getPositionAt(spot.found.start).lineNumber : position.lineNumber;
       const indent = spot.found ? model.getLineContent(line).match(/^\s*/)![0] : indentAt(model, line);
+      const replace = spot.found && call ? { start: spot.found.start, end: spot.found.end } : null;
       const code = await showBuilderForm(catalog, {
         call,
         registry: spot.event?.registry ?? null,
         receiver: spot.event?.receiver ?? 'event',
         indent,
         wrap: !spot.event,
+        confirm: confirmFor(model, replace, line, indent),
       });
       if (code === null || model.isDisposed()) return;
-      if (spot.found && call) {
-        const startAt = model.getPositionAt(spot.found.start);
-        const endAt = model.getPositionAt(spot.found.end);
-        editor.executeEdits('builder-form', [{ range: new monaco.Range(startAt.lineNumber, startAt.column, endAt.lineNumber, endAt.column), text: code }]);
-      } else {
-        const text = model.getLineContent(line);
-        const range = new monaco.Range(line, 1, line, text.length + 1);
-        const indented = code.split('\n').join(`\n${indent}`);
-        editor.executeEdits('builder-form', [{ range, text: text.trim() === '' ? `${indent}${indented}` : `${text}\n${indent}${indented}` }]);
-      }
-      editor.pushUndoStop();
-      editor.focus();
+      placeCode(model, replace, line, indent, code);
     } catch (error) {
       showError(error);
     }
@@ -410,9 +430,11 @@
       return;
     }
     const json = await new Promise<string | null>((resolve) => {
+      const path = current!;
       lootForm = {
         table,
-        id: lootIdOf(current!),
+        id: lootIdOf(path),
+        confirm: (json) => previewChange(path, model.getValue(), json),
         resolve: (result) => {
           lootForm = null;
           resolve(result);
@@ -1333,6 +1355,9 @@
 {/if}
 {#if recipeForm}
   <RecipeForm request={recipeForm.request} catalog={recipeForm.catalog} pick={pickFor} />
+{/if}
+{#if changePreview}
+  <ChangePreview request={changePreview} />
 {/if}
 {#if lootForm}
   <LootForm request={lootForm} pick={pickFor} loadTable={getLootTable} onerror={showError} />

@@ -8,6 +8,8 @@
     receiver: string;
     /** Indentation of the line the code goes on, for chained calls on lines of their own. */
     indent: string;
+    /** Shows the change before it is made; resolves false to go back to the form. */
+    confirm?: (code: string) => Promise<boolean>;
     resolve: (code: string | null) => void;
   }
 </script>
@@ -93,9 +95,17 @@
   }
   const cellIcon = (id: string) => (id && !/^[#@]/.test(id) ? itemIcon(id) : null);
 
-  function apply() {
-    if (!written || written.missing.length > 0) return;
-    request.resolve(written.code);
+  let applying = $state(false);
+  async function apply() {
+    if (!written || written.missing.length > 0 || applying) return;
+    const code = written.code;
+    applying = true;
+    try {
+      if (request.confirm && !(await request.confirm(code))) return;
+    } finally {
+      applying = false;
+    }
+    request.resolve(code);
   }
   const cancel = () => request.resolve(null);
 </script>
@@ -185,7 +195,7 @@
 
     <div class="buttons">
       <button type="button" class="quiet" onclick={cancel}>{t('dialog.cancel')}</button>
-      <button type="button" onclick={apply} disabled={!written || written.missing.length > 0}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
+      <button type="button" onclick={apply} disabled={!written || written.missing.length > 0 || applying}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
     </div>
   </div>
 </div>
