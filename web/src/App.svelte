@@ -51,6 +51,8 @@
   import TagBrowser from './lib/tags/TagBrowser.svelte';
   import SettingsDialog from './lib/SettingsDialog.svelte';
   import ConsolePanel from './lib/ConsolePanel.svelte';
+  import ViewerForm, { type ViewerFormRequest } from './lib/forms/ViewerForm.svelte';
+  import { readViewer, VIEWER_ACTIONS, VIEWER_EVENT, VIEWER_EVENTS, type ViewerAction } from './lib/forms/viewer';
   import { checkAgainstGame, forgetChecks } from './lib/checks';
   import { matchesChord, parseChord, settings, type Chord } from './lib/settings.svelte';
   import { setTypeChecks } from './lib/typings';
@@ -237,6 +239,40 @@
       showError(error);
     }
   }
+  let viewerForm = $state<ViewerFormRequest | null>(null);
+
+  /** The recipe viewer form at the cursor: the call there, a new one in the event, or a new event. */
+  async function viewerFormAtCursor(spot: { event: EventSpot | null; call: CallSpot | null }) {
+    if (!editor) return;
+    const model = editor.getModel();
+    const position = editor.getPosition();
+    if (!model || !position) return;
+    const action = spot.event ? (VIEWER_ACTIONS.find((a) => VIEWER_EVENT(a) === spot.event!.name) ?? null) : null;
+    const receiver = spot.event?.receiver ?? 'event';
+    const read = spot.call && action ? readViewer(spot.call, action, receiver, spot.event?.target ?? null) : null;
+    if (spot.call && !read) status = { error: false, text: t('form.notReadable') };
+    const line = read && spot.call ? model.getPositionAt(spot.call.start).lineNumber : position.lineNumber;
+    const indent = read ? model.getLineContent(line).match(/^\s*/)![0] : indentAt(model, line);
+    const replace = read && spot.call ? { start: spot.call.start, end: spot.call.end } : null;
+    const call = read ? { ...read, entryType: spot.event?.target === 'fluid' ? ('fluid' as const) : ('item' as const) } : null;
+    const code = await new Promise<string | null>((resolve) => {
+      viewerForm = {
+        call,
+        action: action as ViewerAction | null,
+        receiver,
+        indent,
+        wrap: !spot.event,
+        confirm: confirmFor(model, replace, line, indent),
+        resolve: (result) => {
+          viewerForm = null;
+          resolve(result);
+        },
+      };
+    });
+    if (code === null || model.isDisposed()) return;
+    placeCode(model, replace, line, indent, code);
+  }
+
   let settingsOpen = $state(false);
   let consoleOpen = $state(false);
 
@@ -735,9 +771,28 @@
     if (!model || !position) return;
     const source = model.getValue();
     const offset = model.getOffsetAt(position);
-    const spot = spotAt(source, offset, [TAGS, TOOLTIPS, 'ServerEvents.recipes']);
+    const spot = spotAt(source, offset, [TAGS, TOOLTIPS, 'ServerEvents.recipes', ...VIEWER_EVENTS]);
+    if (spot.event && VIEWER_EVENTS.includes(spot.event.name)) return viewerFormAtCursor(spot);
     if (spot.event?.name === TAGS) return callFormAtCursor('tag', spot);
     if (spot.event?.name === TOOLTIPS) return callFormAtCursor('tooltip', spot);
+    if (formKind === 'tooltip' && !spot.event) {
+      // Client scripts: tooltips or what the recipe viewer shows.
+      let pickedClient = 'tooltip';
+      const ok = await ask({
+        title: t('form.choose.title'),
+        message: t('form.choose.message'),
+        confirmLabel: t('form.choose.ok'),
+        choiceLabel: t('form.choose.label'),
+        choices: [
+          { value: 'tooltip', label: t('form.choose.tooltip') },
+          { value: 'viewer', label: t('form.choose.viewer') },
+        ],
+        onchoice: (value) => (pickedClient = value),
+      });
+      if (ok === null) return;
+      if (pickedClient === 'viewer') return viewerFormAtCursor({ event: null, call: null });
+      return callFormAtCursor('tooltip', { event: null, call: null });
+    }
     if (formKind === 'tooltip') return callFormAtCursor('tooltip', { event: null, call: null });
     if (spot.event) return recipeFormAtCursor();
     // A recipe outside a recipes event still opens; otherwise ask what to create.
@@ -758,11 +813,13 @@
         { value: 'recipe', label: t('form.choose.recipe') },
         { value: 'tag', label: t('form.choose.tag') },
         { value: 'tooltip', label: t('form.choose.tooltip') },
+        { value: 'viewer', label: t('form.choose.viewer') },
       ],
       onchoice: (value) => (chosen = value),
     });
     if (confirmed === null) return;
     if (chosen === 'recipe') return recipeFormAtCursor();
+    if (chosen === 'viewer') return viewerFormAtCursor({ event: null, call: null });
     return callFormAtCursor(chosen as 'tag' | 'tooltip', { event: null, call: null });
   }
 
@@ -1710,6 +1767,9 @@
 {/if}
 {#if recipeForm}
   <RecipeForm request={recipeForm.request} catalog={recipeForm.catalog} pick={pickFor} />
+{/if}
+{#if viewerForm}
+  <ViewerForm request={viewerForm} pick={pickFor} />
 {/if}
 {#if settingsOpen}
   <SettingsDialog onclose={() => (settingsOpen = false)} />
