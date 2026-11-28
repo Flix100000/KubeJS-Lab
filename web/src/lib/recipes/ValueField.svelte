@@ -2,18 +2,22 @@
   import { t } from '../i18n.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from './IdInput.svelte';
+  import ItemStackEditor from './ItemStackEditor.svelte';
   import ValueField from './ValueField.svelte';
   import { emptyValue, isExpression, type Value, type Widget } from './model';
 
   interface Props {
     widget: Widget;
     value: Value;
-    pick: (kind: PickKind) => Promise<Pick | null>;
+    pick: (kind: PickKind, registry?: string) => Promise<Pick | null>;
     /** Constants of the enums the dump knows, by class name. */
     enums: Map<string, string[]>;
   }
 
   let { widget, value = $bindable(), pick, enums }: Props = $props();
+
+  /** The item data dialog is open. */
+  let editingStack = $state(false);
 
   const of = $derived(widget.kind === 'list' || widget.kind === 'pattern' ? widget.of : widget);
 
@@ -39,7 +43,20 @@
   <span class="row">
     <IdInput bind:value={value.id} kind="item" {pick} />
     <input class="count" type="number" min="1" max="64" bind:value={value.count} title={t('recipe.form.count')} aria-label={t('recipe.form.count')} />
+    <button type="button" class="quiet small data" class:set={value.components !== ''} onclick={() => (editingStack = true)} title={value.components || t('item.open')} aria-label={t('item.open')}>⚙{#if value.components}<span class="dot"></span>{/if}</button>
   </span>
+  {#if editingStack}
+    <ItemStackEditor
+      id={value.id}
+      components={value.components}
+      {pick}
+      onsave={(components) => {
+        if (value.kind === 'item') value.components = components;
+        editingStack = false;
+      }}
+      oncancel={() => (editingStack = false)}
+    />
+  {/if}
 {:else if value.kind === 'ingredient'}
   <IdInput bind:value={value.id} kind={widget.kind === 'ingredient' ? widget.pick : 'item'} {pick} placeholder={t('recipe.form.ingredientHint')} />
 {:else if value.kind === 'bool'}
@@ -155,5 +172,21 @@
   }
   .add {
     align-self: flex-start;
+  }
+  .data {
+    position: relative;
+    flex: none;
+  }
+  .data.set {
+    color: var(--accent);
+  }
+  .dot {
+    position: absolute;
+    top: 1px;
+    right: 2px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
   }
 </style>

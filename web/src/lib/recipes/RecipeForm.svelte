@@ -32,7 +32,7 @@
   interface Props {
     request: RecipeFormRequest;
     catalog: RecipeCatalog;
-    pick: (kind: PickKind) => Promise<Pick | null>;
+    pick: (kind: PickKind, registry?: string) => Promise<Pick | null>;
   }
 
   let { request, catalog, pick }: Props = $props();

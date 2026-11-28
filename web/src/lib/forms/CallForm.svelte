@@ -22,6 +22,8 @@
   import { t } from '../i18n.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
+  import TextPreview from '../recipes/TextPreview.svelte';
+  import { plainText } from '../recipes/components';
   import { helpFor } from '../help.svelte';
   import EffectNote from '../help/EffectNote.svelte';
   import HelpButton from '../help/HelpButton.svelte';
@@ -155,6 +157,15 @@
           <button type="button" class="quiet small add" onclick={() => (tooltip.lines = [...tooltip.lines, { text: '', color: '' } as TooltipLine])}>+ {t('recipe.form.add')}</button>
         </span>
         <HelpText entry={helpFor(['help.tooltip.lines'])} />
+        <span></span>
+        <span class="preview-box">
+          <TextPreview
+            lines={[
+              { text: plainText(tooltip.filter.replace(/^.*:/, '') || '…') },
+              ...tooltip.lines.filter((l) => l.text).map((l) => ({ text: { ...plainText(l.text), color: l.color.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`) }, fallbackColor: 'gray' })),
+            ]}
+          />
+        </span>
       </div>
       <div class="field">
         <span class="label">{t('form.tooltip.when')} <HelpButton entry={helpFor(['help.tooltip.when'])} /></span>
@@ -185,6 +196,9 @@
 </div>
 
 <style>
+  .preview-box {
+    display: block;
+  }
   .backdrop {
     position: fixed;
     inset: 0;

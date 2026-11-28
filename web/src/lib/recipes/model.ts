@@ -6,6 +6,7 @@
 
 import { parse, type AnyNode, type Expression, type Node } from 'acorn';
 import type { RecipeKey, RecipeType } from '../wiki/data';
+import { splitStack } from './components';
 
 // ------------------------------------------------------------ widgets
 
@@ -53,7 +54,8 @@ const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(va
 // ------------------------------------------------------------ values
 
 export type Value =
-  | { kind: 'item'; id: string; count: number }
+  /** `components`: the component list after the id as written, `[...]` or ''. */
+  | { kind: 'item'; id: string; count: number; components: string }
   | { kind: 'ingredient'; id: string }
   | { kind: 'bool'; value: boolean | null }
   | { kind: 'number'; value: string }
@@ -66,7 +68,7 @@ export type Value =
 export function emptyValue(widget: Widget): Value {
   switch (widget.kind) {
     case 'item':
-      return { kind: 'item', id: '', count: 1 };
+      return { kind: 'item', id: '', count: 1, components: '' };
     case 'ingredient':
       return { kind: 'ingredient', id: '' };
     case 'bool':
@@ -112,7 +114,7 @@ const quote = (text: string) => `'${text.replace(/\\/g, '\\\\').replace(/'/g, "\
 export function valueCode(value: Value): string {
   switch (value.kind) {
     case 'item':
-      return quote(value.count > 1 ? `${value.count}x ${value.id.trim()}` : value.id.trim());
+      return quote(`${value.count > 1 ? `${value.count}x ` : ''}${value.id.trim()}${value.components}`);
     case 'ingredient':
       return quote(value.id.trim());
     case 'bool':
@@ -143,8 +145,9 @@ export function readValue(node: Node | null, widget: Widget, source: string): Va
   switch (widget.kind) {
     case 'item': {
       if (string !== null) {
-        const match = string.match(/^(\d+)x\s+(.+)$/);
-        return match ? { kind: 'item', id: match[2], count: Number(match[1]) } : { kind: 'item', id: string, count: 1 };
+        const match = string.match(/^(\d+)x\s+(.+)$/s);
+        const { id, components } = splitStack(match ? match[2] : string);
+        return { kind: 'item', id, count: match ? Number(match[1]) : 1, components };
       }
       // Item.of('minecraft:stick', 4)
       if (
@@ -155,12 +158,15 @@ export function readValue(node: Node | null, widget: Widget, source: string): Va
         n.callee.property.type === 'Identifier' &&
         n.callee.property.name === 'of' &&
         n.arguments.length >= 1 &&
-        n.arguments.length <= 2
+        n.arguments.length <= 3
       ) {
-        const [id, count] = n.arguments;
+        // Item.of('minecraft:stick', 4, '[custom_name=...]'): the components as a string.
+        const [id, count, extra] = n.arguments;
         const countValue = count ? (count.type === 'Literal' && typeof count.value === 'number' ? count.value : null) : 1;
-        if (id.type === 'Literal' && typeof id.value === 'string' && countValue !== null && !id.value.match(/^\d+x /)) {
-          return { kind: 'item', id: id.value, count: countValue };
+        const extraValue = extra ? (extra.type === 'Literal' && typeof extra.value === 'string' && extra.value.trim().startsWith('[') ? extra.value.trim() : null) : '';
+        if (id.type === 'Literal' && typeof id.value === 'string' && countValue !== null && extraValue !== null && !id.value.match(/^\d+x /)) {
+          const split = splitStack(id.value);
+          if (!split.components || !extraValue) return { kind: 'item', id: split.id, count: countValue, components: split.components || extraValue };
         }
       }
       return raw();
