@@ -19,6 +19,11 @@
   import JsonField from './JsonField.svelte';
   import NumberField from './NumberField.svelte';
   import Simulation from './Simulation.svelte';
+  import { helpFor } from '../help.svelte';
+  import EffectNote from '../help/EffectNote.svelte';
+  import HelpButton from '../help/HelpButton.svelte';
+  import HelpText from '../help/HelpText.svelte';
+  import HelpToggle from '../help/HelpToggle.svelte';
   import { chanceOf, formatTable, hasCondition, missingNames, newEntry, newPool, others, setChance, setOthers, TABLE_TYPES, toggleCondition, typeOf } from './model';
 
   interface Props {
@@ -99,20 +104,21 @@
         <button type="button" class="quiet small" onclick={() => startFrom(request.id)} disabled={loading} title={t('loot.fromGame.title')}>{t('loot.fromGame')}</button>
       {/if}
       <button type="button" class="quiet small" onclick={() => startFrom(null)} disabled={loading} title={t('loot.fromOther.title')}>{t('loot.fromOther')}</button>
+      <HelpToggle />
     </header>
 
     {#key version}
       <div class="body">
         <div class="table-row">
           <label>
-            {t('loot.type')}
+            <span class="with-help">{t('loot.type')} <HelpButton entry={helpFor(['help.loot.type'])} /></span>
             <select value={type} onchange={(e) => (table.type = (e.currentTarget as HTMLSelectElement).value)}>
               {#each TABLE_TYPES as option (option)}<option value={option}>{option.split(':')[1]}</option>{/each}
               {#if type && !TABLE_TYPES.includes(type)}<option value={type}>{type}</option>{/if}
             </select>
           </label>
           <label class="grow">
-            {t('loot.randomSequence')}
+            <span class="with-help">{t('loot.randomSequence')} <HelpButton entry={helpFor(['help.loot.randomSequence'])} /></span>
             <input
               value={table.random_sequence ?? ''}
               placeholder={request.id ?? ''}
@@ -124,37 +130,50 @@
               }}
             />
           </label>
+          <HelpText entry={helpFor(['help.loot.type'])} />
+          <HelpText entry={helpFor(['help.loot.randomSequence'])} />
         </div>
 
         {#each table.pools as pool, p (p)}
           <section class="pool">
             <div class="pool-head">
               <strong>{t('loot.pool', { n: String(p + 1) })}</strong>
+              <HelpButton entry={helpFor(['help.loot.pool'], undefined, `help.loot.pool.${p}`)} quiet={p > 0} />
               <span class="label">{t('loot.rolls')}</span>
+              <HelpButton entry={helpFor(['help.loot.rolls'], undefined, `help.loot.rolls.${p}`)} quiet={p > 0} />
               <NumberField value={pool.rolls ?? 1} onchange={(v) => (pool.rolls = v)} />
               <span class="label">{t('loot.bonusRolls')}</span>
+              <HelpButton entry={helpFor(['help.loot.bonusRolls'], undefined, `help.loot.bonusRolls.${p}`)} quiet={p > 0} />
               <NumberField value={pool.bonus_rolls ?? 0} onchange={(v) => (pool.bonus_rolls = v)} />
               <span class="grow"></span>
               <button type="button" class="quiet small" onclick={() => table.pools.splice(p, 1)} title={t('loot.removePool')} aria-label={t('loot.removePool')}>×</button>
+              <HelpText entry={helpFor(['help.loot.pool'], undefined, `help.loot.pool.${p}`)} quiet={p > 0} />
+              <HelpText entry={helpFor(['help.loot.rolls'], undefined, `help.loot.rolls.${p}`)} quiet={p > 0} />
+              <HelpText entry={helpFor(['help.loot.bonusRolls'], undefined, `help.loot.bonusRolls.${p}`)} quiet={p > 0} />
             </div>
             <div class="pool-conditions">
               <label>
                 {t('loot.chance')}
+                <HelpButton entry={helpFor(['help.loot.chance'], undefined, `help.loot.chance.${p}`)} quiet={p > 0} />
                 <input type="number" min="0" max="1" step="0.05" value={chanceOf(pool)} placeholder="1" oninput={(e) => setChance(pool, num(e) as number | '')} />
               </label>
               <label>
                 <input type="checkbox" checked={hasCondition(pool, 'minecraft:survives_explosion')} onchange={(e) => toggleCondition(pool, 'minecraft:survives_explosion', (e.currentTarget as HTMLInputElement).checked)} />
                 {t('loot.survivesExplosion')}
+                <HelpButton entry={helpFor(['help.loot.survivesExplosion'], undefined, `help.loot.survivesExplosion.${p}`)} quiet={p > 0} />
               </label>
+              <HelpText entry={helpFor(['help.loot.chance'], undefined, `help.loot.chance.${p}`)} quiet={p > 0} />
+              <HelpText entry={helpFor(['help.loot.survivesExplosion'], undefined, `help.loot.survivesExplosion.${p}`)} quiet={p > 0} />
             </div>
             <div class="entries">
               {#each pool.entries ?? [] as _, i (i)}
-                <EntryEditor bind:entry={pool.entries[i]} {pick} onremove={() => pool.entries.splice(i, 1)} />
+                <EntryEditor bind:entry={pool.entries[i]} {pick} onremove={() => pool.entries.splice(i, 1)} first={p === 0 && i === 0} />
               {/each}
               <button type="button" class="quiet small add" onclick={() => (pool.entries = [...(pool.entries ?? []), newEntry()])}>+ {t('loot.addEntry')}</button>
             </div>
             <details>
               <summary>{t('loot.poolMore')}</summary>
+              <HelpText entry={helpFor(['help.loot.json'], undefined, `help.loot.json.pool.${p}`)} quiet={p > 0} />
               <span class="label">{t('loot.functions')}</span>
               <JsonField value={pool.functions} onchange={(v) => (v === undefined ? delete pool.functions : (pool.functions = v))} placeholder="[]" />
               <span class="label">{t('loot.conditions')}</span>
@@ -166,16 +185,19 @@
 
         <details>
           <summary>{t('loot.tableFunctions')}</summary>
+          <HelpText entry={helpFor(['help.loot.json'], undefined, 'help.loot.json.table')} />
           <JsonField value={table.functions} onchange={(v) => (v === undefined ? delete table.functions : (table.functions = v))} placeholder="[]" />
         </details>
 
         <details class="simulate">
           <summary>{t('loot.sim.title')}</summary>
+          <HelpText entry={helpFor(['help.loot.sim'])} />
           <Simulation {table} id={request.id} {pick} />
         </details>
       </div>
     {/key}
 
+    <EffectNote effect="reload" />
     {#if missing}<p class="warn">{t('loot.missing', { count: String(missing) })}</p>{/if}
     <div class="buttons">
       <button type="button" class="quiet" onclick={cancel}>{t('dialog.cancel')}</button>
@@ -185,6 +207,11 @@
 </div>
 
 <style>
+  .with-help {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
   .backdrop {
     position: fixed;
     inset: 0;
@@ -231,6 +258,7 @@
   }
   .table-row {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
   }
   .table-row label {

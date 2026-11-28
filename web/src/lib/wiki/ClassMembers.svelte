@@ -74,6 +74,9 @@
         {#each overloads as method, i (i)}
           <div>{@render signature(method, name)}</div>
         {/each}
+        {#if overloads.find((m) => m.info)}
+          <div class="info">{overloads.find((m) => m.info)?.info}</div>
+        {/if}
         {#if overloads[0].property}
           <div class="hint">{t('wiki.property', { name: overloads[0].property })}</div>
         {/if}
@@ -113,6 +116,10 @@
   .muted {
     color: var(--muted);
     font-size: 12px;
+  }
+  .info {
+    font-size: 12px;
+    margin-top: 2px;
   }
   .constants code {
     font-size: 12px;

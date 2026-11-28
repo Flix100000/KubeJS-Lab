@@ -27,6 +27,8 @@ export interface ModifyField {
   method: string;
   assign: boolean;
   params: { name?: string; widget: Widget }[];
+  /** KubeJS' own description (`@Info`), English. */
+  info?: string;
 }
 
 /** A field without parameters is on or off; the others hold one value per parameter. */
@@ -90,7 +92,7 @@ export function modifyFields(methods: Map<string, MethodEntry[]>, enums: Map<str
       if (!widgets.every((w) => w !== null)) continue;
       const assign = setter && overload.params.length === 1;
       const name = assign ? method[3].toLowerCase() + method.slice(4) : method;
-      fields.push({ name, method, assign, params: overload.params.map((p, i) => ({ name: p.name, widget: widgets[i]! })) });
+      fields.push({ name, method, assign, params: overload.params.map((p, i) => ({ name: p.name, widget: widgets[i]! })), info: overloads.find((m) => m.info)?.info });
       break;
     }
   }

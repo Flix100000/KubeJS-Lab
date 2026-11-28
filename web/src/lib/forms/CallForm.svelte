@@ -10,6 +10,8 @@
     indent: string;
     /** Whether the event must be written around the call (no event at the cursor). */
     wrap: boolean;
+    /** The script is a client script (tooltips), so the change needs F3+T instead of /reload. */
+    client?: boolean;
     /** Shows the change before it is made; resolves false to go back to the form. */
     confirm?: (code: string) => Promise<boolean>;
     resolve: (code: string | null) => void;
@@ -20,6 +22,11 @@
   import { t } from '../i18n.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
+  import { helpFor } from '../help.svelte';
+  import EffectNote from '../help/EffectNote.svelte';
+  import HelpButton from '../help/HelpButton.svelte';
+  import HelpText from '../help/HelpText.svelte';
+  import HelpToggle from '../help/HelpToggle.svelte';
   import { quote } from './calls';
   import { COLORS, CONDITIONS, noConditions, TAG_ACTIONS, tagPickKind, writeTag, writeTooltip, type TooltipLine } from './model';
 
@@ -80,34 +87,40 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="backdrop" onmousedown={cancel} onkeydown={(e) => e.key === 'Escape' && cancel()}>
   <div class="call-form" bind:this={dialog} role="dialog" aria-modal="true" tabindex="-1" aria-label={start.kind === 'tag' ? t('form.tag.title') : t('form.tooltip.title')} onmousedown={(e) => e.stopPropagation()}>
-    <h2>{start.kind === 'tag' ? (editing ? t('form.tag.edit') : t('form.tag.title')) : editing ? t('form.tooltip.edit') : t('form.tooltip.title')}</h2>
+    <header>
+      <h2>{start.kind === 'tag' ? (editing ? t('form.tag.edit') : t('form.tag.title')) : editing ? t('form.tooltip.edit') : t('form.tooltip.title')}</h2>
+      <HelpToggle />
+    </header>
 
     {#if start.kind === 'tag'}
       <div class="field">
-        <span class="label">{t('form.tag.registry')}</span>
+        <span class="label">{t('form.tag.registry')} <HelpButton entry={helpFor(['help.tag.registry'])} /></span>
         <input list="tag-registries" bind:value={registry} disabled={!start.wrap} spellcheck="false" />
         <datalist id="tag-registries">
           {#each ['item', 'block', 'fluid', 'entity_type', 'worldgen/biome', 'enchantment'] as r (r)}<option value={r}></option>{/each}
         </datalist>
+        <HelpText entry={helpFor(['help.tag.registry'])} />
       </div>
       <div class="field">
-        <span class="label">{t('form.tag.action')}</span>
+        <span class="label">{t('form.tag.action')} <HelpButton entry={helpFor(['help.tag.action'])} /></span>
         <select bind:value={tag.action}>
           {#each TAG_ACTIONS as action (action)}<option value={action}>{actionLabel(action)}</option>{/each}
         </select>
+        <HelpText entry={helpFor(['help.tag.action'])} />
       </div>
       {#if tag.action !== 'removeAllTagsFrom'}
         <div class="field">
-          <span class="label">{t('form.tag.tag')}</span>
+          <span class="label">{t('form.tag.tag')} <HelpButton entry={helpFor(['help.tag.tag'])} /></span>
           <span class="row">
             <input class="mono grow" bind:value={tag.tag} placeholder="c:gems/ruby" spellcheck="false" />
             <button type="button" class="pick" onclick={pickTag} title={t('blocks.id.pick')} aria-label={t('blocks.id.pick')}>⌕</button>
           </span>
+          <HelpText entry={helpFor(['help.tag.tag'])} />
         </div>
       {/if}
       {#if tag.action !== 'removeAll'}
         <div class="field">
-          <span class="label">{tag.action === 'removeAllTagsFrom' ? t('form.tag.ids') : t('form.tag.values')}</span>
+          <span class="label">{tag.action === 'removeAllTagsFrom' ? t('form.tag.ids') : t('form.tag.values')} <HelpButton entry={helpFor([tag.action === 'removeAllTagsFrom' ? 'help.tag.ids' : 'help.tag.values'])} /></span>
           <span class="column">
             {#each tag.values as _, i (i)}
               <span class="row">
@@ -117,15 +130,17 @@
             {/each}
             <button type="button" class="quiet small add" onclick={() => (tag.values = [...tag.values, ''])}>+ {t('recipe.form.add')}</button>
           </span>
+          <HelpText entry={helpFor([tag.action === 'removeAllTagsFrom' ? 'help.tag.ids' : 'help.tag.values'])} />
         </div>
       {/if}
     {:else}
       <div class="field">
-        <span class="label">{t('form.tooltip.filter')}</span>
+        <span class="label">{t('form.tooltip.filter')} <HelpButton entry={helpFor(['help.tooltip.filter'])} /></span>
         <IdInput bind:value={tooltip.filter} kind="item" {pick} placeholder={t('recipe.form.ingredientHint')} />
+        <HelpText entry={helpFor(['help.tooltip.filter'])} />
       </div>
       <div class="field">
-        <span class="label">{t('form.tooltip.lines')}</span>
+        <span class="label">{t('form.tooltip.lines')} <HelpButton entry={helpFor(['help.tooltip.lines'])} /></span>
         <span class="column">
           {#each tooltip.lines as line, i (i)}
             <span class="row">
@@ -139,9 +154,10 @@
           {/each}
           <button type="button" class="quiet small add" onclick={() => (tooltip.lines = [...tooltip.lines, { text: '', color: '' } as TooltipLine])}>+ {t('recipe.form.add')}</button>
         </span>
+        <HelpText entry={helpFor(['help.tooltip.lines'])} />
       </div>
       <div class="field">
-        <span class="label">{t('form.tooltip.when')}</span>
+        <span class="label">{t('form.tooltip.when')} <HelpButton entry={helpFor(['help.tooltip.when'])} /></span>
         <span class="conditions">
           {#each CONDITIONS as condition (condition)}
             <label>
@@ -154,10 +170,12 @@
             </label>
           {/each}
         </span>
+        <HelpText entry={helpFor(['help.tooltip.when'])} />
       </div>
     {/if}
 
     <pre class="preview">{written.code}</pre>
+    <EffectNote effect={start.kind === 'tooltip' && start.client ? 'assets' : 'reload'} />
     {#if written.missing}<p class="warn">{start.kind === 'tag' ? t('form.tag.missing') : t('form.tooltip.missing')}</p>{/if}
     <div class="buttons">
       <button type="button" class="quiet" onclick={cancel}>{t('dialog.cancel')}</button>
@@ -193,6 +211,11 @@
     margin: 0;
     font-size: 15px;
     font-weight: 600;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
   }
   .field {
     display: grid;

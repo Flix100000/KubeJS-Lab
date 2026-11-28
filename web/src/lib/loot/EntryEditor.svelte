@@ -1,3 +1,8 @@
+<script lang="ts" module>
+  /** Each entry keeps its own open help texts. */
+  let nextEntry = 0;
+</script>
+
 <script lang="ts">
   // One loot entry: what drops (item, tag, another table, ...), how likely, how many. Group-like
   // entries hold more entries and show them nested.
@@ -7,6 +12,9 @@
   import EntryEditor from './EntryEditor.svelte';
   import JsonField from './JsonField.svelte';
   import NumberField from './NumberField.svelte';
+  import { helpFor } from '../help.svelte';
+  import HelpButton from '../help/HelpButton.svelte';
+  import HelpText from '../help/HelpText.svelte';
   import {
     chanceOf,
     COMPOSITE,
@@ -28,9 +36,13 @@
     entry: Json;
     pick: (kind: PickKind) => Promise<Pick | null>;
     onremove: () => void;
+    /** The first entry of the table: only its help texts start open for beginners. */
+    first?: boolean;
   }
 
-  let { entry = $bindable(), pick, onremove }: Props = $props();
+  let { entry = $bindable(), pick, onremove, first = false }: Props = $props();
+  const uid = nextEntry++;
+  const h = (name: string) => helpFor([`help.loot.${name}`], undefined, `help.loot.${name}.entry${uid}`);
 
   let more = $state(false);
   const type = $derived(typeOf(entry));
@@ -66,6 +78,7 @@
       {#each ENTRY_TYPES as option (option)}<option value={option}>{t(`loot.entry.${option.split(':')[1]}` as 'loot.entry.item')}</option>{/each}
       {#if !ENTRY_TYPES.includes(type)}<option value={type}>{type}</option>{/if}
     </select>
+    <HelpButton entry={h('entry.type')} quiet={!first} />
     {#if hasId && (typeof entry[idKey] === 'string' || entry[idKey] === undefined)}
       <!-- A tag entry names the tag without the # the picker puts in front. -->
       <IdInput
@@ -78,31 +91,42 @@
       <span class="muted">{t('loot.entry.inline')}</span>
     {/if}
     <button type="button" class="quiet small" onclick={onremove} title={t('recipe.form.remove')} aria-label={t('recipe.form.remove')}>×</button>
+    <HelpText entry={h('entry.type')} quiet={!first} />
   </div>
   <div class="row small-row">
-    <label>{t('loot.entry.weight')} <input type="number" min="1" step="1" value={entry.weight ?? ''} placeholder="1" oninput={(e) => setOptional('weight', num(e))} /></label>
-    <label>{t('loot.entry.quality')} <input type="number" step="1" value={entry.quality ?? ''} placeholder="0" oninput={(e) => setOptional('quality', num(e))} /></label>
+    <label>{t('loot.entry.weight')} <input type="number" min="1" step="1" value={entry.weight ?? ''} placeholder="1" oninput={(e) => setOptional('weight', num(e))} /> <HelpButton entry={h('entry.weight')} quiet={!first} /></label>
+    <label>{t('loot.entry.quality')} <input type="number" step="1" value={entry.quality ?? ''} placeholder="0" oninput={(e) => setOptional('quality', num(e))} /> <HelpButton entry={h('entry.quality')} quiet={!first} /></label>
     {#if type === 'minecraft:item' && countEditable(entry)}
       <span class="label">{t('loot.entry.count')}</span>
+      <HelpButton entry={h('entry.count')} quiet={!first} />
       <NumberField value={countOf(entry) ?? 1} onchange={(v) => setCount(entry, v)} />
     {/if}
     {#if type === 'minecraft:tag'}
-      <label><input type="checkbox" checked={entry.expand === true} onchange={(e) => (entry.expand = (e.currentTarget as HTMLInputElement).checked)} /> {t('loot.entry.expand')}</label>
+      <label><input type="checkbox" checked={entry.expand === true} onchange={(e) => (entry.expand = (e.currentTarget as HTMLInputElement).checked)} /> {t('loot.entry.expand')} <HelpButton entry={h('entry.expand')} quiet={!first} /></label>
     {/if}
+    <HelpText entry={h('entry.weight')} quiet={!first} />
+    <HelpText entry={h('entry.quality')} quiet={!first} />
+    {#if type === 'minecraft:item' && countEditable(entry)}<HelpText entry={h('entry.count')} quiet={!first} />{/if}
+    {#if type === 'minecraft:tag'}<HelpText entry={h('entry.expand')} quiet={!first} />{/if}
   </div>
   <div class="row small-row">
     <label>
       {t('loot.chance')}
+      <HelpButton entry={h('chance')} quiet={!first} />
       <input type="number" min="0" max="1" step="0.05" value={chanceOf(entry)} placeholder="1" oninput={(e) => setChance(entry, num(e) ?? '')} />
     </label>
     <label>
       <input type="checkbox" checked={hasCondition(entry, 'minecraft:survives_explosion')} onchange={(e) => toggleCondition(entry, 'minecraft:survives_explosion', (e.currentTarget as HTMLInputElement).checked)} />
       {t('loot.survivesExplosion')}
+      <HelpButton entry={h('survivesExplosion')} quiet={!first} />
     </label>
     <button type="button" class="quiet small" onclick={() => (more = !more)} aria-expanded={more}>{more ? '▾' : '▸'} {t('loot.more')}</button>
+    <HelpText entry={h('chance')} quiet={!first} />
+    <HelpText entry={h('survivesExplosion')} quiet={!first} />
   </div>
   {#if more}
     <div class="json">
+      <HelpText entry={h('json')} />
       <span class="label">{t('loot.functions')}</span>
       <JsonField value={others(entry.functions, 'function')} onchange={(v) => setOthers(entry, 'functions', Array.isArray(v) ? v : v === undefined ? [] : [v])} placeholder="[]" />
       <span class="label">{t('loot.conditions')}</span>

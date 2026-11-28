@@ -364,7 +364,7 @@
     const line = read && spot.call ? model.getPositionAt(spot.call.start).lineNumber : position.lineNumber;
     const indent = read ? model.getLineContent(line).match(/^\s*/)![0] : indentAt(model, line);
     const replace = read && spot.call ? { start: spot.call.start, end: spot.call.end } : null;
-    const base = { receiver, indent, wrap: !spot.event, confirm: confirmFor(model, replace, line, indent) };
+    const base = { receiver, indent, wrap: !spot.event, client: (current ?? '').startsWith('client_scripts/'), confirm: confirmFor(model, replace, line, indent) };
     const code = await showCallForm(
       kind === 'tag'
         ? { kind, call: read as ReturnType<typeof readTag>, registry: spot.event?.target ?? null, ...base }

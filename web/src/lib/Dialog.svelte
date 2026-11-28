@@ -29,6 +29,18 @@
   // svelte-ignore state_referenced_locally
   let choice = $state(request.choice ?? request.choices?.[0]?.value ?? '');
   let input: HTMLInputElement | undefined = $state();
+  let select: HTMLSelectElement | undefined = $state();
+  let ok: HTMLButtonElement | undefined = $state();
+
+  // Without a text field the choice (or the confirm button) takes the focus, so Enter answers the
+  // dialog instead of pressing the button that opened it again. After the click that opened it.
+  $effect(() => {
+    if (input) return;
+    const target = select ?? ok;
+    if (!target) return;
+    const timer = setTimeout(() => target.focus());
+    return () => clearTimeout(timer);
+  });
 
   $effect(() => {
     if (!input) return;
@@ -71,7 +83,17 @@
       {#if request.choices && request.choices.length > 1}
         <label class="choice">
           {request.choiceLabel}
-          <select bind:value={choice}>
+          <!-- Enter on a select does not submit its form by itself. -->
+          <select
+            bind:this={select}
+            bind:value={choice}
+            onkeydown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                confirm();
+              }
+            }}
+          >
             {#each request.choices as option (option.value)}<option value={option.value}>{option.label}</option>{/each}
           </select>
         </label>
@@ -79,7 +101,7 @@
       <div class="buttons">
         <button type="button" class="quiet" onclick={cancel}>{request.cancelLabel}</button>
         <!-- svelte-ignore a11y_autofocus -->
-        <button type="submit" class:danger={request.danger} autofocus={!asksForValue}>{request.confirmLabel}</button>
+        <button type="submit" bind:this={ok} class:danger={request.danger}>{request.confirmLabel}</button>
       </div>
     </form>
   </div>

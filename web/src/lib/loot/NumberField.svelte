@@ -19,7 +19,7 @@
 </script>
 
 <span class="provider">
-  <select value={mode} onchange={(e) => onchange(switchProvider(value, (e.currentTarget as HTMLSelectElement).value as ProviderMode))} aria-label={t('loot.number.mode')}>
+  <select value={mode} onchange={(e) => onchange(switchProvider(value, (e.currentTarget as HTMLSelectElement).value as ProviderMode))} aria-label={t('loot.number.mode')} title={t('help.loot.number.mode')}>
     <option value="constant">{t('loot.number.constant')}</option>
     <option value="uniform">{t('loot.number.uniform')}</option>
     <option value="binomial">{t('loot.number.binomial')}</option>

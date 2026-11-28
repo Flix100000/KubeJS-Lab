@@ -56,6 +56,8 @@ export interface MethodEntry {
   returns: string;
   varargs: boolean;
   property?: string;
+  /** KubeJS' own description of the method (`@Info`), English only. */
+  info?: string;
 }
 
 export interface ClassEntry {

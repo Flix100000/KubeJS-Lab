@@ -116,7 +116,7 @@ Two audiences: experienced users who want speed, and people who cannot code and 
 explained. Inspiration: MCStacker (every setting a real field, no "type JSON here"), KubeJS Studio
 (scope of its visual tabs and settings), LuckPerms (web editor without an open port).
 
-- [ ] **8.1 Field help** – a "?" on every form field with one sentence (EN/DE) on what it does and
+- [x] **8.1 Field help** – a "?" on every form field with one sentence (EN/DE) on what it does and
       an example; where the dump has docs, use them, else curated lang keys. Each change says when it
       takes effect (restart / `/reload` / F3+T). Optional beginner mode (more help text, fewer
       fields) vs. compact mode for experienced users.
@@ -204,6 +204,16 @@ back, preview before applying, block view "Edit as form".
 Picked up along the way; each may become a milestone later. Release is not planned: it comes when
 the maintainer decides, after the phases above.
 
+- **UX findings from the 8.1 click-through** (not done yet):
+  - Friendly field names for beginners: forms show method names (`displayName`, `maxStackSize`,
+    `cookingtime`); show "Display name" / "Anzeigename" with the code name small beside it.
+  - Recipe type list: aliases (`minecraft:shaped`, `minecraft:crafting_shaped`, `kubejs:shaped`)
+    confuse beginners; show the common types first and fold the aliases.
+  - Tooltip form: live preview of the lines as the game draws them (KubeJS Studio has one).
+  - A new event written around a form result lands right below the cursor line, also between
+    two top-level statements; better at the end of the file or after the current statement.
+  - Loot: "Würfe" means both a pool's rolls and the simulator's number of runs.
+
 - **Inspired by:** KubeJS Studio (an in-game GUI/IDE for KubeJS, client only, MC 26.1). This
   project differs by running in the browser, on dedicated servers with permissions and an audit
   log, with the generated wiki and the block editor.
@@ -253,3 +263,4 @@ Kubeworks, ScriptBench. The mod id is `kjslab` since 2026-11-28 (was `kjseditor`
 | 2026-11-28 | 7.4 | Form for changing existing items and blocks (`web/src/lib/forms/modify.ts`, `ModifyForm.svelte`). Fields come from the dump: the class the `modify` callback receives (read from the event's `modify(predicate, Consumer<X>)`, here `ItemModifications` / `BlockModifications` with their component, attribute and behaviour interfaces). One-argument setters are written as properties (`item.maxStackSize = 64`), setters without or with several arguments as calls (`item.setFireResistant()`, `item.setFood(4, 0.3)`), item behaviours as their call (`item.glow(true)`); enums as dropdowns, sound types from the game's `SoundType` constants (lower case, as KubeJS reads them). Targets: one or more ids, `#tags`, `@mods` (blocks also states) with the picker. Reads `event.modify(…)` with one id or a list; setters and calls in any order (kept on write-back), other lines kept as written. In startup scripts the Form button opens it inside a modification event; outside any event it now asks: new object, change items, change blocks (the event is written around it). Block view: code blocks in these events open it too. Checked live: ender pearl edit (max stack 64, fire resistant, glow, burn time 200, rarity epic) and a new obsidian change (hardness 10, light 7, glass sound) through the preview, saved, server restarted: KubeJS 0 errors, a server script read back stack 64 / EPIC / fire resistant and obsidian state hardness 10, light 7, glass sound. Not clicked through: the block view's "edit as form" on a modify block. |
 | 2026-11-28 | Roadmap | Phase 8 planned from a comparison with MCStacker, KubeJS Studio and LuckPerms: field help for beginners, loot functions/conditions and item stacks as forms instead of JSON, recipe browser actions, tag browser, more properties, lang tool, settings/console, optional LuckPerms-style web editor. Done loot idea removed from Ideas. |
 | 2026-11-28 | Roadmap | 8.8 settings widened (UI, editor, keybinds, forms, picker, server side), console and checks split off as 8.9, web editor now 8.10. Phase 9 added: forms for the KubeJS 7 events that are still code-only (recipe viewer, creative tabs, drops, spawn rules, "when … then …" rules, commands, small server events, startup objects, data-driven JSON incl. ore generation, client side). |
+| 2026-11-28 | 8.1 | Field help in every form (`help.svelte.ts`, `lib/help/`): a ? beside each label, the text under the field; header switch "Erklärungen: an/aus" (beginner = all open, compact = behind the ?, kept in localStorage); repeated rows (2nd+ loot pool or entry) start closed. ~260 texts EN/DE: recipe types and keys (by name, else by value kind), builder registries/types and every builder/modify property the vanilla dump has, tag/tooltip/loot/simulator fields. Fallback: KubeJS' own `@Info` docs (English, marked as such), now in the class dump (`MethodEntry.info`, read by annotation name so tests run without KubeJS) and shown in the wiki under each method. Every form ends with when the change shows: /reload, game restart, or F3+T for client tooltips. Found while clicking through and fixed: sword/armour had no tier/material field (now dropdowns, checked in game: diamond helmet material, sword durability 1561); typings flagged `.material('diamond')` red although KubeJS takes ids for `Holder` parameters; Enter in the form chooser re-pressed the header button (dialog now takes the focus); recipe type search also finds descriptions ("Ofen"); input/output badges only on item fields (KubeJS marks `cookingtime` as input); wrong help text claiming the loot table decides tool requirements. Checked live on the dedicated server: smelting recipe added with 0 errors, startup objects load with 0 errors. 64 unit tests green. |

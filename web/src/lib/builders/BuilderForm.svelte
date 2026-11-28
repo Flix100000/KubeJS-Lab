@@ -23,6 +23,11 @@
   import ValueField from '../recipes/ValueField.svelte';
   import { isEmpty, type Value } from '../recipes/model';
   import { builderType, type BuilderCatalog } from './catalog';
+  import { helpFor } from '../help.svelte';
+  import EffectNote from '../help/EffectNote.svelte';
+  import HelpButton from '../help/HelpButton.svelte';
+  import HelpText from '../help/HelpText.svelte';
+  import HelpToggle from '../help/HelpToggle.svelte';
   import { COMMON, emptyFieldValue, registryId, writeBuilder, type Field, type FieldValue } from './model';
 
   interface Props {
@@ -104,11 +109,17 @@
     request.resolve(code);
   }
   const cancel = () => request.resolve(null);
+
+  /** `item` for minecraft:item, as the help keys name registries. */
+  const shortRegistry = $derived(registryName(registryId(registry)).replace(/^.*:/, ''));
+  const fieldHelp = (f: Field) => helpFor([`help.builder.${shortRegistry}.${f.name}`, `help.prop.${f.name}`], f.info, `prop.${f.name}`);
+  const typeHelp = $derived(type ? helpFor([`help.builder.type.${shortRegistry}.${typeName(type)}`]) : null);
 </script>
 
 {#snippet field(f: Field)}
+  {@const help = fieldHelp(f)}
   <div class="field">
-    <span class="label">{f.kind === 'choice' ? t('builder.form.sound') : f.name}</span>
+    <span class="label">{f.kind === 'choice' ? t('builder.form.sound') : f.name} <HelpButton entry={help} /></span>
     {#if f.kind === 'flag' && values[f.name]?.kind === 'flag'}
       {@const v = values[f.name] as { kind: 'flag'; state: '' | 'on' | 'off' }}
       {#if f.withBoolean}
@@ -136,23 +147,27 @@
         {/each}
       </span>
     {/if}
+    <HelpText entry={help} />
   </div>
 {/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="backdrop" onmousedown={cancel} onkeydown={(e) => e.key === 'Escape' && cancel()}>
   <div class="builder-form" role="dialog" aria-modal="true" aria-label={t('builder.form.title')} tabindex="-1" onmousedown={(e) => e.stopPropagation()}>
-    <h2>{editing ? t('builder.form.edit') : t('builder.form.title')}</h2>
+    <header>
+      <h2>{editing ? t('builder.form.edit') : t('builder.form.title')}</h2>
+      <HelpToggle />
+    </header>
     <div class="head">
       <label>
-        {t('builder.form.registry')}
+        <span class="head-label">{t('builder.form.registry')} <HelpButton entry={helpFor(['help.builder.registry'])} /></span>
         <select bind:value={registry} disabled={editing || request.registry !== null}>
           {#each catalog.registries as r (r.registry)}<option value={registryName(r.registry)}>{registryName(r.registry)}</option>{/each}
           {#if !catalog.registries.some((r) => registryName(r.registry) === registry)}<option value={registry}>{registry}</option>{/if}
         </select>
       </label>
       <label>
-        {t('builder.form.type')}
+        <span class="head-label">{t('builder.form.type')} <HelpButton entry={helpFor(['help.builder.type'])} /></span>
         <select bind:value={type}>
           <option value="">{entry?.defaultType && typeName(entry.defaultType) !== 'default' ? `${typeName(entry.defaultType)} (${t('builder.form.default')})` : t('builder.form.default')}</option>
           {#each entry?.types.filter((tp) => tp.type !== entry.defaultType) ?? [] as tp (tp.type)}<option value={typeName(tp.type)}>{typeName(tp.type)}</option>{/each}
@@ -160,9 +175,15 @@
         </select>
       </label>
       <label class="grow">
-        {t('builder.form.id')}
+        <span class="head-label">{t('builder.form.id')} <HelpButton entry={helpFor(['help.builder.id'])} /></span>
         <input bind:this={idInput} bind:value={id} placeholder={t('builder.form.idHint')} spellcheck="false" />
       </label>
+    </div>
+    <div class="head-help">
+      <HelpText entry={helpFor(['help.builder.registry'])} />
+      <HelpText entry={helpFor(['help.builder.type'])} />
+      <HelpText entry={typeHelp} />
+      <HelpText entry={helpFor(['help.builder.id'])} />
     </div>
 
     <div class="fields">
@@ -174,6 +195,7 @@
         <button type="button" class="quiet more" onclick={() => (moreOpen = !moreOpen)} aria-expanded={moreOpen}>
           {moreOpen ? '▾' : '▸'} {t('builder.form.more', { count: String(rest.length) })}
         </button>
+        <HelpText entry={helpFor(['help.builder.more'])} />
         {#if moreOpen}
           <input class="filter" bind:value={filter} placeholder={t('builder.form.filter')} spellcheck="false" />
         {/if}
@@ -188,6 +210,7 @@
     </div>
 
     <pre class="preview">{written.code}</pre>
+    <EffectNote effect="restart" />
     {#if written.missing}<p class="warn">{t('builder.form.missingId')}</p>{/if}
     <div class="buttons">
       <button type="button" class="quiet" onclick={cancel}>{t('dialog.cancel')}</button>
@@ -259,6 +282,24 @@
     overflow: auto;
     padding-right: 4px;
   }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .head-label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .head-help {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .head-help:empty {
+    display: none;
+  }
   .field {
     display: grid;
     grid-template-columns: 150px 1fr;
@@ -268,6 +309,10 @@
   .label {
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
     font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
   }

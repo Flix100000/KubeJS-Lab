@@ -12,6 +12,15 @@ export interface BuilderCatalog {
   enums: Map<string, string[]>;
 }
 
+/**
+ * Types that are not enums but take a name from a fixed list, as KubeJS reads them: tool tiers by
+ * the name of Minecraft's `Tiers` (others come from `toolTierRegistry`), armour materials by id.
+ */
+const PSEUDO_ENUMS: [string, string[]][] = [
+  ['net.minecraft.world.item.Tier', ['wood', 'stone', 'iron', 'gold', 'diamond', 'netherite']],
+  ['net.minecraft.core.Holder<net.minecraft.world.item.ArmorMaterial>', ['leather', 'chainmail', 'iron', 'gold', 'diamond', 'turtle', 'netherite', 'armadillo']],
+];
+
 let loading: Promise<BuilderCatalog> | null = null;
 
 export function loadBuilderCatalog(): Promise<BuilderCatalog> {
@@ -44,7 +53,7 @@ export async function readBuilderCall(catalog: BuilderCatalog, expression: Node,
 
 async function build(): Promise<BuilderCatalog> {
   const registries = await loadBuilders();
-  const enums = new Map<string, string[]>();
+  const enums = new Map<string, string[]>(PSEUDO_ENUMS);
   const fieldCache = new Map<string, Promise<Field[]>>();
 
   async function fieldsOfClass(className: string): Promise<Field[]> {

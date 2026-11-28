@@ -23,6 +23,11 @@
   import IdInput from '../recipes/IdInput.svelte';
   import ValueField from '../recipes/ValueField.svelte';
   import { isEmpty, type Value } from '../recipes/model';
+  import { helpFor } from '../help.svelte';
+  import EffectNote from '../help/EffectNote.svelte';
+  import HelpButton from '../help/HelpButton.svelte';
+  import HelpText from '../help/HelpText.svelte';
+  import HelpToggle from '../help/HelpToggle.svelte';
   import { emptyModifyValue, isModifySet, MODIFY_COMMON, MODIFY_EVENTS, writeModify, type ModifyCatalog, type ModifyField, type ModifyValue } from './modify';
 
   interface Props {
@@ -82,6 +87,7 @@
     start.resolve(code);
   }
   const cancel = () => start.resolve(null);
+  const fieldHelp = (f: ModifyField) => helpFor([`help.prop.${f.method}`, `help.prop.${f.name}`], f.info, `prop.${f.name}`);
   let dialog: HTMLDivElement | undefined = $state();
   $effect(() => {
     dialog?.querySelector<HTMLInputElement>('.targets input')?.focus();
@@ -91,8 +97,9 @@
 {#snippet field(f: ModifyField)}
   {@const v = values[f.name]}
   {#if v}
+    {@const help = fieldHelp(f)}
     <div class="field">
-      <span class="label" title={f.method}>{label(f)}</span>
+      <span class="label" title={f.method}>{label(f)} <HelpButton entry={help} /></span>
       {#if 'on' in v}
         <input type="checkbox" bind:checked={v.on} />
       {:else}
@@ -104,6 +111,7 @@
           {/each}
         </span>
       {/if}
+      <HelpText entry={help} />
     </div>
   {/if}
 {/snippet}
@@ -111,16 +119,20 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="backdrop" onmousedown={cancel} onkeydown={(e) => e.key === 'Escape' && cancel()}>
   <div class="modify-form" bind:this={dialog} role="dialog" aria-modal="true" tabindex="-1" aria-label={t('modify.form.title')} onmousedown={(e) => e.stopPropagation()}>
-    <h2>{editing ? t('modify.form.edit') : t('modify.form.title')}</h2>
+    <header>
+      <h2>{editing ? t('modify.form.edit') : t('modify.form.title')}</h2>
+      <HelpToggle />
+    </header>
     <div class="field">
-      <span class="label">{t('modify.form.kind')}</span>
+      <span class="label">{t('modify.form.kind')} <HelpButton entry={helpFor(['help.modify.kind'])} /></span>
       <select bind:value={kind} disabled={editing || start.kind !== null}>
         <option value="item">{t('modify.form.kind.item')}</option>
         <option value="block">{t('modify.form.kind.block')}</option>
       </select>
+      <HelpText entry={helpFor(['help.modify.kind'])} />
     </div>
     <div class="field top">
-      <span class="label">{kind === 'item' ? t('modify.form.items') : t('modify.form.blocks')}</span>
+      <span class="label">{kind === 'item' ? t('modify.form.items') : t('modify.form.blocks')} <HelpButton entry={helpFor(['help.modify.targets'])} /></span>
       <span class="targets">
         {#each targets as _, i (i)}
           <span class="row">
@@ -132,6 +144,7 @@
         {/each}
         <button type="button" class="quiet small add" onclick={() => (targets = [...targets, ''])}>+ {t('recipe.form.add')}</button>
       </span>
+      <HelpText entry={helpFor(['help.modify.targets'])} />
     </div>
 
     <div class="fields">
@@ -143,6 +156,7 @@
         <button type="button" class="quiet more" onclick={() => (moreOpen = !moreOpen)} aria-expanded={moreOpen}>
           {moreOpen ? '▾' : '▸'} {t('builder.form.more', { count: String(rest.length) })}
         </button>
+        <HelpText entry={helpFor(['help.builder.more'])} />
         {#if moreOpen}
           <input class="filter" bind:value={filter} placeholder={t('builder.form.filter')} spellcheck="false" />
         {/if}
@@ -158,6 +172,7 @@
 
     <p class="hint">{t('modify.form.hint')}</p>
     <pre class="preview">{written.code}</pre>
+    <EffectNote effect="restart" />
     {#if written.missing}<p class="warn">{t('modify.form.missing')}</p>{/if}
     <div class="buttons">
       <button type="button" class="quiet" onclick={cancel}>{t('dialog.cancel')}</button>
@@ -213,6 +228,11 @@
     overflow: auto;
     padding-right: 4px;
   }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
   .field {
     display: grid;
     grid-template-columns: 170px 1fr;
@@ -228,6 +248,10 @@
   .label {
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
     font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
   }

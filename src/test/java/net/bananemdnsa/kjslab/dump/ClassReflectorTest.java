@@ -1,5 +1,6 @@
 package net.bananemdnsa.kjslab.dump;
 
+import dev.latvian.mods.kubejs.typings.Info;
 import dev.latvian.mods.rhino.Context;
 import dev.latvian.mods.rhino.util.HideFromJS;
 import dev.latvian.mods.rhino.util.RemapForJS;
@@ -53,6 +54,9 @@ class ClassReflectorTest {
         public void breakIntoPieces() {
         }
 
+        @Info("""
+                Smashes the stone.
+                  Harder means smaller pieces.""")
         public void smash(int force) {
         }
 
@@ -112,6 +116,10 @@ class ClassReflectorTest {
         ClassReflector.MethodEntry describe = method(stone, "describe");
         assertEquals(1, describe.params().size(), "Rhino passes the Context itself");
         assertEquals("int", describe.params().get(0).type());
+
+        ClassReflector.MethodEntry smash = stone.methods().stream().filter(m -> m.name().equals("smash") && m.params().size() == 1).findFirst().orElseThrow();
+        assertEquals("Smashes the stone. Harder means smaller pieces.", smash.info(), "KubeJS docs on one line");
+        assertNull(method(stone, "gem").info());
 
         ClassReflector.MethodEntry paint = method(stone, "paint");
         assertTrue(paint.varargs());

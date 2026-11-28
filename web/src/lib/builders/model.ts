@@ -8,13 +8,17 @@ import { emptyValue, isEmpty, readValue, valueCode, type Value, type Widget } fr
 
 // ------------------------------------------------------------ fields
 
-export type Field =
+export type Field = (
   /** A method without arguments, like `.unstackable()`; `withBoolean` if it also takes `(true/false)`. */
   | { kind: 'flag'; name: string; withBoolean: boolean }
   /** A method with simple arguments, like `.maxStackSize(16)` or `.food(4, 0.3)`. */
   | { kind: 'args'; name: string; params: { name?: string; widget: Widget }[] }
   /** One of several methods without arguments that exclude each other, like the sound types. */
-  | { kind: 'choice'; name: string; options: string[] };
+  | { kind: 'choice'; name: string; options: string[] }
+) & {
+  /** KubeJS' own description (`@Info`), English: the fallback when the form has no help text. */
+  info?: string;
+};
 
 /** A flag is unset, on (`.x()`), or explicitly off (`.x(false)`, only where the method takes a boolean). */
 export type FlagState = '' | 'on' | 'off';
@@ -77,13 +81,13 @@ export function fieldsOf(methods: Map<string, MethodEntry[]>, enums: Set<string>
     }
     if (bare) {
       const withBoolean = chainable.some((m) => m.params.length === 1 && paramWidget(m.params[0].type, name, enums)?.kind === 'bool');
-      fields.push({ kind: 'flag', name, withBoolean });
+      fields.push({ kind: 'flag', name, withBoolean, info: infoOf(overloads) });
       continue;
     }
     for (const overload of chainable.slice().sort((a, b) => a.params.length - b.params.length)) {
       const widgets = overload.params.map((p) => paramWidget(p.type, name, enums));
       if (widgets.every((w) => w !== null)) {
-        fields.push({ kind: 'args', name, params: overload.params.map((p, i) => ({ name: p.name, widget: widgets[i]! })) });
+        fields.push({ kind: 'args', name, params: overload.params.map((p, i) => ({ name: p.name, widget: widgets[i]! })), info: infoOf(overloads) });
         break;
       }
     }
@@ -92,9 +96,12 @@ export function fieldsOf(methods: Map<string, MethodEntry[]>, enums: Set<string>
   return fields;
 }
 
+/** The first `@Info` text among a method's overloads. */
+export const infoOf = (overloads: MethodEntry[]) => overloads.find((m) => m.info)?.info;
+
 /** Fields most scripts set, shown first; the rest are under "more". */
 export const COMMON: Record<string, string[]> = {
-  'minecraft:item': ['displayName', 'maxStackSize', 'unstackable', 'maxDamage', 'rarity', 'fireResistant', 'burnTime', 'food', 'tag', 'containerItem'],
+  'minecraft:item': ['tier', 'material', 'displayName', 'maxStackSize', 'unstackable', 'maxDamage', 'rarity', 'fireResistant', 'burnTime', 'food', 'tag', 'containerItem'],
   'minecraft:block': [
     'displayName',
     'hardness',

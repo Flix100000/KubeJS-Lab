@@ -17,7 +17,8 @@ import java.util.TreeMap;
  */
 public final class Typings {
     /** Rhino turns plain JS values into these types itself (see the type wrappers). */
-    private static final String WRAP_ALIAS = "type $Wrap<T> = T | string | number | object;";
+    private static final String HOLDER = "net.minecraft.core.Holder";
+    private static final String WRAP_ALIAS ="type $Wrap<T> = T | string | number | object;";
     /** Strings that name something; the editor reads these names to suggest the right ids. */
     private static final String ID_ALIASES = "type $ItemId = string;\ntype $BlockId = string;\ntype $FluidId = string;\n"
             + "type $EntityId = string;\ntype $Id = string;";
@@ -477,6 +478,10 @@ public final class Typings {
             for (String constant : entry.enumConstants()) {
                 forms.add("'" + constant.toLowerCase(java.util.Locale.ROOT) + "'");
             }
+        }
+        // KubeJS looks holders up by their registry id: .material('diamond') (checked in game).
+        if (name.equals(HOLDER)) {
+            forms.add("$Id");
         }
         String joined = String.join(" | ", forms);
         return wrapped.contains(name) ? "$Wrap<" + joined + ">" : joined;

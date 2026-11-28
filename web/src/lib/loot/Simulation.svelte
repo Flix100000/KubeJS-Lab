@@ -4,6 +4,9 @@
   import { itemIcon, simulateLoot, type LootSimulation } from '../api';
   import { locale, t } from '../i18n.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
+  import { helpFor } from '../help.svelte';
+  import HelpButton from '../help/HelpButton.svelte';
+  import HelpText from '../help/HelpText.svelte';
   import IdInput from '../recipes/IdInput.svelte';
   import { formatTable, typeOf, type Json } from './model';
 
@@ -78,15 +81,17 @@
 <section class="sim">
   <div class="controls">
     <label>
-      {t('loot.sim.rolls')}
+      <span class="with-help">{t('loot.sim.rolls')} <HelpButton entry={helpFor(['help.loot.sim.rolls'])} /></span>
       <select bind:value={rolls}>
         {#each [100, 1000, 10000] as n (n)}<option value={n}>{n.toLocaleString(lang)}</option>{/each}
       </select>
     </label>
     <label class="grow">
-      {t('loot.sim.tool')}
+      <span class="with-help">{t('loot.sim.tool')} <HelpButton entry={helpFor(['help.loot.sim.tool'])} /></span>
       <IdInput bind:value={tool} kind="item" {pick} placeholder={t('loot.sim.noTool')} />
     </label>
+    <HelpText entry={helpFor(['help.loot.sim.rolls'])} />
+    <HelpText entry={helpFor(['help.loot.sim.tool'])} />
   </div>
   <div class="controls">
     <label><input type="checkbox" bind:checked={silkTouch} /> {t('loot.sim.silkTouch')}</label>
@@ -98,10 +103,12 @@
       {t('loot.sim.looting')}
       <select bind:value={looting}>{#each [0, 1, 2, 3] as n (n)}<option value={n}>{n || '–'}</option>{/each}</select>
     </label>
-    <label>{t('loot.sim.luck')} <input type="number" step="1" bind:value={luck} /></label>
+    <label>{t('loot.sim.luck')} <HelpButton entry={helpFor(['help.loot.sim.luck'])} /> <input type="number" step="1" bind:value={luck} /></label>
     {#if forEntities}
-      <label><input type="checkbox" bind:checked={byPlayer} /> {t('loot.sim.byPlayer')}</label>
+      <label><input type="checkbox" bind:checked={byPlayer} /> {t('loot.sim.byPlayer')} <HelpButton entry={helpFor(['help.loot.sim.byPlayer'])} /></label>
     {/if}
+    <HelpText entry={helpFor(['help.loot.sim.luck'])} />
+    {#if forEntities}<HelpText entry={helpFor(['help.loot.sim.byPlayer'])} />{/if}
   </div>
   {#if forBlocks || forEntities}
     <div class="controls">
@@ -155,6 +162,11 @@
 </section>
 
 <style>
+  .with-help {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
   .sim {
     display: flex;
     flex-direction: column;

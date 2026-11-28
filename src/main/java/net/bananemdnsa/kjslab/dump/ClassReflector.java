@@ -5,6 +5,7 @@ import dev.latvian.mods.rhino.util.HideFromJS;
 import dev.latvian.mods.rhino.util.RemapForJS;
 import dev.latvian.mods.rhino.util.RemapPrefixForJS;
 
+import java.lang.annotation.Annotation;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Executable;
 import java.lang.reflect.Field;
@@ -50,9 +51,10 @@ public final class ClassReflector {
     /**
      * @param property   for getters and setters: the property name scripts may use instead
      * @param isAbstract no body: an interface with one such method takes a JS function
+     * @param info       the description KubeJS gives the method with {@code @Info}, or null
      */
     public record MethodEntry(String name, boolean isStatic, List<Param> params, String returns, boolean varargs,
-                              String property, boolean isAbstract) {
+                              String property, boolean isAbstract, String info) {
     }
 
     public record FieldEntry(String name, String type, boolean isStatic, boolean isFinal) {
@@ -230,7 +232,26 @@ public final class ClassReflector {
             String type = generic ? types[i].getTypeName() : parameter.getType().getTypeName();
             params.add(new Param(parameter.isNamePresent() ? parameter.getName() : null, type));
         }
-        return new MethodEntry(name, isStatic, params, returns, executable.isVarArgs(), property, isAbstract);
+        return new MethodEntry(name, isStatic, params, returns, executable.isVarArgs(), property, isAbstract, info(executable));
+    }
+
+    /** KubeJS' description annotation, found by name so the reflector also runs without KubeJS. */
+    private static final String INFO = "dev.latvian.mods.kubejs.typings.Info";
+
+    /** The text of KubeJS' {@code @Info} on a method, on one line, or null when there is none. */
+    private static String info(Executable executable) {
+        for (Annotation annotation : executable.getAnnotations()) {
+            if (!annotation.annotationType().getName().equals(INFO)) {
+                continue;
+            }
+            try {
+                Object value = annotation.annotationType().getMethod("value").invoke(annotation);
+                return value instanceof String text && !text.isBlank() ? text.strip().replaceAll("\\s+", " ") : null;
+            } catch (ReflectiveOperationException e) {
+                return null;
+            }
+        }
+        return null;
     }
 
     /** Public, declared here, not synthetic or bridge, not hidden from scripts. */

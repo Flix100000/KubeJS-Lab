@@ -21,6 +21,11 @@
   import type { RecipeType } from '../wiki/data';
   import type { RecipeCatalog } from './catalog';
   import ValueField from './ValueField.svelte';
+  import { help, helpFor } from '../help.svelte';
+  import EffectNote from '../help/EffectNote.svelte';
+  import HelpButton from '../help/HelpButton.svelte';
+  import HelpText from '../help/HelpText.svelte';
+  import HelpToggle from '../help/HelpToggle.svelte';
   import { emptyValue, gridFrom, gridToValues, hasGrid, newCall, writeCall, type Grid } from './model';
 
   interface Props {
@@ -54,7 +59,11 @@
 
   const visible = $derived.by(() => {
     const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
-    return catalog.types.filter((type) => words.every((w) => type.id.includes(w)));
+    // The description counts too, so "furnace" or "Werkbank" finds the right types.
+    return catalog.types.filter((type) => {
+      const text = `${type.id} ${helpFor(typeHelpKeys(type.id))?.text ?? ''}`.toLowerCase();
+      return words.every((w) => text.includes(w));
+    });
   });
 
   function chooseType(type: RecipeType) {
@@ -108,6 +117,21 @@
     request.resolve(code);
   }
   const cancel = () => request.resolve(null);
+
+  /** The type's own help, or the one shared by the special recipes. */
+  const typeHelpKeys = (id: string) => [`help.recipe.type.${id}`, /:crafting_special_|:special$/.test(id) ? 'help.recipe.type.special' : null];
+  /** Input/output badges only on things that go in or come out; KubeJS also marks times and xp. */
+  function showsRole(key: RecipeType['keys'][number]) {
+    const widget = catalog.keyWidget(key);
+    const kind = widget.kind === 'list' || widget.kind === 'pattern' ? widget.of.kind : widget.kind;
+    return kind === 'item' || kind === 'ingredient';
+  }
+  /** Help for a key: by its name first, else by what kind of value it holds. */
+  function keyHelp(key: RecipeType['keys'][number]) {
+    const widget = catalog.keyWidget(key);
+    const kind = key.component === 'ticks' ? 'ticks' : widget.kind === 'ingredient' && widget.pick === 'fluid' ? 'fluid' : widget.kind === 'list' ? widget.of.kind : widget.kind;
+    return helpFor([`help.recipe.key.${key.names[0]}`, `help.recipe.widget.${kind}`], undefined, `recipe.key.${key.names[0]}`);
+  }
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -119,16 +143,23 @@
         <code class="type">{call.type.id}</code>
         <button type="button" class="quiet small" onclick={() => (call = null)}>{t('recipe.form.changeType')}</button>
       {/if}
+      <HelpToggle />
     </header>
+    {#if call}
+      <HelpText entry={helpFor(typeHelpKeys(call.type.id))} />
+    {:else}
+      <HelpText entry={helpFor(['help.recipe.types'])} />
+    {/if}
 
     {#if !call}
       <input class="filter" bind:this={filterInput} bind:value={filter} placeholder={t('recipe.form.searchType')} spellcheck="false" />
       <ul class="types">
         {#each visible as type (type.id)}
+          {@const typeHelp = helpFor(typeHelpKeys(type.id))}
           <li>
-            <button type="button" class="type-row" onclick={() => chooseType(type)}>
+            <button type="button" class="type-row" onclick={() => chooseType(type)} title={typeHelp?.text}>
               <code>{type.id}</code>
-              <span class="muted">{type.keys.filter((k) => !k.excluded && !k.optional).map((k) => k.names[0]).join(', ')}</span>
+              <span class="muted">{help.level === 'beginner' && typeHelp ? typeHelp.text : type.keys.filter((k) => !k.excluded && !k.optional).map((k) => k.names[0]).join(', ')}</span>
             </button>
           </li>
         {/each}
@@ -139,6 +170,7 @@
           <div class="field">
             <span class="label">
               {t('recipe.form.grid')}
+              <HelpButton entry={helpFor(['help.recipe.grid'])} />
               <select value={grid.size} onchange={(e) => resize(Number((e.currentTarget as HTMLSelectElement).value))} aria-label={t('recipe.form.gridSize')}>
                 {#each [1, 2, 3, 4, 5, 6, 7, 8, 9] as n (n)}<option value={n}>{n}×{n}</option>{/each}
               </select>
@@ -161,22 +193,27 @@
               {/each}
             </div>
             <span class="hint">{t('recipe.form.gridHint')}</span>
+            <HelpText entry={helpFor(['help.recipe.grid'])} />
           </div>
         {/if}
         {#each keys as key (key.names[0])}
           {@const name = key.names[0]}
+          {@const help = keyHelp(key)}
           <div class="field">
             <span class="label">
               {name}
-              <span class="role {key.role}">{t(`recipe.form.role.${key.role}` as const)}</span>
+              {#if showsRole(key)}<span class="role {key.role}">{t(`recipe.form.role.${key.role}` as const)}</span>{/if}
               {#if key.optional}<span class="muted">{t('recipe.form.optional')}{key.defaultValue ? ` (${key.defaultValue})` : ''}</span>{/if}
+              <HelpButton entry={help} />
             </span>
             <ValueField widget={catalog.keyWidget(key)} bind:value={call.values[name]} {pick} enums={catalog.enums} />
+            <HelpText entry={help} />
           </div>
         {/each}
         <div class="field">
-          <span class="label">{t('recipe.form.id')} <span class="muted">{t('recipe.form.optional')}</span></span>
+          <span class="label">{t('recipe.form.id')} <span class="muted">{t('recipe.form.optional')}</span> <HelpButton entry={helpFor(['help.recipe.id'])} /></span>
           <input class="id-input" bind:value={call.id} placeholder={t('recipe.form.idHint')} spellcheck="false" />
+          <HelpText entry={helpFor(['help.recipe.id'])} />
         </div>
         {#if call.extra.length}
           <div class="field">
@@ -193,6 +230,7 @@
       {/if}
     {/if}
 
+    {#if call}<EffectNote effect="reload" />{/if}
     <div class="buttons">
       <button type="button" class="quiet" onclick={cancel}>{t('dialog.cancel')}</button>
       <button type="button" onclick={apply} disabled={!written || written.missing.length > 0 || applying}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>

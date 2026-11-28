@@ -1,0 +1,50 @@
+<script lang="ts">
+  import { t } from '../i18n.svelte';
+  import { flipHelp, helpOpen, type HelpEntry } from '../help.svelte';
+
+  /** The field's help from helpFor(); nothing is shown without one. */
+  let { entry, quiet = false }: { entry: HelpEntry | null; quiet?: boolean } = $props();
+</script>
+
+{#if entry}
+  {@const open = helpOpen(entry.id, quiet)}
+  <button
+    type="button"
+    class="help-q"
+    class:open
+    onclick={(e) => {
+      // Inside a <label> a click would also toggle its input.
+      e.preventDefault();
+      e.stopPropagation();
+      flipHelp(entry.id);
+    }}
+    title={open ? t('help.hide') : entry.text}
+    aria-label={open ? t('help.hide') : t('help.show')}
+    aria-expanded={open}>?</button
+  >
+{/if}
+
+<style>
+  .help-q {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: none;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    font-family: system-ui, sans-serif;
+    line-height: 14px;
+    text-align: center;
+    cursor: help;
+    vertical-align: middle;
+  }
+  .help-q:hover,
+  .help-q.open {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+</style>
