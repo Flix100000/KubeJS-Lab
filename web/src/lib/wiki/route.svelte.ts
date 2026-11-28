@@ -4,13 +4,14 @@
 export type WikiKind = 'home' | 'addon' | 'group' | 'event' | 'binding' | 'recipe' | 'namespace' | 'registry' | 'class' | 'package' | 'search';
 
 export interface Route {
-  mode: 'editor' | 'wiki' | 'recipes';
+  mode: 'editor' | 'wiki' | 'recipes' | 'tags';
   kind: WikiKind;
   id: string;
 }
 
 function parse(hash: string): Route {
   if (/^#\/recipes\/?$/.test(hash)) return { mode: 'recipes', kind: 'home', id: '' };
+  if (/^#\/tags\/?$/.test(hash)) return { mode: 'tags', kind: 'home', id: '' };
   const match = hash.match(/^#\/wiki(?:\/([a-z]+)(?:\/(.*))?)?$/);
   if (!match) return { mode: 'editor', kind: 'home', id: '' };
   return { mode: 'wiki', kind: (match[1] as WikiKind) ?? 'home', id: match[2] ? decodeURIComponent(match[2]) : '' };
@@ -31,6 +32,10 @@ export function openWiki(kind: WikiKind = 'home', id = ''): void {
 
 export function openRecipes(): void {
   location.hash = '#/recipes';
+}
+
+export function openTags(): void {
+  location.hash = '#/tags';
 }
 
 export function openEditor(): void {

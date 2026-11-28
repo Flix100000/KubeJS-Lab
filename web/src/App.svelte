@@ -46,7 +46,8 @@
   import ContextMenu, { type MenuItem } from './lib/ContextMenu.svelte';
   import Dialog, { type DialogRequest } from './lib/Dialog.svelte';
   import FileTree from './lib/FileTree.svelte';
-  import { openEditor, openRecipes, openWiki, route } from './lib/wiki/route.svelte';
+  import { openEditor, openRecipes, openTags, openWiki, route } from './lib/wiki/route.svelte';
+  import TagBrowser from './lib/tags/TagBrowser.svelte';
   import RecipeBrowser from './lib/recipes/RecipeBrowser.svelte';
   import Wiki from './lib/wiki/Wiki.svelte';
   import { forgetReloadable } from './lib/wiki/data';
@@ -234,11 +235,47 @@
   const wikiAllowed = $derived(me !== null && (me.wiki || me.read));
   const inWiki = $derived(route.mode === 'wiki' && wikiAllowed);
   const inRecipes = $derived(route.mode === 'recipes' && wikiAllowed);
+  const inTags = $derived(route.mode === 'tags' && wikiAllowed);
   /** The editor's own views are hidden (but kept) while the wiki or the recipe browser is open. */
-  const away = $derived(inWiki || inRecipes);
+  const away = $derived(inWiki || inRecipes || inTags);
   /** Where the recipe browser writes removals by default. */
   const REMOVALS = 'server_scripts/removed_recipes.js';
   const NEW_RECIPES = 'server_scripts/recipes.js';
+  const TAG_CHANGES = 'server_scripts/tags.js';
+
+  /** From the tag browser: the changes as a `ServerEvents.tags` block at the end of a server script. */
+  async function addTagChanges(registry: string, lines: string[]) {
+    if (lines.length === 0) return;
+    const path = await ask({
+      title: t('tags.writeTo.title'),
+      message: t('tags.writeTo.message'),
+      value: TAG_CHANGES,
+      confirmLabel: t('tags.writeTo.ok'),
+    });
+    if (!path) return;
+    try {
+      const exists = entries.some((e) => e.path === path);
+      const now = openFiles.get(path)?.model.getValue() ?? (exists ? (await readFile(path)).content : '');
+      const lead = now.length > 0 && !now.endsWith('\n') ? '\n' : '';
+      const added = `${lead}${now.trim() ? '\n' : ''}ServerEvents.tags('${registry}', event => {\n${lines.map((l) => `  ${l}`).join('\n')}\n})\n`;
+      if (!(await previewChange(path, now, now + added))) return;
+      if (!exists) {
+        await createFile(path, '');
+        await refreshFiles();
+      }
+      openEditor();
+      await openFile(path);
+      const model = editor?.getModel();
+      if (!editor || !model) return;
+      const end = model.getFullModelRange().getEndPosition();
+      editor.executeEdits('tag-browser', [{ range: new monaco.Range(end.lineNumber, end.column, end.lineNumber, end.column), text: added }]);
+      editor.pushUndoStop();
+      editor.revealLine(model.getLineCount());
+      status = { error: false, text: t('status.tagsAdded', { path }) };
+    } catch (error) {
+      showError(error);
+    }
+  }
 
   /**
    * From the recipe browser: a new recipe, or a loaded one to copy or override, opened in the recipe
@@ -1357,6 +1394,7 @@
       <button role="tab" class="tab" aria-selected={!away} class:active={!away} onclick={openEditor}>{t('tab.editor')}</button>
       <button role="tab" class="tab" aria-selected={inWiki} class:active={inWiki} disabled={!wikiAllowed} onclick={() => openWiki()}>{t('tab.wiki')}</button>
       <button role="tab" class="tab" aria-selected={inRecipes} class:active={inRecipes} disabled={!wikiAllowed} onclick={openRecipes}>{t('tab.recipes')}</button>
+      <button role="tab" class="tab" aria-selected={inTags} class:active={inTags} disabled={!wikiAllowed} onclick={openTags}>{t('tab.tags')}</button>
     </span>
     <span class="path" class:hidden={away}>
       {current ?? ''}
@@ -1397,6 +1435,11 @@
         onnew={() => recipeFromBrowser(null, 'new')}
         onerror={showError}
       />
+    </section>
+  {/if}
+  {#if inTags}
+    <section class="wiki-area">
+      <TagBrowser canWrite={canWrite(me, 'server_scripts/x.js')} onwrite={addTagChanges} pick={pickFor} onerror={showError} />
     </section>
   {/if}
   {#if inWiki}
