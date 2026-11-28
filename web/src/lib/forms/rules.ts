@@ -9,7 +9,7 @@ export interface Trigger {
   /** Event, e.g. BlockEvents.rightClicked. */
   event: string;
   /** What the target names: a block, item, mob, advancement; null = no target. */
-  target: 'block' | 'item' | 'entity' | 'advancement' | null;
+  target: 'block' | 'item' | 'entity' | 'advancement' | 'command' | null;
   /** How to reach the player from the event. */
   player: string;
   /** Whether `event.cancel()` stops what happened. */
@@ -31,6 +31,9 @@ export const TRIGGERS: Record<string, Trigger> = {
   pickedUp: { event: 'ItemEvents.canPickUp', target: 'item', player: 'event.player', cancellable: true },
   mobKilled: { event: 'EntityEvents.death', target: 'entity', player: 'event.source.player', cancellable: true },
   mobHurt: { event: 'EntityEvents.beforeHurt', target: 'entity', player: 'event.source.player', cancellable: true },
+  // Own commands: /name [text]. basicCommand is for operators only, basicPublicCommand for everyone.
+  command: { event: 'ServerEvents.basicCommand', target: 'command', player: 'event.player', cancellable: false },
+  publicCommand: { event: 'ServerEvents.basicPublicCommand', target: 'command', player: 'event.player', cancellable: false },
 };
 export type TriggerId = keyof typeof TRIGGERS;
 
@@ -101,6 +104,7 @@ export function newAction(kind: Action['kind']): Action {
 export const newRule = (trigger: TriggerId = 'blockRightClicked'): RuleCall => ({ trigger, target: '', conditions: [], actions: [newAction('message')], extra: [] });
 
 /** The helper runs a command as the player, at their position, with the server's rights. */
+const FILL = String.raw`const fill = text => text.replace(/\{input\}/g, event.input)`;
 const RUN = `const run = command => player.server.runCommandSilent('execute as ' + player.username + ' at @s run ' + command)`;
 const needsRun = (a: Action) => ['title', 'sound', 'effect', 'teleport', 'summon', 'command'].includes(a.kind);
 
@@ -123,16 +127,19 @@ function conditionLine(c: Condition): string | null {
   }
 }
 
+/** A quoted text; with {input} in it, filled with what was typed after the command. */
+const text = (value: string) => (value.includes('{input}') ? `fill(${quote(value)})` : quote(value));
+
 function actionLine(a: Action): string | null {
   switch (a.kind) {
     case 'give':
       return a.item.trim() ? `player.give(${quote(`${a.count > 1 ? `${a.count}x ` : ''}${a.item.trim()}`)})` : null;
     case 'message':
-      return a.text ? `player.tell(${quote(a.text)})` : null;
+      return a.text ? `player.tell(${text(a.text)})` : null;
     case 'actionbar':
-      return a.text ? `player.setStatusMessage(${quote(a.text)})` : null;
+      return a.text ? `player.setStatusMessage(${text(a.text)})` : null;
     case 'title':
-      return a.text ? `run(${quote(`title @s title ${JSON.stringify(a.text)}`)})` : null;
+      return a.text ? `run(${text(`title @s title ${JSON.stringify(a.text)}`)})` : null;
     case 'sound':
       return a.id.trim() ? `run(${quote(`playsound ${a.id.trim()} master @s`)})` : null;
     case 'effect':
@@ -142,7 +149,7 @@ function actionLine(a: Action): string | null {
     case 'summon':
       return a.id.trim() ? `run(${quote(`summon ${a.id.trim()} ~ ~ ~`)})` : null;
     case 'command':
-      return a.command.trim() ? `run(${quote(a.command.trim().replace(/^\//, ''))})` : null;
+      return a.command.trim() ? `run(${text(a.command.trim().replace(/^\//, ''))})` : null;
     case 'addStage':
       return a.stage.trim() ? `player.stages.add(${quote(a.stage.trim())})` : null;
     case 'removeStage':
@@ -157,9 +164,12 @@ export function writeRule(rule: RuleCall): { code: string; missing: boolean } {
   const actions = rule.actions.filter((a) => a.kind !== 'cancel' || trigger.cancellable).map(actionLine).filter((l): l is string => l !== null);
   const lines = [`const player = ${trigger.player}`, 'if (!player) return', ...rule.conditions.map(conditionLine).filter((l): l is string => l !== null)];
   if (rule.actions.some(needsRun)) lines.push(RUN);
+  if (actions.some((l) => l.includes('fill('))) lines.push(FILL);
   lines.push(...actions, ...rule.extra);
   const head = trigger.target && rule.target.trim() ? `${trigger.event}(${quote(rule.target.trim())}, event => {` : `${trigger.event}(event => {`;
-  return { code: `${head}\n${lines.map((l) => `  ${l}`).join('\n')}\n})`, missing: actions.length === 0 };
+  // An own command needs its name.
+  const unnamed = trigger.target === 'command' && !rule.target.trim();
+  return { code: `${head}\n${lines.map((l) => `  ${l}`).join('\n')}\n})`, missing: actions.length === 0 || unnamed };
 }
 
 // ------------------------------------------------------------ reading
@@ -192,7 +202,7 @@ export function ruleAt(source: string, offset: number): { start: number; end: nu
     const target = args.length === 2 && args[0].type === 'Literal' && typeof args[0].value === 'string' ? args[0].value : '';
     const call: RuleCall = { trigger, target, conditions: [], actions: [], extra: [] };
     for (const line of body.slice(1)) {
-      if (line === 'if (!player) return' || line === RUN) continue;
+      if (line === 'if (!player) return' || line === RUN || line === FILL) continue;
       const cond = readCondition(line);
       if (cond) {
         call.conditions.push(cond);
@@ -219,7 +229,9 @@ function readCondition(line: string): Condition | null {
   return null;
 }
 
-function readAction(line: string): Action | null {
+function readAction(raw: string): Action | null {
+  // fill('…') only marks texts with {input}; the text itself is what the form shows.
+  const line = raw.replace(/fill\(('(?:[^'\\]|\\.)*')\)/g, '$1');
   let m: RegExpMatchArray | null;
   if ((m = line.match(new RegExp(`^player\\.give\\(${STR}\\)$`)))) {
     const text = unescape(m[1]);

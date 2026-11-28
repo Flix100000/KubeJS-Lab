@@ -75,7 +75,10 @@
         <select bind:value={rule.trigger} disabled={editing}>
           {#each Object.keys(TRIGGERS) as id (id)}<option value={id}>{label('trigger', id)}</option>{/each}
         </select>
-        {#if trigger.target}
+        {#if trigger.target === 'command'}
+          <span class="slash">/</span>
+          <input class="grow mono" bind:value={rule.target} oninput={() => (rule.target = rule.target.toLowerCase().replace(/[^a-z0-9_]/g, ''))} placeholder={t('rule.targetHint.command')} spellcheck="false" />
+        {:else if trigger.target}
           <IdInput bind:value={rule.target} kind={targetKind} {pick} placeholder={t(`rule.targetHint.${trigger.target}` as 'rule.targetHint.block')} />
         {/if}
         <HelpButton entry={h(`trigger.${rule.trigger}`)} />
@@ -219,6 +222,10 @@
   }
   .row > :global(.id) {
     flex: 1 1 220px;
+  }
+  .slash {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    color: var(--muted);
   }
   .kind {
     min-width: 130px;

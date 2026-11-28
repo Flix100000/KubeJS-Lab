@@ -1492,7 +1492,7 @@ const en = {
   'rule.action.cancel': 'stop it from happening',
   'help.rule.form': 'Build a reaction without code: pick when it happens, optional conditions about the player, and what should happen. Everything is about the player who did it.',
   'help.rule.conditions': 'All conditions must hold. Stages are named markers on a player, e.g. to unlock things step by step: one rule adds a stage, another checks it.',
-  'help.rule.actions': 'Run in this order. Commands run as the player at their position (with @s = the player), with full rights.',
+  'help.rule.actions': 'Run in this order. Commands run as the player at their position (with @s = the player), with full rights. In own commands, {input} stands for the text typed after the command.',
   'help.rule.trigger.loggedIn': 'Every time a player joins, e.g. for a welcome message or a starter kit (with a stage, only once).',
   'help.rule.trigger.respawned': 'After a player died and comes back.',
   'help.rule.trigger.advancement': 'When a player earns an advancement, e.g. a reward for the first diamond.',
@@ -1506,6 +1506,11 @@ const en = {
   'help.rule.trigger.pickedUp': 'A player is about to pick the item up from the ground. "Stop it" leaves it lying.',
   'help.rule.trigger.mobKilled': 'A player kills the mob. "Stop it" keeps the mob alive.',
   'help.rule.trigger.mobHurt': 'A player hurts the mob. "Stop it" cancels the damage.',
+  'rule.trigger.command': 'a command is typed (operators only)',
+  'rule.trigger.publicCommand': 'a command is typed (everyone)',
+  'rule.targetHint.command': 'command name, e.g. spawn',
+  'help.rule.trigger.command': 'Your own command, e.g. /spawn. Only operators may use it. Text typed after it can go into messages and commands as {input}.',
+  'help.rule.trigger.publicCommand': 'Your own command every player may use, e.g. /home. Text typed after it can go into messages and commands as {input}.',
 };
 
 export type Key = keyof typeof en;
@@ -3002,7 +3007,7 @@ const de: Record<Key, string> = {
   'rule.action.cancel': 'verhindern, dass es passiert',
   'help.rule.form': 'Baue eine Reaktion ohne Code: wähle, wann es passiert, optionale Bedingungen zum Spieler und was dann passieren soll. Alles bezieht sich auf den Spieler, der es ausgelöst hat.',
   'help.rule.conditions': 'Alle Bedingungen müssen zutreffen. Stages sind benannte Marker an einem Spieler, z. B. um Dinge Schritt für Schritt freizuschalten: eine Regel vergibt eine Stage, eine andere prüft sie.',
-  'help.rule.actions': 'Laufen in dieser Reihenfolge. Befehle laufen als der Spieler an seiner Position (@s = der Spieler), mit vollen Rechten.',
+  'help.rule.actions': 'Laufen in dieser Reihenfolge. Befehle laufen als der Spieler an seiner Position (@s = der Spieler), mit vollen Rechten. In eigenen Befehlen steht {input} für den Text hinter dem Befehl.',
   'help.rule.trigger.loggedIn': 'Jedes Mal, wenn ein Spieler beitritt, z. B. für eine Begrüßung oder ein Starterpaket (mit einer Stage nur einmal).',
   'help.rule.trigger.respawned': 'Nachdem ein Spieler gestorben ist und wieder erscheint.',
   'help.rule.trigger.advancement': 'Wenn ein Spieler einen Fortschritt erreicht, z. B. eine Belohnung für den ersten Diamanten.',
@@ -3016,6 +3021,11 @@ const de: Record<Key, string> = {
   'help.rule.trigger.pickedUp': 'Ein Spieler hebt das Item gleich vom Boden auf. „Verhindern“ lässt es liegen.',
   'help.rule.trigger.mobKilled': 'Ein Spieler tötet den Mob. „Verhindern“ hält den Mob am Leben.',
   'help.rule.trigger.mobHurt': 'Ein Spieler verletzt den Mob. „Verhindern“ hebt den Schaden auf.',
+  'rule.trigger.command': 'ein Befehl wird eingegeben (nur Operatoren)',
+  'rule.trigger.publicCommand': 'ein Befehl wird eingegeben (alle Spieler)',
+  'rule.targetHint.command': 'Befehlsname, z. B. spawn',
+  'help.rule.trigger.command': 'Ein eigener Befehl, z. B. /spawn. Nur Operatoren dürfen ihn benutzen. Text dahinter landet als {input} in Nachrichten und Befehlen.',
+  'help.rule.trigger.publicCommand': 'Ein eigener Befehl, den jeder Spieler benutzen darf, z. B. /home. Text dahinter landet als {input} in Nachrichten und Befehlen.',
 };
 
 const LANG_KEY = 'kjslab.lang';
