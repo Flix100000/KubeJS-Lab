@@ -245,6 +245,27 @@ from blocks with if/else behaves in game like the form's).
       and blocks, changed recipes, rules, loot, drops, data files. A click opens the form; the
       file tree becomes the secondary view.
 
+## Phase 11 · The rest of KubeJS
+
+Planned 2026-11-29 with the maintainer after comparing every event of KubeJS 7 (`2101.7.2`) with
+the editor. Stays code on purpose: callbacks per tick or frame (block entity tick, random tick,
+item model properties, renderer and atlas registries, `modifyRecipeIngredient/Result`); things
+KubeJS 7 cannot do without addons (villager trades, own dimensions).
+
+- [ ] **11.1 More rule triggers** – chest / inventory opened and closed, player hurt
+      (`EntityEvents.afterHurt` on players), item used on a mob (`ItemEvents.entityInteracted`),
+      item dropped, item broke (`ItemEvents.destroyed`), item taken out of a furnace
+      (`ItemEvents.smelted`), farmland trampled, block starts falling, explosions (before, can be
+      stopped; after), server started (`ServerEvents.loaded`), block or allow commands
+      (`ServerEvents.command`).
+- [ ] **11.2 Armour trims** – trim materials and patterns as data forms, with the palette and
+      texture parts they need in the client assets.
+- [ ] **11.3 Global loot modifiers** – NeoForge loot modifiers as a data form: add an item to
+      loot tables (chests, mobs, blocks) with chance and conditions, without replacing the tables.
+- [ ] **11.4 More world generation** *(idea, decide later)* – the ore form's three files work
+      for other features too: trees (trunk and leaves block, height), flower or grass patches,
+      boulders, sand/clay disks, each with how often and in which biomes.
+
 ## Ideas, not planned yet
 
 Picked up along the way; each may become a milestone later. Release is not planned: it comes when
