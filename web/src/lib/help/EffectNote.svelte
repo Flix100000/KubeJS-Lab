@@ -7,7 +7,7 @@
 </script>
 
 <p class="effect {effect}">
-  <span class="icon" aria-hidden="true">{effect === 'restart' ? '⟳' : effect === 'assets' ? '◧' : '↻'}</span>
+  <span class="icon" aria-hidden="true">{effect === 'restart' || effect === 'dataRestart' ? '⟳' : effect === 'assets' ? '◧' : '↻'}</span>
   {t(`help.effect.${effect}` as const)}
 </p>
 
@@ -23,7 +23,8 @@
   .icon {
     color: var(--accent);
   }
-  .restart .icon {
+  .restart .icon,
+  .dataRestart .icon {
     color: #d7ba7d;
   }
 </style>

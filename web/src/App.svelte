@@ -38,7 +38,7 @@
   import CallForm, { type CallFormRequest } from './lib/forms/CallForm.svelte';
   import ModifyForm, { type ModifyFormRequest } from './lib/forms/ModifyForm.svelte';
   import { loadModifyCatalog, MODIFY_EVENTS, modifyAt, readModify, type ModifyCatalog, type ModifyKind } from './lib/forms/modify';
-  import ChangePreview, { type ChangeRequest } from './lib/ChangePreview.svelte';
+  import ChangePreview, { type ChangeRequest, type FileChange } from './lib/ChangePreview.svelte';
   import { spotAt, type CallSpot, type EventSpot } from './lib/forms/calls';
   import { readTag, readTooltip } from './lib/forms/model';
   import LootForm, { type LootFormRequest } from './lib/loot/LootForm.svelte';
@@ -63,6 +63,13 @@
   import { ruleAt } from './lib/forms/rules';
   import SmallForm, { type SmallFormRequest } from './lib/forms/SmallForm.svelte';
   import TierForm, { type TierFormRequest } from './lib/forms/TierForm.svelte';
+  import OreForm, { type OreFormRequest } from './lib/data/OreForm.svelte';
+  import AdvancementForm, { type AdvancementFormRequest } from './lib/data/AdvancementForm.svelte';
+  import EnchantmentForm, { type EnchantmentFormRequest } from './lib/data/EnchantmentForm.svelte';
+  import DamageTypeForm, { type DamageTypeFormRequest } from './lib/data/DamageTypeForm.svelte';
+  import { oreIdOf, orePaths, readOre } from './lib/data/ore';
+  import { advancementIdOf, advancementPath, readAdvancement } from './lib/data/advancement';
+  import { damageTypeIdOf, damageTypePath, enchantmentIdOf, enchantmentPath, FOUND_IN, foundInPath, readDamageType, readEnchantment, type FoundIn } from './lib/data/enchantment';
   import { readTier, TIER_EVENT, tiersIn, VANILLA_TIERS } from './lib/forms/tier';
   import { COMPOST_EVENT, readCompost, readReplace } from './lib/forms/small';
   import { readViewer, VIEWER_ACTIONS, VIEWER_EVENT, VIEWER_EVENTS, type ViewerAction } from './lib/forms/viewer';
@@ -532,11 +539,43 @@
     }
     const exists = entries.some((e) => e.path === path);
     const before = exists ? await readFile(path) : null;
-    if (!(await previewChange(path, before?.content ?? '', content))) return false;
+    if (!(await previewChange(path, before?.content ?? '', content, undefined, true))) return false;
     if (before) await writeFile(path, content, before.hash);
     else await createFile(path, content);
     await refreshFiles();
     status = { error: false, text: t('status.saved', { path }) };
+    return true;
+  }
+
+  /**
+   * Writes data files a form made (an ore is three files), all shown in one preview first. Files
+   * open with unsaved edits stop it; open clean ones show the new text afterwards.
+   */
+  async function writeFilesTogether(files: { path: string; content: string }[]): Promise<boolean> {
+    for (const f of files) {
+      const open = openFiles.get(f.path);
+      if (open && open.model.getAlternativeVersionId() !== open.savedVersion) {
+        status = { error: true, text: t('objects.unsaved', { path: f.path }) };
+        return false;
+      }
+    }
+    const befores = await Promise.all(files.map(async (f) => (entries.some((e) => e.path === f.path) ? await readFile(f.path) : null)));
+    const changes = files.map((f, i) => ({ path: f.path, before: befores[i]?.content ?? '', after: f.content }));
+    if (!(await previewChange(changes[0].path, changes[0].before, changes[0].after, changes.slice(1), true))) return false;
+    for (const [i, f] of files.entries()) {
+      const before = befores[i];
+      if (before && before.content === f.content) continue;
+      const hash = before ? await writeFile(f.path, f.content, before.hash) : (await createFile(f.path, f.content), null);
+      const open = openFiles.get(f.path);
+      if (open) {
+        open.model.setValue(f.content);
+        open.savedVersion = open.model.getAlternativeVersionId();
+        if (hash) open.hash = hash;
+        dirty.delete(f.path);
+      }
+    }
+    await refreshFiles();
+    status = { error: false, text: t('status.saved', { path: files.map((f) => f.path).join(', ') }) };
     return true;
   }
 
@@ -666,10 +705,14 @@
   const readOnly = $derived(current !== null && !canWrite(me, current));
   /** Forms: recipes in server scripts, items and blocks in startup scripts. */
   const formKind = $derived(
-    current === null || readOnly
+    current === null
+      ? 'data'
+      : readOnly
       ? null
       : lootIdOf(current) !== null
         ? 'loot'
+        : current.startsWith('data/') && current.endsWith('.json')
+          ? 'data'
         : !current.endsWith('.js')
           ? null
       : scriptTypeOf(current) === 'server'
@@ -687,13 +730,15 @@
   let changePreview = $state<ChangeRequest | null>(null);
 
   /** Shows a change to a file before it is made; resolves true to make it. */
-  function previewChange(path: string, before: string, after: string): Promise<boolean> {
+  function previewChange(path: string, before: string, after: string, more?: FileChange[], direct = false): Promise<boolean> {
     if (settings.preview === 'never') return Promise.resolve(true);
     return new Promise((resolve) => {
       changePreview = {
         path,
         before,
         after,
+        more,
+        direct,
         resolve: (apply) => {
           changePreview = null;
           resolve(apply);
@@ -879,6 +924,87 @@
     return [...names];
   }
 
+  let oreForm = $state<OreFormRequest | null>(null);
+  let advancementForm = $state<AdvancementFormRequest | null>(null);
+  let enchantmentForm = $state<EnchantmentFormRequest | null>(null);
+  let damageTypeForm = $state<DamageTypeFormRequest | null>(null);
+
+  /** A data file as JSON, or null if there is none (or it is not JSON). */
+  async function readJson(path: string): Promise<Record<string, unknown> | null> {
+    const text = openFiles.get(path)?.model.getValue() ?? (entries.some((e) => e.path === path) ? (await readFile(path)).content : null);
+    if (text === null || !text.trim()) return null;
+    try {
+      const value = JSON.parse(text);
+      return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** The data form for the open file (ore, advancement, enchantment, damage type), or a choice of new ones. */
+  async function dataFormForFile() {
+    const path = current ?? '';
+    try {
+      const ore = oreIdOf(path);
+      if (ore) return await openOreForm(ore);
+      const adv = advancementIdOf(path);
+      if (adv) return await openAdvancementForm(adv);
+      const ench = enchantmentIdOf(path);
+      if (ench) return await openEnchantmentForm(ench);
+      const damage = damageTypeIdOf(path);
+      if (damage) return await openDamageTypeForm(damage);
+      let chosen = 'ore';
+      const confirmed = await ask({
+        title: t('form.choose.title'),
+        message: t('data.choose.message'),
+        confirmLabel: t('form.choose.ok'),
+        choiceLabel: t('form.choose.label'),
+        choices: [
+          { value: 'ore', label: t('data.choose.ore') },
+          { value: 'advancement', label: t('data.choose.advancement') },
+          { value: 'enchantment', label: t('data.choose.enchantment') },
+          { value: 'damage', label: t('data.choose.damage') },
+        ],
+        onchoice: (value) => (chosen = value),
+      });
+      if (confirmed === null) return;
+      if (chosen === 'ore') return await openOreForm(null);
+      if (chosen === 'advancement') return await openAdvancementForm(null);
+      if (chosen === 'enchantment') return await openEnchantmentForm(null);
+      return await openDamageTypeForm(null);
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  async function openOreForm(id: string | null) {
+    const paths = id ? orePaths(id) : null;
+    const files = paths
+      ? { configured: await readJson(paths.configured), placed: await readJson(paths.placed), modifier: await readJson(paths.modifier) }
+      : { configured: null, placed: null, modifier: null };
+    oreForm = { ore: id ? readOre(id, files) : null, files, save: writeFilesTogether, close: () => (oreForm = null) };
+  }
+
+  async function openAdvancementForm(id: string | null) {
+    const before = id ? await readJson(advancementPath(id)) : null;
+    // The file may also sit in the old plural folder.
+    const own = id && !before && current ? await readJson(current) : before;
+    advancementForm = { read: id ? readAdvancement(id, own) : null, before: own, save: writeFilesTogether, close: () => (advancementForm = null) };
+  }
+
+  async function openEnchantmentForm(id: string | null) {
+    const before = id ? await readJson(enchantmentPath(id)) : null;
+    const tags = {} as Record<FoundIn, Record<string, unknown> | null>;
+    for (const tag of FOUND_IN) tags[tag] = await readJson(foundInPath(tag));
+    const values = Object.fromEntries(FOUND_IN.map((tag) => [tag, ((tags[tag]?.values as unknown[]) ?? []).filter((v): v is string => typeof v === 'string')])) as Record<FoundIn, string[]>;
+    enchantmentForm = { read: id ? readEnchantment(id, before, values) : null, before, tags, save: writeFilesTogether, close: () => (enchantmentForm = null) };
+  }
+
+  async function openDamageTypeForm(id: string | null) {
+    const before = id ? await readJson(damageTypePath(id)) : null;
+    damageTypeForm = { damage: id ? readDamageType(id, before) : null, before, save: writeFilesTogether, close: () => (damageTypeForm = null) };
+  }
+
   /** The item or block under the cursor in the form, or a new one at the cursor. */
   async function builderFormAtCursor() {
     if (!editor || formKind !== 'builder' || showBlocks) return;
@@ -973,6 +1099,7 @@
     if (!editor || formKind === null || showBlocks) return;
     if (formKind === 'builder') return builderFormAtCursor();
     if (formKind === 'loot') return lootFormForFile();
+    if (formKind === 'data') return dataFormForFile();
     const model = editor.getModel();
     const position = editor.getPosition();
     if (!model || !position) return;
@@ -2035,6 +2162,18 @@
 {/if}
 {#if tierFormRequest}
   <TierForm request={tierFormRequest} pick={pickFor} />
+{/if}
+{#if oreForm}
+  <OreForm request={oreForm} pick={pickFor} />
+{/if}
+{#if advancementForm}
+  <AdvancementForm request={advancementForm} pick={pickFor} />
+{/if}
+{#if enchantmentForm}
+  <EnchantmentForm request={enchantmentForm} pick={pickFor} />
+{/if}
+{#if damageTypeForm}
+  <DamageTypeForm request={damageTypeForm} />
 {/if}
 {#if pickerOpen}
   <Picker

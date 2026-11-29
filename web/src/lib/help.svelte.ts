@@ -70,4 +70,4 @@ export function labelFor(keys: string[]): string | null {
 }
 
 /** When a change made in a form shows in the game. */
-export type Effect = 'reload' | 'restart' | 'assets';
+export type Effect = 'reload' | 'restart' | 'assets' | 'dataReload' | 'dataRestart';

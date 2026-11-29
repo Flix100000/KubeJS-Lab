@@ -1,9 +1,17 @@
 <script lang="ts" module>
-  /** A change a form or tool is about to make to a file, shown before it is made. */
-  export interface ChangeRequest {
+  /** One file of a change: as it is, and as it will be ('' before = a new file). */
+  export interface FileChange {
     path: string;
     before: string;
     after: string;
+  }
+
+  /** A change a form or tool is about to make to a file, shown before it is made. */
+  export interface ChangeRequest extends FileChange {
+    /** Further files changed together with the first (an ore needs three), one tab each. */
+    more?: FileChange[];
+    /** The files are written to disk right away (data forms), not put into the editor unsaved. */
+    direct?: boolean;
     resolve: (apply: boolean) => void;
   }
 </script>
@@ -21,12 +29,26 @@
 
   let container: HTMLDivElement;
   let changes = $state<number | null>(null);
+  // svelte-ignore state_referenced_locally
+  const files: FileChange[] = [request, ...(request.more ?? [])];
+  let shown = $state(0);
+  let diff: monaco.editor.IStandaloneDiffEditor | undefined;
+  let models: { before: monaco.editor.ITextModel; after: monaco.editor.ITextModel }[] = [];
+
+  function show(index: number) {
+    shown = index;
+    changes = null;
+    diff?.setModel({ original: models[index].before, modified: models[index].after });
+  }
 
   onMount(() => {
-    const language = languageFor(request.path);
-    const before = monaco.editor.createModel(request.before, language);
-    const after = monaco.editor.createModel(request.after, language);
-    const diff = monaco.editor.createDiffEditor(container, {
+    models = files.map((f) => ({
+      before: monaco.editor.createModel(f.before, languageFor(f.path)),
+      after: monaco.editor.createModel(f.after, languageFor(f.path)),
+    }));
+    const before = models[0].before;
+    const after = models[0].after;
+    diff = monaco.editor.createDiffEditor(container, {
       theme: 'vs-dark',
       automaticLayout: true,
       readOnly: true,
@@ -42,13 +64,15 @@
       useInlineViewWhenSpaceIsLimited: true,
     });
     diff.setModel({ original: before, modified: after });
-    const listener = diff.onDidUpdateDiff(() => (changes = diff.getLineChanges()?.length ?? 0));
+    const listener = diff.onDidUpdateDiff(() => (changes = diff?.getLineChanges()?.length ?? 0));
     return () => {
       listener.dispose();
-      diff.setModel(null);
-      diff.dispose();
-      before.dispose();
-      after.dispose();
+      diff?.setModel(null);
+      diff?.dispose();
+      for (const m of models) {
+        m.before.dispose();
+        m.after.dispose();
+      }
     };
   });
 
@@ -61,10 +85,19 @@
   <div class="preview" role="dialog" aria-modal="true" tabindex="-1" aria-label={t('preview.title')} onmousedown={(e) => e.stopPropagation()}>
     <header>
       <h2>{t('preview.title')}</h2>
-      <code>{request.path}</code>
+      <code>{files[shown].path}</code>
       <span class="muted">{changes === null ? '' : changes === 0 ? t('preview.none') : changes === 1 ? t('preview.change') : t('preview.changes', { count: String(changes) })}</span>
     </header>
-    <p class="hint">{t('preview.hint')}</p>
+    <p class="hint">{request.direct ? t('preview.hintDirect') : t('preview.hint')}</p>
+    {#if files.length > 1}
+      <div class="files" role="tablist">
+        {#each files as f, i (f.path)}
+          <button type="button" role="tab" class="file" class:on={i === shown} aria-selected={i === shown} onclick={() => show(i)}>
+            {f.path.split('/').slice(-3).join('/')}{f.before === '' ? ` (${t('preview.new')})` : ''}
+          </button>
+        {/each}
+      </div>
+    {/if}
     <div class="diff" bind:this={container}></div>
     <div class="buttons">
       <button type="button" class="quiet" onclick={back}>{t('preview.back')}</button>
@@ -75,6 +108,22 @@
 </div>
 
 <style>
+  .files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .file {
+    background: none;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 12px;
+  }
+  .file.on {
+    color: var(--text);
+    border-color: var(--accent);
+  }
   .backdrop {
     position: fixed;
     inset: 0;
