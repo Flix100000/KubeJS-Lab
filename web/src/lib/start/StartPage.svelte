@@ -52,6 +52,7 @@
         { id: 'advancement', icon: 'minecraft:knowledge_book', writes: 'data/x.json' },
         { id: 'enchantment', icon: 'minecraft:enchanted_book', writes: 'data/x.json' },
         { id: 'damage', icon: 'minecraft:cactus', writes: 'data/x.json' },
+        { id: 'trim', icon: 'minecraft:coast_armor_trim_smithing_template', writes: 'data/x.json' },
       ],
     },
     {

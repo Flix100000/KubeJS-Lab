@@ -172,6 +172,7 @@ function scanData(path: string, text: string): PackCard[] {
   if (folder === 'damage_type') return card('progress', 'damage');
   if (folder === 'painting_variant') return card('looks', 'painting', 'minecraft:painting');
   if (folder === 'jukebox_song') return card('looks', 'song', 'minecraft:music_disc_cat');
+  if (folder === 'trim_material') return card('progress', 'trim', 'minecraft:coast_armor_trim_smithing_template');
   if (folder === 'worldgen/placed_feature') return card('world', 'ore');
   if (folder === 'neoforge/biome_modifier') {
     let json: Record<string, unknown> | null = null;

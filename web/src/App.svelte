@@ -76,6 +76,8 @@
   import BiomeForm, { type BiomeFormRequest } from './lib/data/BiomeForm.svelte';
   import PaintingForm, { type PaintingFormRequest } from './lib/data/PaintingForm.svelte';
   import SoundForm, { type SoundFormRequest } from './lib/data/SoundForm.svelte';
+  import TrimForm, { type TrimFormRequest } from './lib/data/TrimForm.svelte';
+  import { readTrim, trimIdOf, trimPath } from './lib/data/trim';
   import { langPath, paintingIdOf, paintingPath, PLACEABLE_PATH, readPainting } from './lib/data/painting';
   import { DISC_SCRIPT, readSound, songIdOf, songPath, soundsJsonPath } from './lib/data/sound';
   import { biomeChangeIdOf, biomeChangeKind, biomeChangePath, readBiomeChange } from './lib/data/biome';
@@ -1047,6 +1049,7 @@
   let biomeForm = $state<BiomeFormRequest | null>(null);
   let paintingForm = $state<PaintingFormRequest | null>(null);
   let soundForm = $state<SoundFormRequest | null>(null);
+  let trimForm = $state<TrimFormRequest | null>(null);
 
   /** A file's text (the open, maybe unsaved one first), or null if there is none. */
   async function readText(path: string): Promise<string | null> {
@@ -1079,6 +1082,8 @@
       if (painting) return await openPaintingForm(painting);
       const song = songIdOf(path);
       if (song) return await openSoundForm(song);
+      const trim = trimIdOf(path);
+      if (trim) return await openTrimForm(trim);
       const adv = advancementIdOf(path);
       if (adv) return await openAdvancementForm(adv);
       const ench = enchantmentIdOf(path);
@@ -1099,6 +1104,7 @@
           { value: 'biome', label: t('data.choose.biome') },
           { value: 'painting', label: t('data.choose.painting') },
           { value: 'sound', label: t('data.choose.sound') },
+          { value: 'trim', label: t('data.choose.trim') },
         ],
         onchoice: (value) => (chosen = value),
       });
@@ -1109,6 +1115,7 @@
       if (chosen === 'biome') return await openBiomeForm(null);
       if (chosen === 'painting') return await openPaintingForm(null);
       if (chosen === 'sound') return await openSoundForm(null);
+      if (chosen === 'trim') return await openTrimForm(null);
       return await openDamageTypeForm(null);
     } catch (error) {
       showError(error);
@@ -1148,6 +1155,11 @@
       ? readSound(id, { sounds: await readText(soundsJsonPath(id.split(':')[0])), song: await readText(songPath(id)), script: await readText(DISC_SCRIPT) })
       : null;
     soundForm = { sound, readText, save: writeFilesTogether, close: () => (soundForm = null) };
+  }
+
+  async function openTrimForm(id: string | null) {
+    const trim = id ? readTrim(id, await readText(trimPath(id))) : null;
+    trimForm = { trim, readText, save: writeFilesTogether, close: () => (trimForm = null) };
   }
 
   async function openBiomeForm(id: string | null) {
@@ -1347,6 +1359,8 @@
           return await openPaintingForm(null);
         case 'sound':
           return await openSoundForm(null);
+        case 'trim':
+          return await openTrimForm(null);
       }
     } catch (error) {
       showError(error);
@@ -2513,6 +2527,9 @@
 {/if}
 {#if soundForm}
   <SoundForm request={soundForm} />
+{/if}
+{#if trimForm}
+  <TrimForm request={trimForm} pick={pickFor} />
 {/if}
 {#if keyBindForm}
   <KeyBindForm request={keyBindForm} />
