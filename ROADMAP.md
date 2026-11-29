@@ -209,6 +209,36 @@ back, preview before applying, block view "Edit as form".
       properties, key binds (`KeyBindEvents`), debug info lines. (Names: the Translations view of
       8.7 writes the lang files. Item model properties stay code: they are a callback per frame.)
 
+## Phase 10 · Close the gaps, then make it easy to find
+
+Planned 2026-11-29 with the maintainer. First what KubeJS offers and the editor cannot do
+visually yet (10.1–10.4), then the block view and the way in (10.5–10.7). The start page begins
+small and grows into the hub everything is reached from.
+
+- [ ] **10.1 Textures** – the biggest gap for a custom item or block: upload a PNG into the
+      right `assets/<ns>/textures/…` path from the item/block form, start from a vanilla texture
+      and tint it, and a simple pixel editor (16×16, palette, fill, mirror). Preview in the form.
+- [ ] **10.2 More rules** – triggers: every X seconds / after a delay (`server.scheduleInTicks`,
+      tick events), chat message, player died, dimension changed, inventory changed. Actions:
+      damage / heal, give / take XP, set block, particles, take an item away. Remember values
+      per player (`persistentData`): a counter that goes up, a condition on it ("after the 10th
+      broken block …"), reset.
+- [ ] **10.3 Biome changes** – NeoForge biome modifiers as forms beyond ores: add / remove mob
+      spawns in biomes, remove features (e.g. a vanilla ore), with biome presets like the ore form.
+- [ ] **10.4 Small data types** – painting variants (with texture from 10.1), jukebox songs and
+      own sounds (upload an `.ogg`, writes `sounds.json`), armour trims; check the dump for what
+      else is data-driven in 1.21.1 and worth a form.
+- [ ] **10.5 Blocks in plain words** – the rule parts of 9.5/10.2 as blocks (trigger, condition,
+      action, counter), so the block view can do what the form cannot: nested conditions, "else",
+      several triggers, repeats. The raw API blocks move into an "Expert" category.
+- [ ] **10.6 Start page "What do you want to do?"** – tiles like "New item", "Change a recipe",
+      "Add an ore", "When a player … then …"; the editor picks the folder, file and place itself,
+      so nobody needs to know `startup_scripts` from `server_scripts`. Grows into the hub later:
+      every tool, form and browser is reached from here.
+- [ ] **10.7 Overview "My pack"** – everything the pack changes as cards with icons: own items
+      and blocks, changed recipes, rules, loot, drops, data files. A click opens the form; the
+      file tree becomes the secondary view.
+
 ## Ideas, not planned yet
 
 Picked up along the way; each may become a milestone later. Release is not planned: it comes when
@@ -286,3 +316,4 @@ Kubeworks, ScriptBench. The mod id is `kjslab` since 2026-11-28 (was `kjseditor`
 | 2026-11-29 | 9.10 | Client side. Checked against the KubeJS jar first, since a dedicated server's dump has no client events: `KeyBindEvents.registry` is startup, `pressed/released/tick` and `ClientEvents.left/rightDebugInfo` are client, key names are GLFW's without the prefix (`KEY_G`, `MOUSE_BUTTON_4`), and the client player has `sendData`. **Own keys** (`forms/keybind.ts`, `KeyBindForm.svelte`): name, default key (letters, digits, F-keys, mouse 4/5 …) with Shift/Ctrl/Alt, works in game / in menus / always; writes the registration into `startup_scripts/keybinds.js` (wrapped in `if (Platform.isClientEnvironment())`, so a dedicated server skips it) and a listener into `client_scripts/keybinds.js` that sends each press to the server; one preview for both. Editing from a `register('x')` line updates that line. The rule builder got the trigger "a player presses an own key" (`NetworkEvents.dataReceived` with the key's name), so every rule action works with a key, no code. **F3 lines** (`DebugLinesForm.svelte`): left or right side, lines of text, read back. Both are in the client and startup "what to create" choices. Typings: when the dump lacks the client's own groups (`ClientEvents`, `KeyBindEvents`, i.e. on a dedicated server), startup and client scripts get them declared as untyped instead of red errors (new unit test, 70 green). Names / lang entries were already covered by the Translations view (8.7); item model properties are a per-frame callback and stay code. Checked live: key go_home (Shift+H, in game) created into both files, edited to J in place, rule with the key trigger inserted, Save & reload 0 errors; after a server restart the startup key file loads with 0 errors on the dedicated server and the typings declare the client groups for startup/client only; F3 lines inserted and read back. Not checked in a game client: pressing the key and the F3 lines. |
 | 2026-11-29 | 9.9/9.10 client check | In the dev client by the maintainer: own key J sends to the server and the rule answers (chat message, diamond), F3 line shows, advancement "Green and shiny" pops up on getting an emerald, Fire Edge II shows on a sword and sets mobs on fire. Logs agree; all scripts 0 errors. Test files removed again. |
 | 2026-11-29 | UX findings | The four open UX findings from the 8.1 click-through, done. **Recipe types:** the list shows the common types first (shaped, shapeless, smelting, blasting, smoking, campfire, stonecutting, smithing), then mod types; the other spellings of the same type (`minecraft:shaped`, `kubejs:shaped`, `minecraft:shapeless`, `kubejs:shapeless`, the abstract `minecraft:cooking`) are folded behind "other spellings (5)" with a "same as …" badge, and a search always finds them. **New events:** a form result that brings its own event goes after the top-level statement the cursor is in (never into the middle of another event), at the top level, with a blank line before and after; one helper for preview and insert, so both match. **Loot:** the simulator's runs are "Testläufe" / "test runs" (button "Simulieren", "Pro Testlauf"), "Würfe" is left for a pool's rolls; help texts say what one test run is. **Header:** labels never break inside a button; below 1400 px history, console, language and settings (and the user name) move into a ⋯ menu at the right end, and a very narrow window moves whole buttons to a second row. Found and fixed on the way: the loot form's own header broke its title and buttons over two lines. Checked in the browser at 1000, 1200 and 1500 px. |
+| 2026-11-29 | Phase 10 planned | Review with the maintainer: what KubeJS offers is mostly covered, gaps are textures, rule triggers/actions/counters, biome changes and small data types; the block view is complete but not beginner-friendly (raw method names, Java overloads); adding things needs folder knowledge. Phase 10 closes the gaps first (10.1–10.4), then plain-word blocks, a start page that grows into the hub, and a "My pack" overview. |
