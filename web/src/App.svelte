@@ -62,6 +62,8 @@
   import RuleForm, { type RuleFormRequest } from './lib/forms/RuleForm.svelte';
   import { ruleAt } from './lib/forms/rules';
   import SmallForm, { type SmallFormRequest } from './lib/forms/SmallForm.svelte';
+  import TierForm, { type TierFormRequest } from './lib/forms/TierForm.svelte';
+  import { readTier, TIER_EVENT, tiersIn, VANILLA_TIERS } from './lib/forms/tier';
   import { COMPOST_EVENT, readCompost, readReplace } from './lib/forms/small';
   import { readViewer, VIEWER_ACTIONS, VIEWER_EVENT, VIEWER_EVENTS, type ViewerAction } from './lib/forms/viewer';
   import { checkAgainstGame, forgetChecks } from './lib/checks';
@@ -831,6 +833,52 @@
     }
   }
 
+  let tierFormRequest = $state<TierFormRequest | null>(null);
+
+  /** The tool tier at the cursor in its form, or a new one (with its event if there is none). */
+  async function tierFormAtCursor(spot: { event: EventSpot | null; call: CallSpot | null }) {
+    if (!editor) return;
+    const model = editor.getModel();
+    const position = editor.getPosition();
+    if (!model || !position) return;
+    const receiver = spot.event?.receiver ?? 'event';
+    const read = spot.call ? readTier(spot.call, receiver, model.getValue()) : null;
+    if (spot.call && !read) status = { error: false, text: t('form.notReadable') };
+    const line = read && spot.call ? model.getPositionAt(spot.call.start).lineNumber : position.lineNumber;
+    const indent = read ? model.getLineContent(line).match(/^\s*/)![0] : indentAt(model, line);
+    const replace = read && spot.call ? { start: spot.call.start, end: spot.call.end } : null;
+    const code = await new Promise<string | null>((resolve) => {
+      tierFormRequest = {
+        call: read,
+        receiver,
+        indent,
+        wrap: !spot.event,
+        confirm: confirmFor(model, replace, line, indent),
+        resolve: (result) => {
+          tierFormRequest = null;
+          resolve(result);
+        },
+      };
+    });
+    if (code === null || model.isDisposed()) return;
+    placeCode(model, replace, line, indent, code);
+  }
+
+  /** Tool tiers for the tier dropdown of tools: Minecraft's and the ones the startup scripts add. */
+  async function knownTiers(): Promise<string[]> {
+    const names = new Set(VANILLA_TIERS);
+    for (const entry of entries) {
+      if (entry.dir || !/^startup_scripts\/.+\.js$/.test(entry.path)) continue;
+      try {
+        const text = openFiles.get(entry.path)?.model.getValue() ?? (await readFile(entry.path)).content;
+        for (const name of tiersIn(text)) names.add(name);
+      } catch {
+        // An unreadable file adds no tiers.
+      }
+    }
+    return [...names];
+  }
+
   /** The item or block under the cursor in the form, or a new one at the cursor. */
   async function builderFormAtCursor() {
     if (!editor || formKind !== 'builder' || showBlocks) return;
@@ -841,8 +889,11 @@
     const creativeSpot = spotAt(model.getValue(), offset, [CREATIVE_EVENT]);
     if (creativeSpot.event) return creativeFormAtCursor(creativeSpot);
     if (modifyAt(model.getValue(), offset).event) return modifyFormAtCursor(null);
+    const tierSpot = spotAt(model.getValue(), offset, [TIER_EVENT]);
+    if (tierSpot.event) return tierFormAtCursor(tierSpot);
     try {
       const catalog = await loadBuilderCatalog();
+      catalog.enums.set('net.minecraft.world.item.Tier', await knownTiers());
       const source = model.getValue();
       const spot = builderAt(source, offset);
       if (!spot.event && !spot.found) {
@@ -858,11 +909,13 @@
             { value: 'item', label: t('form.choose.modifyItem') },
             { value: 'block', label: t('form.choose.modifyBlock') },
             { value: 'creative', label: t('form.choose.creative') },
+            { value: 'tier', label: t('form.choose.tier') },
           ],
           onchoice: (value) => (chosen = value),
         });
         if (confirmed === null) return;
         if (chosen === 'creative') return creativeFormAtCursor({ event: null, call: null });
+        if (chosen === 'tier') return tierFormAtCursor({ event: null, call: null });
         if (chosen !== 'builder') return modifyFormAtCursor(chosen as ModifyKind);
       }
       const call = spot.found ? await readBuilderCall(catalog, spot.found.expression, source, spot.found.registry) : null;
@@ -1979,6 +2032,9 @@
 {/if}
 {#if modifyForm}
   <ModifyForm request={modifyForm.request} catalog={modifyForm.catalog} pick={pickFor} />
+{/if}
+{#if tierFormRequest}
+  <TierForm request={tierFormRequest} pick={pickFor} />
 {/if}
 {#if pickerOpen}
   <Picker

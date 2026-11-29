@@ -21,7 +21,7 @@
   import { t } from '../i18n.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import ValueField from '../recipes/ValueField.svelte';
-  import { isEmpty, type Value } from '../recipes/model';
+  import { emptyValue, type Value } from '../recipes/model';
   import { builderType, type BuilderCatalog } from './catalog';
   import { helpFor, labelFor } from '../help.svelte';
   import EffectNote from '../help/EffectNote.svelte';
@@ -29,7 +29,7 @@
   import HelpText from '../help/HelpText.svelte';
   import HelpToggle from '../help/HelpToggle.svelte';
   import FieldName from '../help/FieldName.svelte';
-  import { COMMON, emptyFieldValue, registryId, writeBuilder, type Field, type FieldValue } from './model';
+  import { COMMON, emptyFieldValue, isTouched, registryId, writeBuilder, type Field, type FieldValue } from './model';
 
   interface Props {
     request: BuilderFormRequest;
@@ -86,8 +86,9 @@
     const text = (f: Field) => `${f.name} ${labelFor([`label.prop.${f.name}`]) ?? ''}`.toLowerCase();
     return rest.filter((f) => words.every((w) => text(f).includes(w)) || isSetValue(values[f.name]));
   });
-  const isSetValue = (v: FieldValue | undefined) =>
-    !!v && (v.kind === 'flag' ? v.state !== '' : v.kind === 'choice' ? v.option !== '' : v.values.some((x) => !isEmpty(x)));
+  const isSetValue = isTouched;
+  /** Groups (food, fluid type) the user opened; a group with values is always open. */
+  let openGroups = $state<Record<string, boolean>>({});
 
   const written = $derived.by(() => {
     const call: BuilderCall = { registry, receiver: start?.receiver ?? request.receiver, id, type, values, extra };
@@ -119,8 +120,30 @@
   const typeHelp = $derived(type ? helpFor([`help.builder.type.${shortRegistry}.${typeName(type)}`]) : null);
 </script>
 
-{#snippet field(f: Field)}
+{#snippet field(f: Field, values: Record<string, FieldValue>)}
   {@const help = fieldHelp(f)}
+  {#if f.kind === 'sub' && values[f.name]?.kind === 'sub'}
+    {@const v = values[f.name] as { kind: 'sub'; values: Record<string, FieldValue>; extra: string[] }}
+    {@const open = openGroups[f.name] || isTouched(v)}
+    <div class="group">
+      <button type="button" class="quiet group-head" onclick={() => (openGroups[f.name] = !open)} aria-expanded={open}>
+        {open ? '▾' : '▸'} <FieldName friendly={labelFor([`label.prop.${f.name}`])} code={`${f.name}(${f.param} => …)`} />
+      </button>
+      <HelpButton entry={help} />
+      <HelpText entry={help} />
+      {#if open}
+        <div class="group-fields">
+          {#each f.fields as inner (inner.name)}{@render field(inner, v.values)}{/each}
+          {#if v.extra.length}
+            <div class="field">
+              <span class="label">{t('recipe.form.extra')}</span>
+              <code class="extra">{v.extra.join(' ')}</code>
+            </div>
+          {/if}
+        </div>
+      {/if}
+    </div>
+  {:else}
   <div class="field">
     <span class="label"><FieldName friendly={labelFor([`label.prop.${f.name}`])} code={f.kind === 'choice' ? '…SoundType()' : f.name} /> <HelpButton entry={help} /></span>
     {#if f.kind === 'flag' && values[f.name]?.kind === 'flag'}
@@ -140,19 +163,46 @@
         <option value="">{t('recipe.form.unset')}</option>
         {#each f.options as option (option)}<option value={option}>{choiceLabel(option)}</option>{/each}
       </select>
+    {:else if f.kind === 'map' && values[f.name]?.kind === 'map'}
+      {@const v = values[f.name] as { kind: 'map'; values: Record<string, Value> }}
+      <span class="params">
+        {#each f.keys as key (key)}
+          <span class="param">
+            <ValueField widget={f.widget} bind:value={v.values[key]} {pick} enums={catalog.enums} />
+            <span class="param-name">{labelFor([`label.key.${key}`]) ?? key}</span>
+          </span>
+        {/each}
+      </span>
+    {:else if f.kind === 'args' && values[f.name]?.kind === 'rows'}
+      {@const v = values[f.name] as { kind: 'rows'; rows: Value[][] }}
+      <span class="rows">
+        {#each v.rows as row, r (r)}
+          <span class="params">
+            {#each f.params as param, i (i)}
+              <span class="param" title={param.name}>
+                <ValueField widget={param.widget} bind:value={row[i]} {pick} enums={catalog.enums} />
+                {#if param.name}<span class="param-name">{labelFor([`label.param.${f.name}.${param.name}`, `label.param.${param.name}`]) ?? param.name}</span>{/if}
+              </span>
+            {/each}
+            <button type="button" class="quiet small" onclick={() => v.rows.splice(r, 1)} aria-label={t('recipe.form.remove')}>×</button>
+          </span>
+        {/each}
+        <button type="button" class="quiet small add" onclick={() => v.rows.push(f.params.map((p) => emptyValue(p.widget)))}>+ {t('recipe.form.add')}</button>
+      </span>
     {:else if f.kind === 'args' && values[f.name]?.kind === 'args'}
       {@const v = values[f.name] as { kind: 'args'; values: Value[] }}
       <span class="params">
         {#each f.params as param, i (i)}
           <span class="param" title={param.name}>
             <ValueField widget={param.widget} bind:value={v.values[i]} {pick} enums={catalog.enums} />
-            {#if f.params.length > 1 && param.name}<span class="param-name">{labelFor([`label.param.${param.name}`]) ?? param.name}</span>{/if}
+            {#if f.params.length > 1 && param.name}<span class="param-name">{labelFor([`label.param.${f.name}.${param.name}`, `label.param.${param.name}`]) ?? param.name}</span>{/if}
           </span>
         {/each}
       </span>
     {/if}
     <HelpText entry={help} />
   </div>
+  {/if}
 {/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -194,7 +244,7 @@
       {#if fields.length === 0}
         <p class="muted">{entry ? t('blocks.loading') : t('builder.form.unknownRegistry')}</p>
       {/if}
-      {#each common as f (f.name)}{@render field(f)}{/each}
+      {#each common as f (f.name)}{@render field(f, values)}{/each}
       {#if rest.length}
         <button type="button" class="quiet more" onclick={() => (moreOpen = !moreOpen)} aria-expanded={moreOpen}>
           {moreOpen ? '▾' : '▸'} {t('builder.form.more', { count: String(rest.length) })}
@@ -203,7 +253,7 @@
         {#if moreOpen}
           <input class="filter" bind:value={filter} placeholder={t('builder.form.filter')} spellcheck="false" />
         {/if}
-        {#each moreOpen ? restShown : rest.filter((f) => isSetValue(values[f.name])) as f (f.name)}{@render field(f)}{/each}
+        {#each moreOpen ? restShown : rest.filter((f) => isSetValue(values[f.name])) as f (f.name)}{@render field(f, values)}{/each}
       {/if}
       {#if extra.length}
         <div class="field">
@@ -224,6 +274,36 @@
 </div>
 
 <style>
+  .group {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px 6px;
+  }
+  .group-head {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 2px 4px;
+    text-align: left;
+  }
+  .group-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .rows .add {
+    align-self: flex-start;
+  }
+  .small {
+    padding: 2px 8px;
+  }
   .param-name {
     display: block;
     font-size: 11px;

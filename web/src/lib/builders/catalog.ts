@@ -3,7 +3,16 @@
 
 import { loadBuilders, loadClass, methodsOf, type BuilderRegistry } from '../wiki/data';
 import type { Node } from 'acorn';
-import { fieldsOf, readBuilder, registryId, type BuilderCall, type Field } from './model';
+import { fieldsOf, infoOf, readBuilder, registryId, type BuilderCall, type Field } from './model';
+
+/** Callbacks that receive a builder the form can show as a group of its own. */
+const SUB = /^java\.util\.function\.Consumer<(dev\.latvian\.mods\.kubejs\.(?:item\.FoodBuilder|fluid\.FluidTypeBuilder))>$/;
+/** Fields of a group in the order people fill them in; the rest after them, alphabetically. */
+const SUB_ORDER = ['nutrition', 'saturation', 'alwaysEdible', 'fastToEat', 'eatSeconds', 'effect', 'usingConvertsTo'];
+const rank = (name: string) => (SUB_ORDER.includes(name) ? SUB_ORDER.indexOf(name) : SUB_ORDER.length);
+
+/** The callback parameter's name as written: `food => food…`, `type => type…`. */
+const SUB_PARAMS: Record<string, string> = { food: 'food', type: 'type' };
 
 export interface BuilderCatalog {
   registries: BuilderRegistry[];
@@ -58,16 +67,31 @@ async function build(): Promise<BuilderCatalog> {
 
   async function fieldsOfClass(className: string): Promise<Field[]> {
     const { methods } = await methodsOf(className, false);
-    // Parameters of an enum type get a dropdown with its constants.
+    // Parameters of an enum type get a dropdown with its constants; the keys of a map too.
     const types = new Set<string>();
-    for (const list of methods.values()) for (const m of list) for (const p of m.params) if (/^[a-z][\w.]*\.[A-Z][\w$]*$/.test(p.type)) types.add(p.type);
+    for (const list of methods.values())
+      for (const m of list)
+        for (const p of m.params) for (const part of p.type.split(/[<>,\s]+/)) if (/^[a-z][\w.]*\.[A-Z][\w$]*$/.test(part)) types.add(part);
     await Promise.all(
       [...types].filter((name) => !enums.has(name)).map(async (name) => {
         const entry = await loadClass(name).catch(() => undefined);
         if (entry?.kind === 'enum') enums.set(name, entry.enumConstants.map((c) => c.toLowerCase()));
       }),
     );
-    return fieldsOf(methods, new Set(enums.keys()));
+    const fields = fieldsOf(methods, new Set(enums.keys()), enums);
+    // A callback that receives a builder of its own (`food(food => …)`) becomes a group of fields;
+    // it replaces a shorter overload of the same name (`food(4, 0.3)`).
+    for (const [name, overloads] of methods) {
+      const inner = overloads.map((m) => (m.params.length === 1 ? m.params[0].type.match(SUB) : null)).find(Boolean);
+      if (!inner) continue;
+      const sub = (await fieldsOfClass(inner[1])).sort((a, b) => rank(a.name) - rank(b.name));
+      if (sub.length === 0) continue;
+      const at = fields.findIndex((f) => f.name === name);
+      const field: Field = { kind: 'sub', name, param: SUB_PARAMS[name] ?? name, fields: sub, info: infoOf(overloads) };
+      if (at >= 0) fields[at] = field;
+      else fields.push(field);
+    }
+    return fields;
   }
 
   return {

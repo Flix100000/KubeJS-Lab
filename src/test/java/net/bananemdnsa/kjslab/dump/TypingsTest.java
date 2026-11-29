@@ -26,6 +26,13 @@ class TypingsTest {
         public void setId(String id) {
         }
 
+        public Filter getFilter() {
+            return null;
+        }
+
+        public void setFilter(Filter filter) {
+        }
+
         public List<Stack> split(int parts) {
             return List.of();
         }
@@ -145,6 +152,15 @@ class TypingsTest {
         String out = classes();
         assertTrue(out.contains("    id: string;\n"), out);
         assertEquals(1, out.split("\n    id: ", -1).length - 1, "one property for getter and setter");
+    }
+
+    @Test
+    void aWiderSetterGetsItsOwnAccessor() {
+        String out = classes();
+        String filter = "$J.net.bananemdnsa.kjslab.dump.TypingsTest$Filter";
+        // Reading gives a filter; writing also takes a plain function (or, for wrapped types, an id string).
+        assertTrue(out.contains("    get filter(): " + filter + ";"), out);
+        assertTrue(out.contains("    set filter(value: " + filter + " | ((arg0: $J.net.bananemdnsa.kjslab.dump.TypingsTest$Stack) => boolean));"), out);
     }
 
     @Test

@@ -129,7 +129,8 @@ export async function checkAgainstGame(text: string, scriptType: ScriptType | nu
     if (ns === 'kubejs') continue;
     if (DEFINING.test(text.slice(Math.max(0, m.index! - 40), m.index!))) continue;
     const id = `${ns}:${path}`;
-    if (hash ? k.tags.has(id) : k.ids.has(id)) continue;
+    // Some fields take a tag without the # (a tool tier's incorrectBlocksForDropsTag): known tags pass.
+    if (hash ? k.tags.has(id) : k.ids.has(id) || k.tags.has(id)) continue;
     // Paths with a slash are mostly textures, models and data files, which the dump does not list.
     if (!hash && path.includes('/') && !k.ids.has(id)) continue;
     const near = hash ? null : closest(id, k.common);

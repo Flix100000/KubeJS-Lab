@@ -177,8 +177,10 @@ public final class Typings {
                             + property(field.name()) + ": " + type + ";\n");
         }
         StringBuilder methods = new StringBuilder();
-        // getFoo() / setFoo(x) also work as .foo in Rhino; a getter's type wins over a setter's.
+        // getFoo() / setFoo(x) also work as .foo in Rhino. With both, reading gives the getter's type
+        // and writing takes the setter's (often wider: an id string for a ResourceLocation).
         Map<String, String> beanTypes = new LinkedHashMap<>();
+        Map<String, String> setterTypes = new LinkedHashMap<>();
         Set<String> fromGetter = new java.util.HashSet<>();
         for (ClassReflector.MethodEntry method : entry.methods()) {
             if (method.name().equals("constructor")) {
@@ -195,11 +197,17 @@ public final class Typings {
                     .append("(").append(params(method, scope)).append("): ").append(returns).append(";\n");
             String bean = method.property();
             String key = (method.isStatic() ? "static " : "") + bean;
-            if (bean == null || members.containsKey(key) || methodNames.contains(key) || fromGetter.contains(key)
+            if (bean == null || members.containsKey(key) || methodNames.contains(key)
                     || (entry.name().equals(RECIPES_EVENT) && bean.equals("recipes"))) {
                 continue;
             }
             boolean getter = method.params().isEmpty();
+            if (!getter) {
+                setterTypes.putIfAbsent(key, type(method.params().get(0).type(), scope, true));
+            }
+            if (fromGetter.contains(key)) {
+                continue;
+            }
             beanTypes.put(key, getter ? returns : type(method.params().get(0).type(), scope, true));
             if (getter) {
                 fromGetter.add(key);
@@ -209,7 +217,14 @@ public final class Typings {
         beanTypes.forEach((key, type) -> {
             boolean isStatic = key.startsWith("static ");
             String bean = isStatic ? key.substring("static ".length()) : key;
-            out.append("    ").append(isStatic ? "static " : "").append(property(bean)).append(": ").append(type).append(";\n");
+            String setter = setterTypes.get(key);
+            String prefix = "    " + (isStatic ? "static " : "");
+            if (fromGetter.contains(key) && setter != null && !setter.equals(type)) {
+                out.append(prefix).append("get ").append(property(bean)).append("(): ").append(type).append(";\n");
+                out.append(prefix).append("set ").append(property(bean)).append("(value: ").append(setter).append(");\n");
+            } else {
+                out.append(prefix).append(property(bean)).append(": ").append(type).append(";\n");
+            }
         });
         out.append(methods);
         out.append("  }\n");
