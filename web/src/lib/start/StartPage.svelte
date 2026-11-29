@@ -43,6 +43,7 @@
         { id: 'biome', icon: 'minecraft:oak_sapling', writes: 'data/x.json' },
         { id: 'blockDrops', icon: 'minecraft:iron_pickaxe', writes: 'server_scripts/x.js' },
         { id: 'entityDrops', icon: 'minecraft:bone', writes: 'server_scripts/x.js' },
+        { id: 'lootmod', icon: 'minecraft:chest_minecart', writes: 'data/x.json' },
         { id: 'spawn', icon: 'minecraft:zombie_head', writes: 'server_scripts/x.js' },
       ],
     },

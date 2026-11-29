@@ -77,6 +77,8 @@
   import PaintingForm, { type PaintingFormRequest } from './lib/data/PaintingForm.svelte';
   import SoundForm, { type SoundFormRequest } from './lib/data/SoundForm.svelte';
   import TrimForm, { type TrimFormRequest } from './lib/data/TrimForm.svelte';
+  import LootModForm, { type LootModFormRequest } from './lib/data/LootModForm.svelte';
+  import { extraTablePath, lootModIdOf, modifierPath, readLootMod } from './lib/data/lootmod';
   import { readTrim, trimIdOf, trimPath } from './lib/data/trim';
   import { langPath, paintingIdOf, paintingPath, PLACEABLE_PATH, readPainting } from './lib/data/painting';
   import { DISC_SCRIPT, readSound, songIdOf, songPath, soundsJsonPath } from './lib/data/sound';
@@ -1050,6 +1052,7 @@
   let paintingForm = $state<PaintingFormRequest | null>(null);
   let soundForm = $state<SoundFormRequest | null>(null);
   let trimForm = $state<TrimFormRequest | null>(null);
+  let lootModForm = $state<LootModFormRequest | null>(null);
 
   /** A file's text (the open, maybe unsaved one first), or null if there is none. */
   async function readText(path: string): Promise<string | null> {
@@ -1084,6 +1087,8 @@
       if (song) return await openSoundForm(song);
       const trim = trimIdOf(path);
       if (trim) return await openTrimForm(trim);
+      const lootMod = lootModIdOf(path);
+      if (lootMod) return await openLootModForm(lootMod);
       const adv = advancementIdOf(path);
       if (adv) return await openAdvancementForm(adv);
       const ench = enchantmentIdOf(path);
@@ -1105,6 +1110,7 @@
           { value: 'painting', label: t('data.choose.painting') },
           { value: 'sound', label: t('data.choose.sound') },
           { value: 'trim', label: t('data.choose.trim') },
+          { value: 'lootmod', label: t('data.choose.lootmod') },
         ],
         onchoice: (value) => (chosen = value),
       });
@@ -1116,6 +1122,7 @@
       if (chosen === 'painting') return await openPaintingForm(null);
       if (chosen === 'sound') return await openSoundForm(null);
       if (chosen === 'trim') return await openTrimForm(null);
+      if (chosen === 'lootmod') return await openLootModForm(null);
       return await openDamageTypeForm(null);
     } catch (error) {
       showError(error);
@@ -1155,6 +1162,11 @@
       ? readSound(id, { sounds: await readText(soundsJsonPath(id.split(':')[0])), song: await readText(songPath(id)), script: await readText(DISC_SCRIPT) })
       : null;
     soundForm = { sound, readText, save: writeFilesTogether, close: () => (soundForm = null) };
+  }
+
+  async function openLootModForm(id: string | null) {
+    const mod = id ? readLootMod(id, await readText(modifierPath(id)), await readText(extraTablePath(id))) : null;
+    lootModForm = { mod, readText, save: writeFilesTogether, close: () => (lootModForm = null) };
   }
 
   async function openTrimForm(id: string | null) {
@@ -1361,6 +1373,8 @@
           return await openSoundForm(null);
         case 'trim':
           return await openTrimForm(null);
+        case 'lootmod':
+          return await openLootModForm(null);
       }
     } catch (error) {
       showError(error);
@@ -2530,6 +2544,9 @@
 {/if}
 {#if trimForm}
   <TrimForm request={trimForm} pick={pickFor} />
+{/if}
+{#if lootModForm}
+  <LootModForm request={lootModForm} pick={pickFor} />
 {/if}
 {#if keyBindForm}
   <KeyBindForm request={keyBindForm} />
