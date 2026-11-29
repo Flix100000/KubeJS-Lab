@@ -155,13 +155,18 @@ public final class EditorApi {
             }
             case "GET /api/asset" -> {
                 requireRead(caller);
-                byte[] picture = files.readAsset(request.query("path"));
-                return new ApiResponse(200, "image/png", Map.of("Cache-Control", "no-store"), picture);
+                String path = request.query("path");
+                byte[] asset = files.readAsset(path);
+                String type = path.toLowerCase(java.util.Locale.ROOT).endsWith(".ogg") ? "audio/ogg" : "image/png";
+                return new ApiResponse(200, type, Map.of("Cache-Control", "no-store"), asset);
             }
             case "PUT /api/asset" -> {
                 String file = request.query("path");
                 requireWrite(caller, file);
-                String hash = files.writeAsset(file, body(request));
+                if (request.body().length > KubeJsFiles.MAX_ASSET_BYTES) {
+                    throw new HttpError(413, "File too large");
+                }
+                String hash = files.writeAsset(file, request.body());
                 log(caller, "write", file);
                 return new ApiResponse(204, null, Map.of(HASH_HEADER, hash), new byte[0]);
             }

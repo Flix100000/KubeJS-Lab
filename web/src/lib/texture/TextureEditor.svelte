@@ -3,6 +3,8 @@
   export interface TextureRequest {
     /** The file below kubejs/, e.g. `assets/kubejs/textures/item/ruby.png`. */
     path: string;
+    /** Size of a new, empty picture, e.g. 32×16 for a painting two blocks wide; 16×16 if not given. */
+    blankSize?: [number, number];
     /** Resolves true once a picture was saved. */
     resolve: (saved: boolean) => void;
   }
@@ -28,7 +30,9 @@
   /** Default Minecraft-ish colours for an empty picture. */
   const BASE_COLORS = ['#000000', '#3f3f3f', '#7f7f7f', '#bfbfbf', '#ffffff', '#7f3300', '#c64b2b', '#e8a33c', '#f6e05e', '#5aa02c', '#2e7d32', '#3fa7d6', '#2e4fa3', '#7b3fa0', '#d65db1'];
 
-  let picture = $state<Picture>(blank(16, 16));
+  // svelte-ignore state_referenced_locally
+  const [startWidth, startHeight] = request.blankSize ?? [16, 16];
+  let picture = $state<Picture>(blank(startWidth, startHeight));
   let tool = $state<Tool>('pen');
   let color = $state('#c64b2b');
   let mirror = $state(false);
@@ -194,9 +198,9 @@
   }
   const up = () => ((painting = false), (last = null));
 
-  function newPicture(size: number) {
+  function newPicture(width: number, height = width) {
     if (dirty && !confirm(t('texture.discard'))) return;
-    replace(blank(size, size));
+    replace(blank(width, height));
   }
   function scaleTo(size: number) {
     replace(resize(picture, size, Math.round((picture.height / picture.width) * size)));
@@ -280,6 +284,9 @@
 
     <div class="toolbar">
       <span class="group">
+        {#if startWidth !== startHeight}
+          <button type="button" class="quiet" onclick={() => newPicture(startWidth, startHeight)} title={t('texture.newHint')}>{t('texture.newSized', { width: String(startWidth), height: String(startHeight) })}</button>
+        {/if}
         {#each SIZES as size (size)}
           <button type="button" class="quiet" onclick={() => newPicture(size)} title={t('texture.newHint')}>{t('texture.new', { size: String(size) })}</button>
         {/each}

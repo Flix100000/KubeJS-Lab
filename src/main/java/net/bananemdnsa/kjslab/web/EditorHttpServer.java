@@ -153,8 +153,10 @@ public final class EditorHttpServer {
             try {
                 checkHost(exchange);
                 Identity who = identify(exchange);
-                byte[] body = exchange.getRequestBody().readNBytes(KubeJsFiles.MAX_FILE_BYTES + 1);
-                if (body.length > KubeJsFiles.MAX_FILE_BYTES) {
+                // Sounds and pictures may be larger than a script; everything else keeps the file limit.
+                int limit = exchange.getRequestURI().getPath().equals("/api/asset") ? KubeJsFiles.MAX_ASSET_BYTES : KubeJsFiles.MAX_FILE_BYTES;
+                byte[] body = exchange.getRequestBody().readNBytes(limit + 1);
+                if (body.length > limit) {
                     throw new HttpError(413, "File too large");
                 }
                 String rawQuery = exchange.getRequestURI().getRawQuery();

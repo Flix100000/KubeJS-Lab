@@ -130,6 +130,15 @@ class KubeJsFilesTest {
     }
 
     @Test
+    void soundsUnderAssetsMustBeOgg() throws IOException {
+        byte[] ogg = "OggS-and-the-rest".getBytes(StandardCharsets.UTF_8);
+        files.writeAsset("assets/kubejs/sounds/song.ogg", ogg);
+        assertArrayEquals(ogg, files.readAsset("assets/kubejs/sounds/song.ogg"));
+        assertEquals(400, status(() -> files.writeAsset("assets/kubejs/sounds/bad.ogg", "RIFFwave".getBytes(StandardCharsets.UTF_8))));
+        assertEquals(415, status(() -> files.writeAsset("assets/kubejs/sounds/song.mp3", ogg)));
+    }
+
+    @Test
     void createNeverOverwrites() throws IOException {
         files.write("a.js", "keep".getBytes(StandardCharsets.UTF_8));
         assertEquals(409, status(() -> files.createFile("a.js")));

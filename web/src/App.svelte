@@ -71,6 +71,10 @@
   import DamageTypeForm, { type DamageTypeFormRequest } from './lib/data/DamageTypeForm.svelte';
   import { oreIdOf, orePaths, readOre } from './lib/data/ore';
   import BiomeForm, { type BiomeFormRequest } from './lib/data/BiomeForm.svelte';
+  import PaintingForm, { type PaintingFormRequest } from './lib/data/PaintingForm.svelte';
+  import SoundForm, { type SoundFormRequest } from './lib/data/SoundForm.svelte';
+  import { langPath, paintingIdOf, paintingPath, PLACEABLE_PATH, readPainting } from './lib/data/painting';
+  import { DISC_SCRIPT, readSound, songIdOf, songPath, soundsJsonPath } from './lib/data/sound';
   import { biomeChangeIdOf, biomeChangeKind, biomeChangePath, readBiomeChange } from './lib/data/biome';
   import { advancementIdOf, advancementPath, readAdvancement } from './lib/data/advancement';
   import { damageTypeIdOf, damageTypePath, enchantmentIdOf, enchantmentPath, FOUND_IN, foundInPath, readDamageType, readEnchantment, type FoundIn } from './lib/data/enchantment';
@@ -1035,6 +1039,13 @@
   let enchantmentForm = $state<EnchantmentFormRequest | null>(null);
   let damageTypeForm = $state<DamageTypeFormRequest | null>(null);
   let biomeForm = $state<BiomeFormRequest | null>(null);
+  let paintingForm = $state<PaintingFormRequest | null>(null);
+  let soundForm = $state<SoundFormRequest | null>(null);
+
+  /** A file's text (the open, maybe unsaved one first), or null if there is none. */
+  async function readText(path: string): Promise<string | null> {
+    return openFiles.get(path)?.model.getValue() ?? (entries.some((e) => e.path === path) ? (await readFile(path)).content : null);
+  }
 
   /** A data file as JSON, or null if there is none (or it is not JSON). */
   async function readJson(path: string): Promise<Record<string, unknown> | null> {
@@ -1058,6 +1069,10 @@
       if (biome && biomeChangeKind(await readJson(path))) return await openBiomeForm(biome);
       const ore = oreIdOf(path);
       if (ore) return await openOreForm(ore);
+      const painting = paintingIdOf(path);
+      if (painting) return await openPaintingForm(painting);
+      const song = songIdOf(path);
+      if (song) return await openSoundForm(song);
       const adv = advancementIdOf(path);
       if (adv) return await openAdvancementForm(adv);
       const ench = enchantmentIdOf(path);
@@ -1076,6 +1091,8 @@
           { value: 'enchantment', label: t('data.choose.enchantment') },
           { value: 'damage', label: t('data.choose.damage') },
           { value: 'biome', label: t('data.choose.biome') },
+          { value: 'painting', label: t('data.choose.painting') },
+          { value: 'sound', label: t('data.choose.sound') },
         ],
         onchoice: (value) => (chosen = value),
       });
@@ -1084,6 +1101,8 @@
       if (chosen === 'advancement') return await openAdvancementForm(null);
       if (chosen === 'enchantment') return await openEnchantmentForm(null);
       if (chosen === 'biome') return await openBiomeForm(null);
+      if (chosen === 'painting') return await openPaintingForm(null);
+      if (chosen === 'sound') return await openSoundForm(null);
       return await openDamageTypeForm(null);
     } catch (error) {
       showError(error);
@@ -1111,6 +1130,18 @@
     for (const tag of FOUND_IN) tags[tag] = await readJson(foundInPath(tag));
     const values = Object.fromEntries(FOUND_IN.map((tag) => [tag, ((tags[tag]?.values as unknown[]) ?? []).filter((v): v is string => typeof v === 'string')])) as Record<FoundIn, string[]>;
     enchantmentForm = { read: id ? readEnchantment(id, before, values) : null, before, tags, save: writeFilesTogether, close: () => (enchantmentForm = null) };
+  }
+
+  async function openPaintingForm(id: string | null) {
+    const painting = id ? readPainting(id, await readText(paintingPath(id)), await readText(PLACEABLE_PATH), await readText(langPath(id.split(':')[0]))) : null;
+    paintingForm = { painting, readText, save: writeFilesTogether, close: () => (paintingForm = null) };
+  }
+
+  async function openSoundForm(id: string | null) {
+    const sound = id
+      ? readSound(id, { sounds: await readText(soundsJsonPath(id.split(':')[0])), song: await readText(songPath(id)), script: await readText(DISC_SCRIPT) })
+      : null;
+    soundForm = { sound, readText, save: writeFilesTogether, close: () => (soundForm = null) };
   }
 
   async function openBiomeForm(id: string | null) {
@@ -2330,6 +2361,12 @@
 {/if}
 {#if biomeForm}
   <BiomeForm request={biomeForm} pick={pickFor} />
+{/if}
+{#if paintingForm}
+  <PaintingForm request={paintingForm} pick={pickFor} />
+{/if}
+{#if soundForm}
+  <SoundForm request={soundForm} />
 {/if}
 {#if keyBindForm}
   <KeyBindForm request={keyBindForm} />

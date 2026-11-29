@@ -36,11 +36,13 @@ import java.util.stream.Stream;
  */
 public final class KubeJsFiles {
     public static final int MAX_FILE_BYTES = 2 * 1024 * 1024;
+    /** Pictures and sounds under assets/: a music disc's song is often a few megabytes. */
+    public static final int MAX_ASSET_BYTES = 8 * 1024 * 1024;
     private static final int MAX_ENTRIES = 10_000;
     // Text files only: the editor has nothing useful to show for a texture or a sound.
     private static final Set<String> EDITABLE = Set.of("js", "json", "txt", "md");
-    // Pictures under assets/, read and written as bytes by the texture editor.
-    private static final Set<String> ASSETS = Set.of("png");
+    // Pictures and sounds under assets/, read and written as bytes (texture editor, sound form).
+    private static final Set<String> ASSETS = Set.of("png", "ogg");
     /** Largest texture side; 1024 leaves room for animated strips of 16 px frames, too. */
     static final int MAX_TEXTURE_SIDE = 1024;
     private static final Pattern TRASH_ID = Pattern.compile("\\d{8}-\\d{6}-\\d{3}(-\\d+)?");
@@ -168,13 +170,13 @@ public final class KubeJsFiles {
         return writeResolved(resolveFile(relative), relative, content, expected);
     }
 
-    /** The bytes of a picture under assets/. */
+    /** The bytes of a picture or sound under assets/. */
     public byte[] readAsset(String relative) throws IOException {
         Path file = resolveAsset(relative);
         if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
             throw new HttpError(404, "No such file: " + relative);
         }
-        if (Files.size(file) > MAX_FILE_BYTES) {
+        if (Files.size(file) > MAX_ASSET_BYTES) {
             throw new HttpError(413, "File too large: " + relative);
         }
         return Files.readAllBytes(file);
@@ -187,11 +189,28 @@ public final class KubeJsFiles {
      */
     public synchronized String writeAsset(String relative, byte[] content) throws IOException {
         Path file = resolveAsset(relative);
-        checkPicture(content);
+        if (file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".ogg")) {
+            checkSound(content);
+        } else {
+            checkPicture(content);
+        }
         return writeResolved(file, relative, content, null);
     }
 
+    /** Minecraft plays Ogg Vorbis only; an Ogg file starts with "OggS". */
+    static void checkSound(byte[] content) {
+        if (content.length > MAX_ASSET_BYTES) {
+            throw new HttpError(413, "Sound too large");
+        }
+        if (content.length < 4 || content[0] != 'O' || content[1] != 'g' || content[2] != 'g' || content[3] != 'S') {
+            throw new HttpError(400, "Not an Ogg sound");
+        }
+    }
+
     static void checkPicture(byte[] content) throws IOException {
+        if (content.length > MAX_FILE_BYTES) {
+            throw new HttpError(413, "Picture too large");
+        }
         BufferedImage image;
         try {
             image = ImageIO.read(new ByteArrayInputStream(content));
@@ -521,7 +540,7 @@ public final class KubeJsFiles {
         }
     }
 
-    /** A picture the texture editor can open: a PNG somewhere below kubejs/assets/. */
+    /** A picture or sound the editor can open: a PNG or OGG somewhere below kubejs/assets/. */
     private Path resolveAsset(String relative) throws IOException {
         Path path = resolve(relative);
         String name = path.getFileName().toString();
@@ -529,7 +548,7 @@ public final class KubeJsFiles {
         Path inside = root.relativize(path);
         if (dot < 0 || !ASSETS.contains(name.substring(dot + 1).toLowerCase(Locale.ROOT))
                 || inside.getNameCount() < 2 || !inside.getName(0).toString().equalsIgnoreCase("assets")) {
-            throw new HttpError(415, "Not a picture under assets/: " + relative);
+            throw new HttpError(415, "Not a picture or sound under assets/: " + relative);
         }
         return path;
     }

@@ -26,7 +26,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class ServerTunnel {
     /** A file of 2 MiB plus the request around it. */
-    private static final int MAX_REQUEST_BYTES = 3 * 1024 * 1024;
+    /** Room for the largest asset upload plus the request around it. */
+    private static final int MAX_REQUEST_BYTES = net.bananemdnsa.kjslab.web.KubeJsFiles.MAX_ASSET_BYTES + 1024 * 1024;
     private static final int MAX_UNFINISHED_PER_PLAYER = 16;
     private static final int MAX_RUNNING_PER_PLAYER = 8;
 

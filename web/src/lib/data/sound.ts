@@ -1,0 +1,110 @@
+// "New sound": an Ogg file as a sound the game knows, and optionally a music disc that plays it.
+//
+//   assets/<ns>/sounds/<name>.ogg               the sound (uploaded)
+//   assets/<ns>/sounds.json                     makes <ns>:<name> a sound (/playsound, rules)
+//   data/<ns>/jukebox_song/<name>.json          the song a disc plays (title, length)
+//   startup_scripts/music_discs.js              the disc item (`jukeboxPlayable`)
+//
+// The song names the sound directly ({ sound_id }), so no sound event has to be registered.
+
+type Json = Record<string, unknown>;
+
+export interface Sound {
+  id: string;
+  /** Long sounds (music) are streamed instead of loaded whole. */
+  music: boolean;
+  disc: boolean;
+  /** What a jukebox shows, e.g. "Artist - Title". */
+  title: string;
+  seconds: number;
+  /** Redstone signal of a comparator next to the jukebox, 1–15. */
+  comparator: number;
+  /** The vanilla disc picture the new disc uses. */
+  look: string;
+}
+
+export const DISC_SCRIPT = 'startup_scripts/music_discs.js';
+/** Vanilla discs whose picture a new disc can borrow. */
+export const DISC_LOOKS = ['13', 'cat', 'blocks', 'chirp', 'far', 'mall', 'mellohi', 'stal', 'strad', 'ward', '11', 'wait', 'otherside', 'pigstep', '5', 'relic', 'creator', 'precipice'];
+
+const split = (id: string) => (id.includes(':') ? id.split(':', 2) : ['kubejs', id]);
+export const soundsJsonPath = (namespace: string) => `assets/${namespace}/sounds.json`;
+export const oggPath = (id: string) => `assets/${split(id)[0]}/sounds/${split(id)[1]}.ogg`;
+export const songPath = (id: string) => `data/${split(id)[0]}/jukebox_song/${split(id)[1]}.json`;
+/** The disc item: `kubejs:x_disc` is created as `x_disc`, other namespaces keep theirs. */
+export const discId = (id: string) => (split(id)[0] === 'kubejs' ? `${split(id)[1]}_disc` : `${id}_disc`);
+
+export function songIdOf(path: string): string | null {
+  const m = path.match(/^data\/([^/]+)\/jukebox_song\/(.+)\.json$/);
+  return m ? `${m[1]}:${m[2]}` : null;
+}
+
+export const validSoundId = (id: string) => /^[a-z0-9_.-]+:[a-z0-9_.-]+$/.test(id);
+
+export const newSound = (): Sound => ({ id: 'kubejs:', music: true, disc: true, title: '', seconds: 0, comparator: 15, look: '13' });
+
+const parse = (text: string | null): Json | null => {
+  if (!text?.trim()) return null;
+  try {
+    const v = JSON.parse(text);
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : null;
+  } catch {
+    return null;
+  }
+};
+const obj = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : {});
+
+export function readSound(id: string, before: { sounds: string | null; song: string | null; script: string | null }): Sound {
+  const s = { ...newSound(), id };
+  const entry = obj(parse(before.sounds)?.[split(id)[1]]);
+  const first = Array.isArray(entry.sounds) ? entry.sounds[0] : undefined;
+  s.music = typeof first === 'object' && first !== null ? (first as Json).stream === true : !Object.keys(entry).length;
+  const song = parse(before.song);
+  s.disc = !!song;
+  if (song) {
+    const description = obj(song.description);
+    s.title = typeof description.text === 'string' ? description.text : '';
+    if (typeof song.length_in_seconds === 'number') s.seconds = song.length_in_seconds;
+    if (typeof song.comparator_output === 'number') s.comparator = song.comparator_output;
+  }
+  const look = before.script?.match(new RegExp(`\\.create\\('${escape(discId(id))}'\\).*?\\.texture\\('minecraft:item/music_disc_([a-z0-9_]+)'\\)`));
+  if (look) s.look = look[1];
+  return s;
+}
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const text = (j: unknown) => `${JSON.stringify(j, null, 2)}\n`;
+const quote = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+
+/** The disc as one line of a startup script. */
+export function discLine(s: Sound): string {
+  return `event.create(${quote(discId(s.id))}).jukeboxPlayable(${quote(s.id)}).maxStackSize(1).rarity('rare').texture(${quote(`minecraft:item/music_disc_${s.look}`)}).displayName('Music Disc')`;
+}
+
+/** The startup script with the disc: its line replaced if it is there, else a new block at the end. */
+export function withDisc(script: string | null, s: Sound): string {
+  const line = discLine(s);
+  const existing = new RegExp(`^([ \\t]*)event\\.create\\('${escape(discId(s.id))}'\\).*$`, 'm');
+  if (script && existing.test(script)) return script.replace(existing, (_m, indent: string) => indent + line);
+  const block = `StartupEvents.registry('item', event => {\n  ${line}\n})\n`;
+  return script?.trim() ? `${script.replace(/\s*$/, '')}\n\n${block}` : block;
+}
+
+/** The text files to write (the sound itself is uploaded on its own). */
+export function writeSound(s: Sound, before: { sounds: string | null; song: string | null; script: string | null }): { path: string; content: string }[] {
+  const [ns, name] = split(s.id);
+  const sounds = { ...(parse(before.sounds) ?? {}) };
+  sounds[name] = { ...obj(sounds[name]), sounds: [{ name: s.id, stream: s.music }] };
+  const files = [{ path: soundsJsonPath(ns), content: text(sounds) }];
+  if (s.disc) {
+    const song = {
+      ...(parse(before.song) ?? {}),
+      sound_event: { sound_id: s.id },
+      description: { text: s.title.trim() || name },
+      length_in_seconds: Math.max(1, Math.round(Number(s.seconds) * 10) / 10 || 1),
+      comparator_output: Math.max(0, Math.min(15, Math.round(Number(s.comparator)) || 0)),
+    };
+    files.push({ path: songPath(s.id), content: text(song) }, { path: DISC_SCRIPT, content: withDisc(before.script, s) });
+  }
+  return files;
+}
