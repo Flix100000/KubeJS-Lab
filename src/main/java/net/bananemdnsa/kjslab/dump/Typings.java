@@ -23,6 +23,8 @@ public final class Typings {
     private static final String ID_ALIASES = "type $ItemId = string;\ntype $BlockId = string;\ntype $FluidId = string;\n"
             + "type $EntityId = string;\ntype $Id = string;";
     private static final String RECIPES_EVENT = "dev.latvian.mods.kubejs.recipe.RecipesKubeEvent";
+    /** Event groups KubeJS registers only in the game client. */
+    private static final List<String> CLIENT_ONLY_GROUPS = List.of("ClientEvents", "KeyBindEvents");
     private static final String RECIPE_FUNCTION = "dev.latvian.mods.kubejs.recipe.RecipeTypeFunction";
     private static final String KUBE_RECIPE = "dev.latvian.mods.kubejs.recipe.KubeRecipe";
     /**
@@ -135,6 +137,17 @@ public final class Typings {
         }
         for (GameDump.GroupEntry group : events.groups()) {
             writeGroup(out, group, scriptType);
+        }
+        // A dedicated server never loads the game client's own event groups, so its dump lacks them;
+        // startup and client scripts written for players still use them. Untyped beats "not found".
+        if (!"server".equals(scriptType)) {
+            for (String name : CLIENT_ONLY_GROUPS) {
+                boolean known = events.groups().stream().anyMatch(g -> g.name().equals(name))
+                        || bindings.stream().anyMatch(b -> b.name().equals(name));
+                if (!known) {
+                    out.append("declare const ").append(name).append(": any;\n");
+                }
+            }
         }
         return out.toString();
     }

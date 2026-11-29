@@ -164,6 +164,15 @@ class TypingsTest {
     }
 
     @Test
+    void clientOnlyGroupsMissingOnAServerStayUsable() {
+        String startup = generate("startup", List.of(), new GameDump.Events(List.of()), Set.of());
+        assertTrue(startup.contains("declare const KeyBindEvents: any;"), startup);
+        assertTrue(startup.contains("declare const ClientEvents: any;"), startup);
+        String server = generate("server", List.of(), new GameDump.Events(List.of()), Set.of());
+        assertFalse(server.contains("KeyBindEvents"), server);
+    }
+
+    @Test
     void wrappedTypesAcceptPlainValuesAsParameters() {
         String out = classes();
         assertTrue(out.contains("$Wrap<$J.net.bananemdnsa.kjslab.dump.TypingsTest$Stack>"), out);

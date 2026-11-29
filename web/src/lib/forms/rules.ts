@@ -9,7 +9,7 @@ export interface Trigger {
   /** Event, e.g. BlockEvents.rightClicked. */
   event: string;
   /** What the target names: a block, item, mob, advancement; null = no target. */
-  target: 'block' | 'item' | 'entity' | 'advancement' | 'command' | 'stage' | null;
+  target: 'block' | 'item' | 'entity' | 'advancement' | 'command' | 'stage' | 'key' | null;
   /** How to reach the player from the event. */
   player: string;
   /** Whether `event.cancel()` stops what happened. */
@@ -36,6 +36,8 @@ export const TRIGGERS: Record<string, Trigger> = {
   publicCommand: { event: 'ServerEvents.basicPublicCommand', target: 'command', player: 'event.player', cancellable: false },
   stageAdded: { event: 'PlayerEvents.stageAdded', target: 'stage', player: 'event.player', cancellable: false },
   stageRemoved: { event: 'PlayerEvents.stageRemoved', target: 'stage', player: 'event.player', cancellable: false },
+  // A key from the key bind form: its client script sends each press to the server under the key's name.
+  keyPressed: { event: 'NetworkEvents.dataReceived', target: 'key', player: 'event.player', cancellable: false },
 };
 export type TriggerId = keyof typeof TRIGGERS;
 
@@ -169,8 +171,8 @@ export function writeRule(rule: RuleCall): { code: string; missing: boolean } {
   if (actions.some((l) => l.includes('fill('))) lines.push(FILL);
   lines.push(...actions, ...rule.extra);
   const head = trigger.target && rule.target.trim() ? `${trigger.event}(${quote(rule.target.trim())}, event => {` : `${trigger.event}(event => {`;
-  // An own command needs its name.
-  const unnamed = trigger.target === 'command' && !rule.target.trim();
+  // An own command or key needs its name.
+  const unnamed = (trigger.target === 'command' || trigger.target === 'key') && !rule.target.trim();
   return { code: `${head}\n${lines.map((l) => `  ${l}`).join('\n')}\n})`, missing: actions.length === 0 || unnamed };
 }
 

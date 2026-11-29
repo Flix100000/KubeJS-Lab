@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { parse as acornParse } from 'acorn';
   import { installFocusNewRow } from './lib/focusNewRow';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import {
@@ -71,6 +72,9 @@
   import { advancementIdOf, advancementPath, readAdvancement } from './lib/data/advancement';
   import { damageTypeIdOf, damageTypePath, enchantmentIdOf, enchantmentPath, FOUND_IN, foundInPath, readDamageType, readEnchantment, type FoundIn } from './lib/data/enchantment';
   import { readTier, TIER_EVENT, tiersIn, VANILLA_TIERS } from './lib/forms/tier';
+  import KeyBindForm, { type KeyBindFormRequest } from './lib/forms/KeyBindForm.svelte';
+  import DebugLinesForm, { type DebugLinesFormRequest } from './lib/forms/DebugLinesForm.svelte';
+  import { CLIENT_KEYS, DEBUG_EVENTS, KEYBIND_EVENT, readDebugLines, readKeyBind, STARTUP_KEYS, withPressedListener, withRegistration, type KeyBind } from './lib/forms/keybind';
   import { COMPOST_EVENT, readCompost, readReplace } from './lib/forms/small';
   import { readViewer, VIEWER_ACTIONS, VIEWER_EVENT, VIEWER_EVENTS, type ViewerAction } from './lib/forms/viewer';
   import { checkAgainstGame, forgetChecks } from './lib/checks';
@@ -909,6 +913,80 @@
     placeCode(model, replace, line, indent, code);
   }
 
+  let keyBindForm = $state<KeyBindFormRequest | null>(null);
+  let debugLinesForm = $state<DebugLinesFormRequest | null>(null);
+
+  /** A script's text: the open model if there is one, else the file, else nothing. */
+  async function scriptText(path: string): Promise<string> {
+    return openFiles.get(path)?.model.getValue() ?? (entries.some((e) => e.path === path) ? (await readFile(path)).content : '');
+  }
+
+  /**
+   * The key bind form. `at` is the startup script and line a `register('x')` was read from; a new
+   * key goes into startup_scripts/keybinds.js, its press listener into client_scripts/keybinds.js.
+   */
+  function openKeyBindForm(key: KeyBind | null, at: { path: string } | null) {
+    keyBindForm = {
+      key,
+      save: async (k) => {
+        const startupPath = at?.path ?? STARTUP_KEYS;
+        const files = [{ path: startupPath, content: withRegistration(await scriptText(startupPath), k) }];
+        if (!key && k.sendToServer) {
+          const before = await scriptText(CLIENT_KEYS);
+          const after = withPressedListener(before, k.id);
+          if (after !== before) files.push({ path: CLIENT_KEYS, content: after });
+        }
+        return writeFilesTogether(files);
+      },
+      close: () => (keyBindForm = null),
+    };
+  }
+
+  /** The key `register('x')` on the cursor line in a startup script, or a new key. */
+  function keyBindFormAtCursor() {
+    const model = editor?.getModel();
+    const position = editor?.getPosition();
+    const read = model && position ? readKeyBind(model.getLineContent(position.lineNumber)) : null;
+    openKeyBindForm(read, read && current ? { path: current } : null);
+  }
+
+  /** F3 lines in a client script: the event at the cursor, or a new one. */
+  async function debugLinesFormAtCursor(spot: { event: EventSpot | null }) {
+    if (!editor) return;
+    const model = editor.getModel();
+    const position = editor.getPosition();
+    if (!model || !position) return;
+    const found = spot.event ? statementAt(model.getValue(), model.getOffsetAt(position)) : null;
+    const read = found ? readDebugLines(model.getValue().slice(found.start, found.end)) : null;
+    if (found && !read) status = { error: false, text: t('form.notReadable') };
+    const line = read && found ? model.getPositionAt(found.start).lineNumber : position.lineNumber;
+    const indent = read ? '' : indentAt(model, line);
+    const replace = read && found ? found : null;
+    const code = await new Promise<string | null>((resolve) => {
+      debugLinesForm = {
+        lines: read,
+        confirm: confirmFor(model, replace, line, indent),
+        resolve: (result) => {
+          debugLinesForm = null;
+          resolve(result);
+        },
+      };
+    });
+    if (code === null || model.isDisposed()) return;
+    placeCode(model, replace, line, indent, code);
+  }
+
+  /** The top-level statement around an offset, with its offsets. */
+  function statementAt(source: string, offset: number): { start: number; end: number } | null {
+    try {
+      const program = acornParse(source, { ecmaVersion: 'latest', sourceType: 'script', allowReturnOutsideFunction: true });
+      const s = (program.body as { start: number; end: number }[]).find((st) => offset >= st.start && offset <= st.end);
+      return s ? { start: s.start, end: s.end } : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** Tool tiers for the tier dropdown of tools: Minecraft's and the ones the startup scripts add. */
   async function knownTiers(): Promise<string[]> {
     const names = new Set(VANILLA_TIERS);
@@ -1017,6 +1095,8 @@
     if (modifyAt(model.getValue(), offset).event) return modifyFormAtCursor(null);
     const tierSpot = spotAt(model.getValue(), offset, [TIER_EVENT]);
     if (tierSpot.event) return tierFormAtCursor(tierSpot);
+    // A key's register('x') line, also inside the `if (Platform.isClientEnvironment())` the form writes.
+    if (spotAt(model.getValue(), offset, [KEYBIND_EVENT]).event || readKeyBind(model.getLineContent(position.lineNumber))) return keyBindFormAtCursor();
     try {
       const catalog = await loadBuilderCatalog();
       catalog.enums.set('net.minecraft.world.item.Tier', await knownTiers());
@@ -1036,12 +1116,14 @@
             { value: 'block', label: t('form.choose.modifyBlock') },
             { value: 'creative', label: t('form.choose.creative') },
             { value: 'tier', label: t('form.choose.tier') },
+            { value: 'keybind', label: t('form.choose.keybind') },
           ],
           onchoice: (value) => (chosen = value),
         });
         if (confirmed === null) return;
         if (chosen === 'creative') return creativeFormAtCursor({ event: null, call: null });
         if (chosen === 'tier') return tierFormAtCursor({ event: null, call: null });
+        if (chosen === 'keybind') return openKeyBindForm(null, null);
         if (chosen !== 'builder') return modifyFormAtCursor(chosen as ModifyKind);
       }
       const call = spot.found ? await readBuilderCall(catalog, spot.found.expression, source, spot.found.registry) : null;
@@ -1117,8 +1199,10 @@
     if (spot.event && VIEWER_EVENTS.includes(spot.event.name)) return viewerFormAtCursor(spot);
     if (spot.event?.name === TAGS) return callFormAtCursor('tag', spot);
     if (spot.event?.name === TOOLTIPS) return callFormAtCursor('tooltip', spot);
+    const debugSpot = formKind === 'tooltip' ? spotAt(source, offset, Object.values(DEBUG_EVENTS)) : null;
+    if (debugSpot?.event) return debugLinesFormAtCursor(debugSpot);
     if (formKind === 'tooltip' && !spot.event) {
-      // Client scripts: tooltips or what the recipe viewer shows.
+      // Client scripts: tooltips, what the recipe viewer shows, own keys, F3 lines.
       let pickedClient = 'tooltip';
       const ok = await ask({
         title: t('form.choose.title'),
@@ -1128,10 +1212,14 @@
         choices: [
           { value: 'tooltip', label: t('form.choose.tooltip') },
           { value: 'viewer', label: t('form.choose.viewer') },
+          { value: 'keybind', label: t('form.choose.keybind') },
+          { value: 'debug', label: t('form.choose.debug') },
         ],
         onchoice: (value) => (pickedClient = value),
       });
       if (ok === null) return;
+      if (pickedClient === 'keybind') return openKeyBindForm(null, null);
+      if (pickedClient === 'debug') return debugLinesFormAtCursor({ event: null });
       if (pickedClient === 'viewer') return viewerFormAtCursor({ event: null, call: null });
       return callFormAtCursor('tooltip', { event: null, call: null });
     }
@@ -2174,6 +2262,12 @@
 {/if}
 {#if damageTypeForm}
   <DamageTypeForm request={damageTypeForm} />
+{/if}
+{#if keyBindForm}
+  <KeyBindForm request={keyBindForm} />
+{/if}
+{#if debugLinesForm}
+  <DebugLinesForm request={debugLinesForm} />
 {/if}
 {#if pickerOpen}
   <Picker
