@@ -6,6 +6,8 @@
 //
 // Keys the form does not know are kept when an existing ore is edited.
 
+import { holderSet, holderText } from './biome';
+
 type Json = Record<string, unknown>;
 
 /** What a vein replaces: the usual tags, or one block. */
@@ -162,7 +164,7 @@ export function readOre(id: string, files: OreFiles): Ore {
     }
   }
   const modifier = files.modifier;
-  if (modifier && typeof modifier.biomes === 'string') ore.biomes = modifier.biomes;
+  if (modifier && holderText(modifier.biomes)) ore.biomes = holderText(modifier.biomes);
   if (modifier && typeof modifier.step === 'string') ore.step = modifier.step;
   return ore;
 }
@@ -176,7 +178,8 @@ export function oreMissing(ore: Ore): string[] {
   const missing: string[] = [];
   if (!validOreId(ore.id)) missing.push('id');
   if (!ore.targets.some((t) => t.block.trim())) missing.push('block');
-  if (!ore.biomes.trim()) missing.push('biomes');
+  // Several biomes become a list; a tag must stand alone.
+  if (holderSet(ore.biomes) === null) missing.push('biomes');
   return missing;
 }
 
@@ -209,7 +212,7 @@ export function writeOre(ore: Ore, before: OreFiles): { configured: string; plac
   const modifier = {
     ...(before.modifier ?? {}),
     type: 'neoforge:add_features',
-    biomes: ore.biomes.trim(),
+    biomes: holderSet(ore.biomes),
     features: ore.id,
     step: ore.step || 'underground_ores',
   };

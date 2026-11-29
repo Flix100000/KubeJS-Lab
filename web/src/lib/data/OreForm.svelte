@@ -162,7 +162,7 @@
           <option value="other">{t('ore.biomes.other')}</option>
         </select>
         {#if biomePreset === 'other'}
-          <input class="mono grow" bind:value={ore.biomes} placeholder="#minecraft:is_mountain, minecraft:plains" spellcheck="false" />
+          <input class="mono grow" bind:value={ore.biomes} placeholder="minecraft:plains, minecraft:forest" spellcheck="false" />
         {/if}
       </span>
       <HelpText entry={h('biomes')} />

@@ -70,6 +70,8 @@
   import EnchantmentForm, { type EnchantmentFormRequest } from './lib/data/EnchantmentForm.svelte';
   import DamageTypeForm, { type DamageTypeFormRequest } from './lib/data/DamageTypeForm.svelte';
   import { oreIdOf, orePaths, readOre } from './lib/data/ore';
+  import BiomeForm, { type BiomeFormRequest } from './lib/data/BiomeForm.svelte';
+  import { biomeChangeIdOf, biomeChangeKind, biomeChangePath, readBiomeChange } from './lib/data/biome';
   import { advancementIdOf, advancementPath, readAdvancement } from './lib/data/advancement';
   import { damageTypeIdOf, damageTypePath, enchantmentIdOf, enchantmentPath, FOUND_IN, foundInPath, readDamageType, readEnchantment, type FoundIn } from './lib/data/enchantment';
   import { readTier, TIER_EVENT, tiersIn, VANILLA_TIERS } from './lib/forms/tier';
@@ -1032,6 +1034,7 @@
   let advancementForm = $state<AdvancementFormRequest | null>(null);
   let enchantmentForm = $state<EnchantmentFormRequest | null>(null);
   let damageTypeForm = $state<DamageTypeFormRequest | null>(null);
+  let biomeForm = $state<BiomeFormRequest | null>(null);
 
   /** A data file as JSON, or null if there is none (or it is not JSON). */
   async function readJson(path: string): Promise<Record<string, unknown> | null> {
@@ -1049,6 +1052,10 @@
   async function dataFormForFile() {
     const path = current ?? '';
     try {
+      // A biome modifier that adds or removes spawns or removes features is a biome change; one
+      // that adds features belongs to an ore.
+      const biome = biomeChangeIdOf(path);
+      if (biome && biomeChangeKind(await readJson(path))) return await openBiomeForm(biome);
       const ore = oreIdOf(path);
       if (ore) return await openOreForm(ore);
       const adv = advancementIdOf(path);
@@ -1068,6 +1075,7 @@
           { value: 'advancement', label: t('data.choose.advancement') },
           { value: 'enchantment', label: t('data.choose.enchantment') },
           { value: 'damage', label: t('data.choose.damage') },
+          { value: 'biome', label: t('data.choose.biome') },
         ],
         onchoice: (value) => (chosen = value),
       });
@@ -1075,6 +1083,7 @@
       if (chosen === 'ore') return await openOreForm(null);
       if (chosen === 'advancement') return await openAdvancementForm(null);
       if (chosen === 'enchantment') return await openEnchantmentForm(null);
+      if (chosen === 'biome') return await openBiomeForm(null);
       return await openDamageTypeForm(null);
     } catch (error) {
       showError(error);
@@ -1102,6 +1111,11 @@
     for (const tag of FOUND_IN) tags[tag] = await readJson(foundInPath(tag));
     const values = Object.fromEntries(FOUND_IN.map((tag) => [tag, ((tags[tag]?.values as unknown[]) ?? []).filter((v): v is string => typeof v === 'string')])) as Record<FoundIn, string[]>;
     enchantmentForm = { read: id ? readEnchantment(id, before, values) : null, before, tags, save: writeFilesTogether, close: () => (enchantmentForm = null) };
+  }
+
+  async function openBiomeForm(id: string | null) {
+    const before = id ? await readJson(biomeChangePath(id)) : null;
+    biomeForm = { change: id ? readBiomeChange(id, before) : null, before, save: writeFilesTogether, close: () => (biomeForm = null) };
   }
 
   async function openDamageTypeForm(id: string | null) {
@@ -2313,6 +2327,9 @@
 {/if}
 {#if damageTypeForm}
   <DamageTypeForm request={damageTypeForm} />
+{/if}
+{#if biomeForm}
+  <BiomeForm request={biomeForm} pick={pickFor} />
 {/if}
 {#if keyBindForm}
   <KeyBindForm request={keyBindForm} />
