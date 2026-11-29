@@ -5,21 +5,95 @@
 import { parse, type AnyNode } from 'acorn';
 import { quote } from './calls';
 
+export type TargetKind = 'block' | 'item' | 'entity' | 'advancement' | 'command' | 'stage' | 'key' | 'seconds' | 'text' | 'dimension';
+
 export interface Trigger {
   /** Event, e.g. BlockEvents.rightClicked. */
   event: string;
   /** What the target names: a block, item, mob, advancement; null = no target. */
-  target: 'block' | 'item' | 'entity' | 'advancement' | 'command' | 'stage' | 'key' | null;
+  target: TargetKind | null;
   /** How to reach the player from the event. */
   player: string;
   /** Whether `event.cancel()` stops what happened. */
   cancellable: boolean;
+  /** A filter the event always gets, e.g. only players for a death. */
+  fixed?: string;
+  /**
+   * Lines right after `const player = …` that turn the target into a check (every N seconds, chat
+   * text, dimension change), and how to read them back. Such a target is never an event argument.
+   */
+  prelude?: {
+    write: (target: string) => string[];
+    /** The target and how many lines it used, or null if the lines are not this prelude. */
+    read: (lines: string[]) => { target: string; used: number } | null;
+  };
 }
+
+const DIMENSION_KEY = 'kjslab_dimension';
+const STR = `'((?:[^'\\\\]|\\\\.)*)'`;
+const unescape = (s: string) => s.replace(/\\(.)/g, '$1');
+
+/** Seconds as typed → ticks (at least 1). */
+const ticksOf = (seconds: string | number) => Math.max(1, Math.round(Number(String(seconds).replace(',', '.')) * 20) || 0);
+const secondsOf = (ticks: number) => String(Math.round((ticks / 20) * 100) / 100);
 
 export const TRIGGERS: Record<string, Trigger> = {
   loggedIn: { event: 'PlayerEvents.loggedIn', target: null, player: 'event.player', cancellable: false },
+  loggedOut: { event: 'PlayerEvents.loggedOut', target: null, player: 'event.player', cancellable: false },
   respawned: { event: 'PlayerEvents.respawned', target: null, player: 'event.player', cancellable: false },
+  died: { event: 'EntityEvents.death', target: null, fixed: 'minecraft:player', player: 'event.entity', cancellable: false },
+  every: {
+    event: 'PlayerEvents.tick',
+    target: 'seconds',
+    player: 'event.player',
+    cancellable: false,
+    // The server's tick count, so every player is checked at the same moment.
+    prelude: {
+      write: (target) => [`if (player.server.tickCount % ${ticksOf(target)} !== 0) return`],
+      read: (lines) => {
+        const m = lines[0]?.match(/^if \(player\.server\.tickCount % (\d+) !== 0\) return$/);
+        return m ? { target: secondsOf(Number(m[1])), used: 1 } : null;
+      },
+    },
+  },
+  dimensionChanged: {
+    event: 'PlayerEvents.tick',
+    target: 'dimension',
+    player: 'event.player',
+    cancellable: false,
+    // KubeJS 7 has no event for it: the player remembers the last dimension, each tick compares.
+    prelude: {
+      write: (target) => [
+        'const dimension = String(player.level.dimension)',
+        `const before = player.persistentData.getString('${DIMENSION_KEY}')`,
+        'if (before === dimension) return',
+        `player.persistentData.putString('${DIMENSION_KEY}', dimension)`,
+        'if (!before) return',
+        ...(target.trim() ? [`if (dimension !== ${quote(target.trim())}) return`] : []),
+      ],
+      read: (lines) => {
+        const head = TRIGGERS.dimensionChanged.prelude!.write('');
+        if (head.some((line, i) => lines[i] !== line)) return null;
+        const m = lines[head.length]?.match(new RegExp(`^if \\(dimension !== ${STR}\\) return$`));
+        return m ? { target: unescape(m[1]), used: head.length + 1 } : { target: '', used: head.length };
+      },
+    },
+  },
+  chat: {
+    event: 'PlayerEvents.chat',
+    target: 'text',
+    player: 'event.player',
+    cancellable: true,
+    prelude: {
+      write: (target) => (target.trim() ? [`if (!String(event.message).toLowerCase().includes(${quote(target.trim().toLowerCase())})) return`] : []),
+      read: (lines) => {
+        const m = lines[0]?.match(new RegExp(`^if \\(!String\\(event\\.message\\)\\.toLowerCase\\(\\)\\.includes\\(${STR}\\)\\) return$`));
+        return m ? { target: unescape(m[1]), used: 1 } : { target: '', used: 0 };
+      },
+    },
+  },
   advancement: { event: 'PlayerEvents.advancement', target: 'advancement', player: 'event.player', cancellable: false },
+  inventoryChanged: { event: 'PlayerEvents.inventoryChanged', target: 'item', player: 'event.player', cancellable: false },
   blockRightClicked: { event: 'BlockEvents.rightClicked', target: 'block', player: 'event.player', cancellable: true },
   blockLeftClicked: { event: 'BlockEvents.leftClicked', target: 'block', player: 'event.player', cancellable: true },
   blockBroken: { event: 'BlockEvents.broken', target: 'block', player: 'event.player', cancellable: true },
@@ -41,6 +115,12 @@ export const TRIGGERS: Record<string, Trigger> = {
 };
 export type TriggerId = keyof typeof TRIGGERS;
 
+/** Whether a trigger is about a block, so actions can change that block. */
+export const isBlockTrigger = (id: TriggerId) => TRIGGERS[id].target === 'block';
+
+export type CounterOp = 'atLeast' | 'exactly' | 'below';
+export const COUNTER_OPS: CounterOp[] = ['atLeast', 'exactly', 'below'];
+
 export type Condition =
   | { kind: 'held'; value: string }
   | { kind: 'dimension'; value: string }
@@ -48,23 +128,59 @@ export type Condition =
   | { kind: 'lacksStage'; value: string }
   | { kind: 'chance'; value: number }
   | { kind: 'creative' }
-  | { kind: 'survival' };
-export const CONDITION_KINDS = ['held', 'dimension', 'hasStage', 'lacksStage', 'chance', 'creative', 'survival'] as const;
+  | { kind: 'survival' }
+  | { kind: 'counter'; name: string; op: CounterOp; value: number };
+export const CONDITION_KINDS = ['held', 'dimension', 'hasStage', 'lacksStage', 'chance', 'creative', 'survival', 'counter'] as const;
+
+export type BlockSpot = 'clicked' | 'feet' | 'below';
 
 export type Action =
   | { kind: 'give'; item: string; count: number }
+  | { kind: 'takeItem'; item: string; count: number }
   | { kind: 'message'; text: string }
   | { kind: 'actionbar'; text: string }
   | { kind: 'title'; text: string }
   | { kind: 'sound'; id: string }
+  | { kind: 'particles'; id: string; count: number }
   | { kind: 'effect'; id: string; seconds: number; level: number }
+  | { kind: 'damage'; amount: number }
+  | { kind: 'heal'; amount: number }
+  | { kind: 'xp'; amount: number; levels: boolean }
   | { kind: 'teleport'; x: number; y: number; z: number }
   | { kind: 'summon'; id: string }
+  | { kind: 'setBlock'; id: string; where: BlockSpot }
   | { kind: 'command'; command: string }
   | { kind: 'addStage'; stage: string }
   | { kind: 'removeStage'; stage: string }
+  | { kind: 'counterAdd'; name: string; amount: number }
+  | { kind: 'counterSet'; name: string; value: number }
+  | { kind: 'checkCounter'; name: string; op: CounterOp; value: number }
+  | { kind: 'wait'; seconds: number }
   | { kind: 'cancel' };
-export const ACTION_KINDS = ['give', 'message', 'actionbar', 'title', 'sound', 'effect', 'teleport', 'summon', 'command', 'addStage', 'removeStage', 'cancel'] as const;
+export const ACTION_KINDS = [
+  'give',
+  'takeItem',
+  'message',
+  'actionbar',
+  'title',
+  'sound',
+  'particles',
+  'effect',
+  'damage',
+  'heal',
+  'xp',
+  'teleport',
+  'summon',
+  'setBlock',
+  'command',
+  'addStage',
+  'removeStage',
+  'counterAdd',
+  'counterSet',
+  'checkCounter',
+  'wait',
+  'cancel',
+] as const;
 
 export interface RuleCall {
   trigger: TriggerId;
@@ -77,12 +193,14 @@ export interface RuleCall {
 export function newCondition(kind: Condition['kind']): Condition {
   if (kind === 'chance') return { kind, value: 0.5 };
   if (kind === 'creative' || kind === 'survival') return { kind };
+  if (kind === 'counter') return { kind, name: '', op: 'atLeast', value: 10 };
   return { kind, value: '' };
 }
 
 export function newAction(kind: Action['kind']): Action {
   switch (kind) {
     case 'give':
+    case 'takeItem':
       return { kind, item: '', count: 1 };
     case 'message':
     case 'actionbar':
@@ -91,26 +209,56 @@ export function newAction(kind: Action['kind']): Action {
     case 'sound':
     case 'summon':
       return { kind, id: '' };
+    case 'particles':
+      return { kind, id: 'minecraft:happy_villager', count: 10 };
     case 'effect':
       return { kind, id: '', seconds: 10, level: 1 };
+    case 'damage':
+    case 'heal':
+      return { kind, amount: 4 };
+    case 'xp':
+      return { kind, amount: 1, levels: true };
     case 'teleport':
       return { kind, x: 0, y: 64, z: 0 };
+    case 'setBlock':
+      return { kind, id: '', where: 'clicked' };
     case 'command':
       return { kind, command: '' };
     case 'addStage':
     case 'removeStage':
       return { kind, stage: '' };
+    case 'counterAdd':
+      return { kind, name: '', amount: 1 };
+    case 'counterSet':
+      return { kind, name: '', value: 0 };
+    case 'checkCounter':
+      return { kind, name: '', op: 'exactly', value: 10 };
+    case 'wait':
+      return { kind, seconds: 3 };
     case 'cancel':
       return { kind };
   }
 }
 
-export const newRule = (trigger: TriggerId = 'blockRightClicked'): RuleCall => ({ trigger, target: '', conditions: [], actions: [newAction('message')], extra: [] });
+export function newRule(trigger: TriggerId = 'blockRightClicked'): RuleCall {
+  return { trigger, target: TRIGGERS[trigger].target === 'seconds' ? '10' : '', conditions: [], actions: [newAction('message')], extra: [] };
+}
 
 /** The helper runs a command as the player, at their position, with the server's rights. */
 const FILL = String.raw`const fill = text => text.replace(/\{input\}/g, event.input)`;
 const RUN = `const run = command => player.server.runCommandSilent('execute as ' + player.username + ' at @s run ' + command)`;
-const needsRun = (a: Action) => ['title', 'sound', 'effect', 'teleport', 'summon', 'command'].includes(a.kind);
+const RUN_KINDS = ['title', 'sound', 'particles', 'effect', 'damage', 'xp', 'teleport', 'summon', 'command', 'takeItem'];
+const needsRun = (a: Action) => RUN_KINDS.includes(a.kind) || a.kind === 'setBlock';
+/** The start of a setblock command at the block of the event. */
+const CLICKED = `'setblock ' + event.block.x + ' ' + event.block.y + ' ' + event.block.z`;
+
+const counter = (name: string) => `player.persistentData.getInt(${quote(name.trim())})`;
+/** The check as an early return: `if (counter < 10) return` keeps going only at 10 or more. */
+function counterCheck(name: string, op: CounterOp, value: number): string | null {
+  if (!name.trim()) return null;
+  const stop = op === 'atLeast' ? '<' : op === 'exactly' ? '!==' : '>=';
+  return `if (${counter(name)} ${stop} ${Math.round(value)}) return`;
+}
 
 function conditionLine(c: Condition): string | null {
   switch (c.kind) {
@@ -128,16 +276,21 @@ function conditionLine(c: Condition): string | null {
       return 'if (!player.isCreative()) return';
     case 'survival':
       return 'if (player.isCreative() || player.isSpectator()) return';
+    case 'counter':
+      return counterCheck(c.name, c.op, c.value);
   }
 }
 
 /** A quoted text; with {input} in it, filled with what was typed after the command. */
 const text = (value: string) => (value.includes('{input}') ? `fill(${quote(value)})` : quote(value));
+const num = (n: number) => (Number.isFinite(n) ? n : 0);
 
-function actionLine(a: Action): string | null {
+function actionLine(a: Action, trigger: Trigger): string | null {
   switch (a.kind) {
     case 'give':
       return a.item.trim() ? `player.give(${quote(`${a.count > 1 ? `${a.count}x ` : ''}${a.item.trim()}`)})` : null;
+    case 'takeItem':
+      return a.item.trim() ? `run(${quote(`clear @s ${a.item.trim()} ${Math.max(1, Math.round(num(a.count)))}`)})` : null;
     case 'message':
       return a.text ? `player.tell(${text(a.text)})` : null;
     case 'actionbar':
@@ -146,40 +299,92 @@ function actionLine(a: Action): string | null {
       return a.text ? `run(${text(`title @s title ${JSON.stringify(a.text)}`)})` : null;
     case 'sound':
       return a.id.trim() ? `run(${quote(`playsound ${a.id.trim()} master @s`)})` : null;
+    case 'particles':
+      return a.id.trim() ? `run(${quote(`particle ${a.id.trim()} ~ ~1 ~ 0.5 0.5 0.5 0.05 ${Math.max(1, Math.round(num(a.count)))}`)})` : null;
     case 'effect':
       return a.id.trim() ? `run(${quote(`effect give @s ${a.id.trim()} ${a.seconds} ${Math.max(0, a.level - 1)}`)})` : null;
+    case 'damage':
+      return num(a.amount) > 0 ? `run(${quote(`damage @s ${num(a.amount)}`)})` : null;
+    case 'heal':
+      return num(a.amount) > 0 ? `player.heal(${num(a.amount)})` : null;
+    case 'xp':
+      return num(a.amount) !== 0 ? `run(${quote(`xp add @s ${Math.round(num(a.amount))} ${a.levels ? 'levels' : 'points'}`)})` : null;
     case 'teleport':
       return `run(${quote(`tp @s ${a.x} ${a.y} ${a.z}`)})`;
     case 'summon':
       return a.id.trim() ? `run(${quote(`summon ${a.id.trim()} ~ ~ ~`)})` : null;
+    case 'setBlock':
+      if (!a.id.trim()) return null;
+      // A command at the block's position: it takes any block with states, e.g. oak_log[axis=x].
+      if (a.where === 'clicked') return trigger.target === 'block' ? `run(${CLICKED} + ${quote(` ${a.id.trim()}`)})` : null;
+      return `run(${quote(`setblock ~ ~${a.where === 'below' ? '-1' : ''} ~ ${a.id.trim()}`)})`;
     case 'command':
       return a.command.trim() ? `run(${text(a.command.trim().replace(/^\//, ''))})` : null;
     case 'addStage':
       return a.stage.trim() ? `player.stages.add(${quote(a.stage.trim())})` : null;
     case 'removeStage':
       return a.stage.trim() ? `player.stages.remove(${quote(a.stage.trim())})` : null;
+    case 'counterAdd':
+      return a.name.trim() ? `player.persistentData.putInt(${quote(a.name.trim())}, ${counter(a.name)} + ${Math.round(num(a.amount))})` : null;
+    case 'counterSet':
+      return a.name.trim() ? `player.persistentData.putInt(${quote(a.name.trim())}, ${Math.round(num(a.value))})` : null;
+    case 'checkCounter':
+      return counterCheck(a.name, a.op, a.value);
+    case 'wait':
     case 'cancel':
-      return 'event.cancel()';
+      return trigger.cancellable && a.kind === 'cancel' ? 'event.cancel()' : null;
   }
+}
+
+/**
+ * The actions as lines. A wait puts everything after it into `scheduleInTicks`, indented, so
+ * "wait 3 seconds, then …" reads in the order it happens.
+ */
+function actionLines(actions: Action[], trigger: Trigger): { lines: string[]; count: number } {
+  const lines: string[] = [];
+  let count = 0;
+  for (let i = 0; i < actions.length; i++) {
+    const a = actions[i];
+    if (a.kind === 'wait') {
+      const rest = actionLines(actions.slice(i + 1), trigger);
+      if (rest.lines.length) {
+        lines.push(`player.server.scheduleInTicks(${ticksOf(a.seconds)}, () => {`, ...rest.lines.map((l) => `  ${l}`), '})');
+        count += rest.count;
+      }
+      break;
+    }
+    const line = actionLine(a, trigger);
+    if (line !== null) {
+      lines.push(line);
+      // A counter check alone does nothing; it only counts with something after it.
+      if (a.kind !== 'checkCounter') count++;
+    }
+  }
+  return { lines, count };
 }
 
 export function writeRule(rule: RuleCall): { code: string; missing: boolean } {
   const trigger = TRIGGERS[rule.trigger];
-  const actions = rule.actions.filter((a) => a.kind !== 'cancel' || trigger.cancellable).map(actionLine).filter((l): l is string => l !== null);
-  const lines = [`const player = ${trigger.player}`, 'if (!player) return', ...rule.conditions.map(conditionLine).filter((l): l is string => l !== null)];
+  const actions = actionLines(rule.actions, trigger);
+  const lines = [
+    `const player = ${trigger.player}`,
+    'if (!player) return',
+    ...(trigger.prelude?.write(rule.target) ?? []),
+    ...rule.conditions.map(conditionLine).filter((l): l is string => l !== null),
+  ];
   if (rule.actions.some(needsRun)) lines.push(RUN);
-  if (actions.some((l) => l.includes('fill('))) lines.push(FILL);
-  lines.push(...actions, ...rule.extra);
-  const head = trigger.target && rule.target.trim() ? `${trigger.event}(${quote(rule.target.trim())}, event => {` : `${trigger.event}(event => {`;
-  // An own command or key needs its name.
-  const unnamed = (trigger.target === 'command' || trigger.target === 'key') && !rule.target.trim();
-  return { code: `${head}\n${lines.map((l) => `  ${l}`).join('\n')}\n})`, missing: actions.length === 0 || unnamed };
+  if (actions.lines.some((l) => l.includes('fill('))) lines.push(FILL);
+  lines.push(...actions.lines, ...rule.extra);
+  const filter = trigger.fixed ?? (trigger.target && !trigger.prelude && rule.target.trim() ? rule.target.trim() : '');
+  const head = filter ? `${trigger.event}(${quote(filter)}, event => {` : `${trigger.event}(event => {`;
+  // An own command or key needs its name; a timer needs a time.
+  const unnamed =
+    ((trigger.target === 'command' || trigger.target === 'key') && !rule.target.trim()) ||
+    (trigger.target === 'seconds' && !(Number(rule.target.replace(',', '.')) > 0));
+  return { code: `${head}\n${lines.map((l) => `  ${l}`).join('\n')}\n})`, missing: actions.count === 0 || unnamed };
 }
 
 // ------------------------------------------------------------ reading
-
-const STR = `'((?:[^'\\\\]|\\\\.)*)'`;
-const unescape = (s: string) => s.replace(/\\(.)/g, '$1');
 
 /** The rule event around `offset`; null if the cursor is in none or it holds no `const player`. */
 export function ruleAt(source: string, offset: number): { start: number; end: number; call: RuleCall } | null {
@@ -194,31 +399,79 @@ export function ruleAt(source: string, offset: number): { start: number; end: nu
     const c = statement.expression;
     if (c.type !== 'CallExpression' || c.callee.type !== 'MemberExpression') continue;
     const name = `${(c.callee.object as AnyNode).type === 'Identifier' ? (c.callee.object as { name: string }).name : ''}.${(c.callee.property as { name?: string }).name}`;
-    const trigger = (Object.keys(TRIGGERS) as TriggerId[]).find((id) => TRIGGERS[id].event === name);
-    if (!trigger) continue;
     const args = c.arguments as AnyNode[];
     const callback = args[args.length - 1];
     if (!callback || (callback.type !== 'ArrowFunctionExpression' && callback.type !== 'FunctionExpression') || callback.body.type !== 'BlockStatement') return null;
     if (callback.params[0]?.type !== 'Identifier' || callback.params[0].name !== 'event') return null;
-    const body = (callback.body.body as AnyNode[]).map((s) => source.slice(s.start, s.end).replace(/;$/, '').trim());
-    // Only rules this form wrote: they start by naming the player.
-    if (body[0] !== `const player = ${TRIGGERS[trigger].player}`) return null;
-    const target = args.length === 2 && args[0].type === 'Literal' && typeof args[0].value === 'string' ? args[0].value : '';
-    const call: RuleCall = { trigger, target, conditions: [], actions: [], extra: [] };
-    for (const line of body.slice(1)) {
-      if (line === 'if (!player) return' || line === RUN || line === FILL) continue;
-      const cond = readCondition(line);
-      if (cond) {
-        call.conditions.push(cond);
-        continue;
+    const nodes = callback.body.body as AnyNode[];
+    const body = nodes.map((s) => lineOf(source, s));
+    const filter = args.length === 2 && args[0].type === 'Literal' && typeof args[0].value === 'string' ? args[0].value : '';
+    // Several triggers share an event (deaths, ticks): the player line, the fixed filter and the
+    // prelude tell them apart. Triggers with a prelude are tried first, as they are the stricter.
+    const candidates = (Object.keys(TRIGGERS) as TriggerId[])
+      .filter((id) => TRIGGERS[id].event === name)
+      .sort((a, b) => Number(!TRIGGERS[a].prelude) - Number(!TRIGGERS[b].prelude));
+    for (const trigger of candidates) {
+      const tr = TRIGGERS[trigger];
+      // Only rules this form wrote: they start by naming the player.
+      if (body[0] !== `const player = ${tr.player}`) continue;
+      if (tr.fixed !== undefined && filter !== tr.fixed) continue;
+      if (tr.fixed === undefined && filter && (!tr.target || tr.prelude)) continue;
+      let from = 1;
+      if (body[from] === 'if (!player) return') from++;
+      let target = tr.fixed !== undefined ? '' : filter;
+      if (tr.prelude) {
+        const read = tr.prelude.read(body.slice(from));
+        if (!read) continue;
+        target = read.target;
+        from += read.used;
       }
-      const action = readAction(line);
-      if (action) call.actions.push(action);
-      else call.extra.push(line);
+      const call: RuleCall = { trigger, target, conditions: [], actions: [], extra: [] };
+      readStatements(source, nodes.slice(from), call, false);
+      return { start: statement.start, end: statement.end, call };
     }
-    return { start: statement.start, end: statement.end, call };
+    return null;
   }
   return null;
+}
+
+const lineOf = (source: string, node: AnyNode) => source.slice(node.start, node.end).replace(/;$/, '').trim();
+
+/** The body of `player.server.scheduleInTicks(N, () => { … })`, with N, or null. */
+function waitOf(node: AnyNode): { ticks: number; body: AnyNode[] } | null {
+  if (node.type !== 'ExpressionStatement' || node.expression.type !== 'CallExpression') return null;
+  const call = node.expression;
+  const callee = call.callee;
+  if (callee.type !== 'MemberExpression' || (callee.property as { name?: string }).name !== 'scheduleInTicks') return null;
+  const [ticks, fn] = call.arguments as AnyNode[];
+  if (ticks?.type !== 'Literal' || typeof ticks.value !== 'number') return null;
+  if (!fn || (fn.type !== 'ArrowFunctionExpression' && fn.type !== 'FunctionExpression') || fn.body.type !== 'BlockStatement') return null;
+  return { ticks: ticks.value, body: fn.body.body as AnyNode[] };
+}
+
+function readStatements(source: string, nodes: AnyNode[], call: RuleCall, inActions: boolean) {
+  for (const node of nodes) {
+    const wait = waitOf(node);
+    if (wait) {
+      call.actions.push({ kind: 'wait', seconds: Number(secondsOf(wait.ticks)) });
+      readStatements(source, wait.body, call, true);
+      continue;
+    }
+    const line = lineOf(source, node);
+    if (line === 'if (!player) return' || line === RUN || line === FILL) continue;
+    const cond = readCondition(line);
+    if (cond) {
+      // A counter check after an action is a step in the actions: "go on only if …".
+      if (cond.kind === 'counter' && (inActions || call.actions.length)) call.actions.push({ kind: 'checkCounter', name: cond.name, op: cond.op, value: cond.value });
+      else call.conditions.push(cond);
+      continue;
+    }
+    const action = readAction(line);
+    if (action) {
+      call.actions.push(action);
+      inActions = true;
+    } else call.extra.push(line);
+  }
 }
 
 function readCondition(line: string): Condition | null {
@@ -230,6 +483,10 @@ function readCondition(line: string): Condition | null {
   if ((m = line.match(/^if \(Math\.random\(\) >= ([\d.]+)\) return$/))) return { kind: 'chance', value: Number(m[1]) };
   if (line === 'if (!player.isCreative()) return') return { kind: 'creative' };
   if (line === 'if (player.isCreative() || player.isSpectator()) return') return { kind: 'survival' };
+  if ((m = line.match(new RegExp(`^if \\(player\\.persistentData\\.getInt\\(${STR}\\) (<|!==|>=) (-?\\d+)\\) return$`)))) {
+    const op: CounterOp = m[2] === '<' ? 'atLeast' : m[2] === '!==' ? 'exactly' : 'below';
+    return { kind: 'counter', name: unescape(m[1]), op, value: Number(m[3]) };
+  }
   return null;
 }
 
@@ -245,6 +502,12 @@ function readAction(raw: string): Action | null {
   if ((m = line.match(new RegExp(`^player\\.tell\\(${STR}\\)$`)))) return { kind: 'message', text: unescape(m[1]) };
   if ((m = line.match(new RegExp(`^player\\.setStatusMessage\\(${STR}\\)$`)))) return { kind: 'actionbar', text: unescape(m[1]) };
   if ((m = line.match(new RegExp(`^player\\.stages\\.(add|remove)\\(${STR}\\)$`)))) return { kind: m[1] === 'add' ? 'addStage' : 'removeStage', stage: unescape(m[2]) };
+  if ((m = line.match(/^player\.heal\((-?[\d.]+)\)$/))) return { kind: 'heal', amount: Number(m[1]) };
+  const clicked = `run(${CLICKED} + '`;
+  if (line.startsWith(clicked) && line.endsWith(`')`)) return { kind: 'setBlock', id: unescape(line.slice(clicked.length, -2)).trim(), where: 'clicked' };
+  if ((m = line.match(new RegExp(`^player\\.persistentData\\.putInt\\(${STR}, player\\.persistentData\\.getInt\\(${STR}\\) \\+ (-?\\d+)\\)$`))) && m[1] === m[2])
+    return { kind: 'counterAdd', name: unescape(m[1]), amount: Number(m[3]) };
+  if ((m = line.match(new RegExp(`^player\\.persistentData\\.putInt\\(${STR}, (-?\\d+)\\)$`)))) return { kind: 'counterSet', name: unescape(m[1]), value: Number(m[2]) };
   if (line === 'event.cancel()') return { kind: 'cancel' };
   if ((m = line.match(new RegExp(`^run\\(${STR}\\)$`)))) {
     const cmd = unescape(m[1]);
@@ -257,9 +520,14 @@ function readAction(raw: string): Action | null {
       }
     }
     if ((c = cmd.match(/^playsound (\S+) master @s$/))) return { kind: 'sound', id: c[1] };
+    if ((c = cmd.match(/^particle (\S+) ~ ~1 ~ 0\.5 0\.5 0\.5 0\.05 (\d+)$/))) return { kind: 'particles', id: c[1], count: Number(c[2]) };
     if ((c = cmd.match(/^effect give @s (\S+) (\d+) (\d+)$/))) return { kind: 'effect', id: c[1], seconds: Number(c[2]), level: Number(c[3]) + 1 };
+    if ((c = cmd.match(/^damage @s ([\d.]+)$/))) return { kind: 'damage', amount: Number(c[1]) };
+    if ((c = cmd.match(/^xp add @s (-?\d+) (levels|points)$/))) return { kind: 'xp', amount: Number(c[1]), levels: c[2] === 'levels' };
+    if ((c = cmd.match(/^clear @s (\S+) (\d+)$/))) return { kind: 'takeItem', item: c[1], count: Number(c[2]) };
     if ((c = cmd.match(/^tp @s (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)$/))) return { kind: 'teleport', x: Number(c[1]), y: Number(c[2]), z: Number(c[3]) };
     if ((c = cmd.match(/^summon (\S+) ~ ~ ~$/))) return { kind: 'summon', id: c[1] };
+    if ((c = cmd.match(/^setblock ~ ~(-1)? ~ (\S+)$/))) return { kind: 'setBlock', id: c[2], where: c[1] ? 'below' : 'feet' };
     return { kind: 'command', command: cmd };
   }
   return null;

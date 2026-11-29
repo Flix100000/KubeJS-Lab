@@ -17,7 +17,26 @@
   import HelpToggle from '../help/HelpToggle.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
-  import { ACTION_KINDS, CONDITION_KINDS, newAction, newCondition, newRule, TRIGGERS, writeRule, type Action, type Condition, type TriggerId } from './rules';
+  import { COUNTER_OPS, CONDITION_KINDS, isBlockTrigger, newAction, newCondition, newRule, TRIGGERS, writeRule, type Action, type Condition, type TriggerId } from './rules';
+
+  /** Triggers and actions in groups, so the long lists stay easy to scan. */
+  const TRIGGER_GROUPS: [string, TriggerId[]][] = [
+    ['player', ['loggedIn', 'loggedOut', 'respawned', 'died', 'chat', 'dimensionChanged', 'advancement', 'inventoryChanged']],
+    ['time', ['every']],
+    ['blocks', ['blockRightClicked', 'blockLeftClicked', 'blockBroken', 'blockPlaced']],
+    ['items', ['itemRightClicked', 'foodEaten', 'crafted', 'pickedUp']],
+    ['mobs', ['mobKilled', 'mobHurt']],
+    ['commands', ['command', 'publicCommand', 'keyPressed']],
+    ['stages', ['stageAdded', 'stageRemoved']],
+  ];
+  const ACTION_GROUPS: [string, Action['kind'][]][] = [
+    ['items', ['give', 'takeItem']],
+    ['messages', ['message', 'actionbar', 'title', 'sound']],
+    ['player', ['effect', 'heal', 'damage', 'xp', 'teleport']],
+    ['world', ['particles', 'summon', 'setBlock', 'command']],
+    ['progress', ['addStage', 'removeStage', 'counterAdd', 'counterSet', 'checkCounter']],
+    ['flow', ['wait', 'cancel']],
+  ];
 
   interface Props {
     request: RuleFormRequest;
@@ -34,9 +53,20 @@
   const trigger = $derived(TRIGGERS[rule.trigger]);
   const written = $derived(writeRule(rule));
   const targetKind = $derived<PickKind>(trigger.target === 'block' ? 'block' : trigger.target === 'entity' ? 'entity' : trigger.target === 'advancement' ? 'advancement' : 'item');
-  const actionKinds = $derived(ACTION_KINDS.filter((k) => k !== 'cancel' || trigger.cancellable));
+  const allowed = (k: Action['kind']) => k !== 'cancel' || trigger.cancellable;
+  const blockTrigger = $derived(isBlockTrigger(rule.trigger));
+  // A timer needs a time: switching to it fills one in.
+  let lastTrigger = rule.trigger;
+  $effect(() => {
+    if (rule.trigger === lastTrigger) return;
+    lastTrigger = rule.trigger;
+    if (TRIGGERS[rule.trigger].target === 'seconds' && !rule.target) rule.target = '10';
+  });
   const h = (key: string) => helpFor([`help.rule.${key}`]);
   const label = (group: string, key: string) => t(`rule.${group}.${key}` as 'rule.trigger.loggedIn');
+
+  /** Counter names are stored on the player; plain letters keep them easy to reuse. */
+  const cleanName = (name: string) => name.toLowerCase().replace(/[^a-z0-9_]/g, '_');
 
   function addCondition(kind: string) {
     if (kind) rule.conditions.push(newCondition(kind as Condition['kind']));
@@ -60,6 +90,14 @@
   const cancel = () => start.resolve(null);
 </script>
 
+{#snippet counterCheck(c: { name: string; op: string; value: number })}
+  <input class="grow mono" bind:value={c.name} oninput={() => (c.name = cleanName(c.name))} placeholder={t('rule.counterHint')} spellcheck="false" />
+  <select bind:value={c.op}>
+    {#each COUNTER_OPS as op (op)}<option value={op}>{t(`rule.op.${op}`)}</option>{/each}
+  </select>
+  <input class="num" type="number" step="1" bind:value={c.value} aria-label={t('rule.amount')} />
+{/snippet}
+
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="backdrop" onmousedown={cancel} onkeydown={(e) => e.key === 'Escape' && cancel()}>
   <div class="rule-form" role="dialog" aria-modal="true" tabindex="-1" aria-label={t('rule.title')} onmousedown={(e) => e.stopPropagation()}>
@@ -73,13 +111,25 @@
       <h3>{t('rule.when')}</h3>
       <div class="row">
         <select bind:value={rule.trigger} disabled={editing}>
-          {#each Object.keys(TRIGGERS) as id (id)}<option value={id}>{label('trigger', id)}</option>{/each}
+          {#each TRIGGER_GROUPS as [group, ids] (group)}
+            <optgroup label={t(`rule.group.${group}` as 'rule.group.player')}>
+              {#each ids as id (id)}<option value={id}>{label('trigger', id)}</option>{/each}
+            </optgroup>
+          {/each}
         </select>
         {#if trigger.target === 'command'}
           <span class="slash">/</span>
           <input class="grow mono" bind:value={rule.target} oninput={() => (rule.target = rule.target.toLowerCase().replace(/[^a-z0-9_]/g, ''))} placeholder={t('rule.targetHint.command')} spellcheck="false" />
         {:else if trigger.target === 'stage'}
           <input class="grow" bind:value={rule.target} placeholder={t('rule.stageHint')} spellcheck="false" />
+        {:else if trigger.target === 'seconds'}
+          <span class="muted">{t('rule.every')}</span>
+          <input class="num" type="number" min="0.05" step="0.5" bind:value={rule.target} aria-label={t('rule.seconds')} />
+          <span class="muted">{t('rule.seconds')}</span>
+        {:else if trigger.target === 'text'}
+          <input class="grow" bind:value={rule.target} placeholder={t('rule.chatHint')} spellcheck="false" />
+        {:else if trigger.target === 'dimension'}
+          <IdInput bind:value={rule.target} kind="other" pick={(k) => pick(k, 'minecraft:dimension')} placeholder={t('rule.dimensionHint')} />
         {:else if trigger.target === 'key'}
           <input class="grow mono" bind:value={rule.target} oninput={() => (rule.target = rule.target.toLowerCase().replace(/[^a-z0-9_]/g, ''))} placeholder={t('rule.keyHint')} spellcheck="false" />
         {:else if trigger.target}
@@ -104,6 +154,8 @@
             <input class="grow" bind:value={c.value} placeholder={t('rule.stageHint')} spellcheck="false" />
           {:else if c.kind === 'chance'}
             <input class="num" type="number" min="0" max="1" step="0.05" bind:value={c.value} />
+          {:else if c.kind === 'counter'}
+            {@render counterCheck(c)}
           {/if}
           <button type="button" class="quiet small" onclick={() => rule.conditions.splice(i, 1)} aria-label={t('recipe.form.remove')}>×</button>
         </div>
@@ -120,9 +172,41 @@
       {#each rule.actions as a, i (i)}
         <div class="row item">
           <span class="kind">{label('action', a.kind)}</span>
-          {#if a.kind === 'give'}
+          {#if a.kind === 'give' || a.kind === 'takeItem'}
             <IdInput bind:value={a.item} kind="item" {pick} placeholder="minecraft:diamond" />
             <input class="num" type="number" min="1" max="64" bind:value={a.count} aria-label={t('recipe.form.count')} />
+          {:else if a.kind === 'particles'}
+            <IdInput bind:value={a.id} kind="other" pick={(k) => pick(k, 'minecraft:particle_type')} placeholder="minecraft:heart" />
+            <input class="num" type="number" min="1" max="500" bind:value={a.count} aria-label={t('rule.count')} title={t('rule.count')} />
+          {:else if a.kind === 'damage' || a.kind === 'heal'}
+            <input class="num" type="number" min="0.5" step="0.5" bind:value={a.amount} aria-label={t('rule.hearts')} />
+            <span class="muted">{t('rule.hearts')}</span>
+          {:else if a.kind === 'xp'}
+            <input class="num" type="number" step="1" bind:value={a.amount} aria-label={t('rule.amount')} />
+            <select bind:value={a.levels}>
+              <option value={true}>{t('rule.xpLevels')}</option>
+              <option value={false}>{t('rule.xpPoints')}</option>
+            </select>
+          {:else if a.kind === 'setBlock'}
+            <IdInput bind:value={a.id} kind="block" {pick} placeholder="minecraft:gold_block" />
+            <select bind:value={a.where}>
+              {#if blockTrigger || a.where === 'clicked'}<option value="clicked">{t('rule.where.clicked')}</option>{/if}
+              <option value="feet">{t('rule.where.feet')}</option>
+              <option value="below">{t('rule.where.below')}</option>
+            </select>
+          {:else if a.kind === 'counterAdd'}
+            <input class="grow mono" bind:value={a.name} oninput={() => (a.name = cleanName(a.name))} placeholder={t('rule.counterHint')} spellcheck="false" />
+            <span class="muted">+</span>
+            <input class="num" type="number" step="1" bind:value={a.amount} aria-label={t('rule.amount')} />
+          {:else if a.kind === 'counterSet'}
+            <input class="grow mono" bind:value={a.name} oninput={() => (a.name = cleanName(a.name))} placeholder={t('rule.counterHint')} spellcheck="false" />
+            <span class="muted">=</span>
+            <input class="num" type="number" step="1" bind:value={a.value} aria-label={t('rule.amount')} />
+          {:else if a.kind === 'checkCounter'}
+            {@render counterCheck(a)}
+          {:else if a.kind === 'wait'}
+            <input class="num" type="number" min="0.05" step="0.5" bind:value={a.seconds} aria-label={t('rule.seconds')} />
+            <span class="muted grow">{t('rule.waitThen')}</span>
           {:else if a.kind === 'message' || a.kind === 'actionbar' || a.kind === 'title'}
             <input class="grow" bind:value={a.text} spellcheck="false" />
           {:else if a.kind === 'sound'}
@@ -149,7 +233,11 @@
       {/each}
       <select class="add" value="" onchange={(e) => { const s = e.currentTarget as HTMLSelectElement; addAction(s.value); s.value = ''; }}>
         <option value="">+ {t('rule.addAction')}</option>
-        {#each actionKinds as k (k)}<option value={k}>{label('action', k)}</option>{/each}
+        {#each ACTION_GROUPS as [group, kinds] (group)}
+          <optgroup label={t(`rule.actionGroup.${group}` as 'rule.actionGroup.items')}>
+            {#each kinds.filter(allowed) as k (k)}<option value={k}>{label('action', k)}</option>{/each}
+          </optgroup>
+        {/each}
       </select>
     </section>
 

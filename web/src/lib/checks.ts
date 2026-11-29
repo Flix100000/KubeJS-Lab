@@ -38,7 +38,7 @@ function loadKnown(): Promise<Known> {
     const ids = new Set<string>();
     const tags = new Set<string>();
     const common: string[] = [];
-    for (const name of ['minecraft:item', 'minecraft:block', 'minecraft:fluid', 'minecraft:entity_type', 'minecraft:mob_effect', 'minecraft:enchantment', 'minecraft:potion', 'minecraft:sound_event', 'minecraft:attribute']) {
+    for (const name of ['minecraft:item', 'minecraft:block', 'minecraft:fluid', 'minecraft:entity_type', 'minecraft:mob_effect', 'minecraft:enchantment', 'minecraft:potion', 'minecraft:sound_event', 'minecraft:attribute', 'minecraft:particle_type', 'minecraft:dimension']) {
       const r = await loadRegistry(name).catch(() => null);
       for (const e of r?.entries ?? []) {
         ids.add(e.id);
@@ -46,6 +46,8 @@ function loadKnown(): Promise<Known> {
       }
       for (const tag of r?.tags ?? []) tags.add(tag.id);
     }
+    // The three vanilla dimensions, even where the dump lists no dimension registry.
+    for (const id of ['minecraft:overworld', 'minecraft:the_nether', 'minecraft:the_end']) ids.add(id);
     for (const r of recipeIds) ids.add(r.id);
     for (const list of [dataIds.lootTables, dataIds.advancements, dataIds.predicates, dataIds.itemModifiers]) for (const id of list ?? []) ids.add(id);
     const recipeTypes = new Set<string>();
