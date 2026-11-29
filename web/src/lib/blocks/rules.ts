@@ -20,6 +20,8 @@ import {
   readCondition,
   readConditionExpr,
   RUN,
+  RUN_SERVER,
+  runHelper,
   ruleHead,
   ruleStart,
   TRIGGERS,
@@ -63,6 +65,7 @@ const ACTION_FIELDS: Record<Exclude<Action['kind'], 'wait' | 'checkCounter'>, Fi
   give: [textField('ITEM', 'minecraft:diamond'), numberField('COUNT', 1, () => t('rule.count'))],
   takeItem: [textField('ITEM', 'minecraft:dirt'), numberField('COUNT', 1, () => t('rule.count'))],
   message: [textField('TEXT', 'Hello!')],
+  broadcast: [textField('TEXT', 'Hello everyone!')],
   actionbar: [textField('TEXT', 'Hello!')],
   title: [textField('TEXT', 'Hello!')],
   sound: [textField('ID', 'minecraft:entity.player.levelup')],
@@ -124,6 +127,7 @@ function actionOf(b: Blockly.Block): Action | null {
     case 'takeItem':
       return { kind, item: text(b, 'ITEM'), count: num(b, 'COUNT') };
     case 'message':
+    case 'broadcast':
     case 'actionbar':
     case 'title':
       return { kind, text: text(b, 'TEXT') };
@@ -215,7 +219,8 @@ export function defineRuleBlocks() {
     // Only what is inside this rule: the rule's own descendants include the rules below it.
     const inside = block.getInputTargetBlock('DO')?.getDescendants(false) ?? [];
     const actions = inside.map(actionOf).filter((a): a is Action => !!a);
-    if (actions.some(needsRun)) helpers.push(RUN);
+    // The same test as the form: only actions that write a line count.
+    if (actions.some((a) => needsRun(a) && actionLine(a, TRIGGERS[id]) !== null)) helpers.push(runHelper(TRIGGERS[id]));
     if (all.includes('fill(')) helpers.push(FILL);
     const lines = [...ruleStart(id, target).map((l) => `${l}\n`), ...parts.slice(0, cut), ...helpers.map((l) => `${l}\n`), ...parts.slice(cut)].join('');
     return `${ruleHead(id, target)}\n${generator.prefixLines(lines, generator.INDENT)}})\n`;
@@ -250,7 +255,9 @@ export function defineRuleBlocks() {
   };
   gen.forBlock[WAIT] = (block, generator) => {
     const ticks = Math.max(1, Math.round(num(block, 'SECONDS') * 20) || 1);
-    return `player.server.scheduleInTicks(${ticks}, () => {\n${generator.statementToCode(block, 'DO')}})\n`;
+    const id = triggerOf(block);
+    const owner = id && TRIGGERS[id].server ? 'server' : 'player.server';
+    return `${owner}.scheduleInTicks(${ticks}, () => {\n${generator.statementToCode(block, 'DO')}})\n`;
   };
 
   for (const kind of CONDITION_KINDS) {
@@ -341,6 +348,7 @@ function actionBlock(a: Action): State | null {
     case 'takeItem':
       return { type: ACT + a.kind, fields: { ITEM: a.item, COUNT: a.count } };
     case 'message':
+    case 'broadcast':
     case 'actionbar':
     case 'title':
       return { type: ACT + a.kind, fields: { TEXT: a.text } };
@@ -404,7 +412,7 @@ function bodyBlocks(source: string, nodes: AnyNode[], codeBlock: (text: string) 
   const out: State[] = [];
   for (const node of nodes) {
     const line = OPTIONS_LINE(source, node);
-    if (line === RUN || line === FILL || line === 'if (!player) return') continue;
+    if (line === RUN || line === RUN_SERVER || line === FILL || line === 'if (!player) return') continue;
     const wait = waitOf(node);
     if (wait) {
       const inner = link(bodyBlocks(source, wait.body, codeBlock));
@@ -499,10 +507,11 @@ export function ruleBlock(source: string, statement: AnyNode, codeBlock: (text: 
     .sort((a, b) => Number(!TRIGGERS[a].prelude) - Number(!TRIGGERS[b].prelude));
   for (const id of candidates) {
     const tr = TRIGGERS[id];
-    if (lines[0] !== `const player = ${tr.player}` || lines[1] !== 'if (!player) return') continue;
+    const start = tr.server ? [`const server = ${tr.server}`] : [`const player = ${tr.player}`, 'if (!player) return'];
+    if (start.some((line, i) => lines[i] !== line)) continue;
     if (tr.fixed !== undefined && filter !== tr.fixed) continue;
     if (tr.fixed === undefined && filter && (!tr.target || tr.prelude)) continue;
-    let from = 2;
+    let from = start.length;
     let target = tr.fixed !== undefined ? '' : filter;
     if (tr.prelude) {
       const read = tr.prelude.read(lines.slice(from));

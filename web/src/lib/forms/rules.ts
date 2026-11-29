@@ -14,6 +14,11 @@ export interface Trigger {
   target: TargetKind | null;
   /** How to reach the player from the event. */
   player: string;
+  /**
+   * For events without a player (explosions, server start): how to reach the server. Such a rule
+   * starts with `const server = …` and has only actions that need no player.
+   */
+  server?: string;
   /** Whether `event.cancel()` stops what happened. */
   cancellable: boolean;
   /** A filter the event always gets, e.g. only players for a death. */
@@ -112,6 +117,22 @@ export const TRIGGERS: Record<string, Trigger> = {
   stageRemoved: { event: 'PlayerEvents.stageRemoved', target: 'stage', player: 'event.player', cancellable: false },
   // A key from the key bind form: its client script sends each press to the server under the key's name.
   keyPressed: { event: 'NetworkEvents.dataReceived', target: 'key', player: 'event.player', cancellable: false },
+  chestOpened: { event: 'PlayerEvents.chestOpened', target: null, player: 'event.player', cancellable: false },
+  chestClosed: { event: 'PlayerEvents.chestClosed', target: null, player: 'event.player', cancellable: false },
+  inventoryOpened: { event: 'PlayerEvents.inventoryOpened', target: null, player: 'event.player', cancellable: false },
+  inventoryClosed: { event: 'PlayerEvents.inventoryClosed', target: null, player: 'event.player', cancellable: false },
+  playerHurt: { event: 'EntityEvents.beforeHurt', target: null, fixed: 'minecraft:player', player: 'event.player', cancellable: true },
+  itemOnMob: { event: 'ItemEvents.entityInteracted', target: 'item', player: 'event.player', cancellable: true },
+  itemDropped: { event: 'ItemEvents.dropped', target: 'item', player: 'event.player', cancellable: true },
+  itemBroke: { event: 'ItemEvents.destroyed', target: 'item', player: 'event.player', cancellable: false },
+  smelted: { event: 'ItemEvents.smelted', target: 'item', player: 'event.player', cancellable: false },
+  // Mobs trample farmland too: then `event.player` is null and the rule does not run.
+  farmlandTrampled: { event: 'BlockEvents.farmlandTrampled', target: 'block', player: 'event.player', cancellable: true },
+  // Any command a player types; the console has no player and is never stopped.
+  commandUsed: { event: 'ServerEvents.command', target: 'command', player: 'event.parseResults.context.source.player', cancellable: true },
+  explosionBefore: { event: 'LevelEvents.beforeExplosion', target: 'dimension', player: '', server: 'event.level.server', cancellable: true },
+  explosionAfter: { event: 'LevelEvents.afterExplosion', target: 'dimension', player: '', server: 'event.level.server', cancellable: false },
+  serverLoaded: { event: 'ServerEvents.loaded', target: null, player: '', server: 'event.server', cancellable: false },
 };
 export type TriggerId = keyof typeof TRIGGERS;
 
@@ -138,6 +159,7 @@ export type Action =
   | { kind: 'give'; item: string; count: number }
   | { kind: 'takeItem'; item: string; count: number }
   | { kind: 'message'; text: string }
+  | { kind: 'broadcast'; text: string }
   | { kind: 'actionbar'; text: string }
   | { kind: 'title'; text: string }
   | { kind: 'sound'; id: string }
@@ -161,6 +183,7 @@ export const ACTION_KINDS = [
   'give',
   'takeItem',
   'message',
+  'broadcast',
   'actionbar',
   'title',
   'sound',
@@ -203,6 +226,7 @@ export function newAction(kind: Action['kind']): Action {
     case 'takeItem':
       return { kind, item: '', count: 1 };
     case 'message':
+    case 'broadcast':
     case 'actionbar':
     case 'title':
       return { kind, text: '' };
@@ -241,13 +265,24 @@ export function newAction(kind: Action['kind']): Action {
 }
 
 export function newRule(trigger: TriggerId = 'blockRightClicked'): RuleCall {
-  return { trigger, target: TRIGGERS[trigger].target === 'seconds' ? '10' : '', conditions: [], actions: [newAction('message')], extra: [] };
+  return { trigger, target: TRIGGERS[trigger].target === 'seconds' ? '10' : '', conditions: [], actions: [newAction(TRIGGERS[trigger].server ? 'broadcast' : 'message')], extra: [] };
 }
+
+/** What a rule without a player can do and check. */
+export const SERVER_ACTIONS: Action['kind'][] = ['broadcast', 'command', 'wait', 'cancel'];
+export const SERVER_CONDITIONS: Condition['kind'][] = ['chance'];
+export const isServerTrigger = (id: TriggerId) => !!TRIGGERS[id].server;
 
 /** The helper runs a command as the player, at their position, with the server's rights. */
 export const FILL = String.raw`const fill = text => text.replace(/\{input\}/g, event.input)`;
 export const RUN = `const run = command => player.server.runCommandSilent('execute as ' + player.username + ' at @s run ' + command)`;
-export const RUN_KINDS = ['title', 'sound', 'particles', 'effect', 'damage', 'xp', 'teleport', 'summon', 'command', 'takeItem'];
+/** The same helper in a rule without a player: the command runs as the server. */
+export const RUN_SERVER = `const run = command => server.runCommandSilent(command)`;
+export const RUN_KINDS = ['title', 'sound', 'particles', 'effect', 'damage', 'xp', 'teleport', 'summon', 'command', 'takeItem', 'broadcast'];
+/** The run helper a trigger needs. */
+export const runHelper = (trigger: Trigger) => (trigger.server ? RUN_SERVER : RUN);
+/** Who schedules a wait: the player's server, or the server itself. */
+const waitOwner = (trigger: Trigger) => (trigger.server ? 'server' : 'player.server');
 export const needsRun = (a: Action) => RUN_KINDS.includes(a.kind) || a.kind === 'setBlock';
 /** The start of a setblock command at the block of the event. */
 const CLICKED = `'setblock ' + event.block.x + ' ' + event.block.y + ' ' + event.block.z`;
@@ -286,7 +321,10 @@ const text = (value: string) => (value.includes('{input}') ? `fill(${quote(value
 const num = (n: number) => (Number.isFinite(n) ? n : 0);
 
 export function actionLine(a: Action, trigger: Trigger): string | null {
+  if (trigger.server && !SERVER_ACTIONS.includes(a.kind)) return null;
   switch (a.kind) {
+    case 'broadcast':
+      return a.text ? `run(${quote(`tellraw @a ${JSON.stringify({ text: a.text })}`)})` : null;
     case 'give':
       return a.item.trim() ? `player.give(${quote(`${a.count > 1 ? `${a.count}x ` : ''}${a.item.trim()}`)})` : null;
     case 'takeItem':
@@ -348,7 +386,7 @@ function actionLines(actions: Action[], trigger: Trigger): { lines: string[]; co
     if (a.kind === 'wait') {
       const rest = actionLines(actions.slice(i + 1), trigger);
       if (rest.lines.length) {
-        lines.push(`player.server.scheduleInTicks(${ticksOf(a.seconds)}, () => {`, ...rest.lines.map((l) => `  ${l}`), '})');
+        lines.push(`${waitOwner(trigger)}.scheduleInTicks(${ticksOf(a.seconds)}, () => {`, ...rest.lines.map((l) => `  ${l}`), '})');
         count += rest.count;
       }
       break;
@@ -371,7 +409,10 @@ export function ruleHead(id: TriggerId, target: string): string {
 }
 
 /** The lines every rule starts with: the player, and the checks that turn a target into code. */
-export const ruleStart = (id: TriggerId, target: string): string[] => [`const player = ${TRIGGERS[id].player}`, 'if (!player) return', ...(TRIGGERS[id].prelude?.write(target) ?? [])];
+export const ruleStart = (id: TriggerId, target: string): string[] => [
+  ...(TRIGGERS[id].server ? [`const server = ${TRIGGERS[id].server}`] : [`const player = ${TRIGGERS[id].player}`, 'if (!player) return']),
+  ...(TRIGGERS[id].prelude?.write(target) ?? []),
+];
 
 /**
  * A condition as a true/false expression (the block view's conditions), the opposite of the
@@ -422,9 +463,13 @@ export function writeRule(rule: RuleCall): { code: string; missing: boolean } {
   const actions = actionLines(rule.actions, trigger);
   const lines = [
     ...ruleStart(rule.trigger, rule.target),
-    ...rule.conditions.map(conditionLine).filter((l): l is string => l !== null),
+    // Without a player only checks that need none (chance) make sense.
+    ...rule.conditions
+      .filter((c) => !trigger.server || SERVER_CONDITIONS.includes(c.kind))
+      .map(conditionLine)
+      .filter((l): l is string => l !== null),
   ];
-  if (rule.actions.some(needsRun)) lines.push(RUN);
+  if (rule.actions.some((a) => needsRun(a) && actionLine(a, trigger) !== null)) lines.push(runHelper(trigger));
   if (actions.lines.some((l) => l.includes('fill('))) lines.push(FILL);
   lines.push(...actions.lines, ...rule.extra);
   const head = ruleHead(rule.trigger, rule.target);
@@ -465,7 +510,7 @@ export function ruleAt(source: string, offset: number): { start: number; end: nu
     for (const trigger of candidates) {
       const tr = TRIGGERS[trigger];
       // Only rules this form wrote: they start by naming the player.
-      if (body[0] !== `const player = ${tr.player}`) continue;
+      if (body[0] !== (tr.server ? `const server = ${tr.server}` : `const player = ${tr.player}`)) continue;
       if (tr.fixed !== undefined && filter !== tr.fixed) continue;
       if (tr.fixed === undefined && filter && (!tr.target || tr.prelude)) continue;
       let from = 1;
@@ -509,7 +554,7 @@ function readStatements(source: string, nodes: AnyNode[], call: RuleCall, inActi
       continue;
     }
     const line = lineOf(source, node);
-    if (line === 'if (!player) return' || line === RUN || line === FILL) continue;
+    if (line === 'if (!player) return' || line === RUN || line === RUN_SERVER || line === FILL) continue;
     const cond = readCondition(line);
     if (cond) {
       // A counter check after an action is a step in the actions: "go on only if …".
@@ -563,6 +608,15 @@ export function readAction(raw: string): Action | null {
   if ((m = line.match(new RegExp(`^run\\(${STR}\\)$`)))) {
     const cmd = unescape(m[1]);
     let c: RegExpMatchArray | null;
+    if ((c = cmd.match(/^tellraw @a (\{.*\})$/))) {
+      try {
+        const json = JSON.parse(c[1]);
+        if (Object.keys(json).length === 1 && typeof json.text === 'string') return { kind: 'broadcast', text: json.text };
+      } catch {
+        // Not plain text: stays a command.
+      }
+      return { kind: 'command', command: cmd };
+    }
     if ((c = cmd.match(/^title @s title (".*")$/))) {
       try {
         return { kind: 'title', text: JSON.parse(c[1]) };

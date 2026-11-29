@@ -19,21 +19,22 @@
   import HelpToggle from '../help/HelpToggle.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
-  import { COUNTER_OPS, CONDITION_KINDS, isBlockTrigger, newAction, newCondition, newRule, TRIGGERS, writeRule, type Action, type Condition } from './rules';
+  import { COUNTER_OPS, CONDITION_KINDS, isBlockTrigger, SERVER_ACTIONS, SERVER_CONDITIONS, newAction, newCondition, newRule, TRIGGERS, writeRule, type Action, type Condition } from './rules';
 
   /** Triggers and actions in groups, so the long lists stay easy to scan. */
   const TRIGGER_GROUPS: [string, TriggerId[]][] = [
-    ['player', ['loggedIn', 'loggedOut', 'respawned', 'died', 'chat', 'dimensionChanged', 'advancement', 'inventoryChanged']],
+    ['player', ['loggedIn', 'loggedOut', 'respawned', 'died', 'playerHurt', 'chat', 'dimensionChanged', 'advancement', 'inventoryChanged', 'chestOpened', 'chestClosed', 'inventoryOpened', 'inventoryClosed']],
     ['time', ['every']],
-    ['blocks', ['blockRightClicked', 'blockLeftClicked', 'blockBroken', 'blockPlaced']],
-    ['items', ['itemRightClicked', 'foodEaten', 'crafted', 'pickedUp']],
+    ['blocks', ['blockRightClicked', 'blockLeftClicked', 'blockBroken', 'blockPlaced', 'farmlandTrampled']],
+    ['items', ['itemRightClicked', 'itemOnMob', 'foodEaten', 'crafted', 'smelted', 'pickedUp', 'itemDropped', 'itemBroke']],
     ['mobs', ['mobKilled', 'mobHurt']],
-    ['commands', ['command', 'publicCommand', 'keyPressed']],
+    ['commands', ['command', 'publicCommand', 'commandUsed', 'keyPressed']],
+    ['world', ['explosionBefore', 'explosionAfter', 'serverLoaded']],
     ['stages', ['stageAdded', 'stageRemoved']],
   ];
   const ACTION_GROUPS: [string, Action['kind'][]][] = [
     ['items', ['give', 'takeItem']],
-    ['messages', ['message', 'actionbar', 'title', 'sound']],
+    ['messages', ['message', 'broadcast', 'actionbar', 'title', 'sound']],
     ['player', ['effect', 'heal', 'damage', 'xp', 'teleport']],
     ['world', ['particles', 'summon', 'setBlock', 'command']],
     ['progress', ['addStage', 'removeStage', 'counterAdd', 'counterSet', 'checkCounter']],
@@ -55,7 +56,9 @@
   const trigger = $derived(TRIGGERS[rule.trigger]);
   const written = $derived(writeRule(rule));
   const targetKind = $derived<PickKind>(trigger.target === 'block' ? 'block' : trigger.target === 'entity' ? 'entity' : trigger.target === 'advancement' ? 'advancement' : 'item');
-  const allowed = (k: Action['kind']) => k !== 'cancel' || trigger.cancellable;
+  // A rule without a player (explosions, server start) can only do and check what needs none.
+  const allowed = (k: Action['kind']) => (k !== 'cancel' || trigger.cancellable) && (!trigger.server || SERVER_ACTIONS.includes(k));
+  const conditionKinds = $derived(CONDITION_KINDS.filter((k) => !trigger.server || SERVER_CONDITIONS.includes(k)));
   const blockTrigger = $derived(isBlockTrigger(rule.trigger));
   // A timer needs a time: switching to it fills one in.
   let lastTrigger = rule.trigger;
@@ -164,7 +167,7 @@
       {/each}
       <select class="add" value="" onchange={(e) => { const s = e.currentTarget as HTMLSelectElement; addCondition(s.value); s.value = ''; }}>
         <option value="">+ {t('rule.addCondition')}</option>
-        {#each CONDITION_KINDS as k (k)}<option value={k}>{label('condition', k)}</option>{/each}
+        {#each conditionKinds as k (k)}<option value={k}>{label('condition', k)}</option>{/each}
       </select>
     </section>
 
@@ -209,7 +212,7 @@
           {:else if a.kind === 'wait'}
             <input class="num" type="number" min="0.05" step="0.5" bind:value={a.seconds} aria-label={t('rule.seconds')} />
             <span class="muted grow">{t('rule.waitThen')}</span>
-          {:else if a.kind === 'message' || a.kind === 'actionbar' || a.kind === 'title'}
+          {:else if a.kind === 'message' || a.kind === 'broadcast' || a.kind === 'actionbar' || a.kind === 'title'}
             <input class="grow" bind:value={a.text} spellcheck="false" />
           {:else if a.kind === 'sound'}
             <IdInput bind:value={a.id} kind="other" pick={(k) => pick(k, 'minecraft:sound_event')} placeholder="minecraft:entity.player.levelup" />
