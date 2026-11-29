@@ -354,7 +354,7 @@
           </span>
           <span class="row">
             {#each SIZES.filter((s) => s !== picture.width) as size (size)}
-              <button type="button" class="quiet" onclick={() => scaleTo(size)}>{t('texture.scale', { size: String(size) })}</button>
+              <button type="button" class="quiet" onclick={() => scaleTo(size)}>{t('texture.scaleTo', { width: String(size), height: String(Math.round((picture.height / picture.width) * size)) })}</button>
             {/each}
           </span>
         </div>

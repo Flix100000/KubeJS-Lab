@@ -108,3 +108,26 @@ export function writeSound(s: Sound, before: { sounds: string | null; song: stri
   }
   return files;
 }
+
+/**
+ * The length of an Ogg Vorbis file in seconds, from its own headers: the sample rate in the
+ * identification header and the sample position of the last page. Null if it is no Ogg Vorbis.
+ */
+export function oggSeconds(bytes: Uint8Array): number | null {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const at = (i: number, text: string) => [...text].every((c, k) => bytes[i + k] === c.charCodeAt(0));
+  let rate = 0;
+  for (let i = 0; i < Math.min(bytes.length - 16, 512); i++) {
+    if (bytes[i] === 1 && at(i + 1, 'vorbis')) {
+      rate = view.getUint32(i + 12, true);
+      break;
+    }
+  }
+  if (!rate) return null;
+  for (let i = bytes.length - 14; i >= 0; i--) {
+    if (!at(i, 'OggS')) continue;
+    const samples = Number(view.getBigInt64(i + 6, true));
+    return samples > 0 ? Math.round((samples / rate) * 10) / 10 : null;
+  }
+  return null;
+}

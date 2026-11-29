@@ -20,7 +20,7 @@
   import HelpButton from '../help/HelpButton.svelte';
   import HelpText from '../help/HelpText.svelte';
   import HelpToggle from '../help/HelpToggle.svelte';
-  import { DISC_LOOKS, DISC_SCRIPT, discId, newSound, oggPath, songPath, soundsJsonPath, validSoundId, writeSound } from './sound';
+  import { DISC_LOOKS, DISC_SCRIPT, discId, newSound, oggPath, oggSeconds, songPath, soundsJsonPath, validSoundId, writeSound } from './sound';
 
   let { request }: { request: SoundFormRequest } = $props();
 
@@ -74,11 +74,14 @@
     chosen = file;
     if (chosenUrl) URL.revokeObjectURL(chosenUrl);
     chosenUrl = URL.createObjectURL(file);
-    // The length for the jukebox, read from the file itself.
-    const audio = new Audio(chosenUrl);
-    audio.addEventListener('loadedmetadata', () => {
-      if (Number.isFinite(audio.duration)) sound.seconds = Math.round(audio.duration * 10) / 10;
-    });
+    // The length for the jukebox, read from the file's own headers.
+    file
+      .arrayBuffer()
+      .then((buffer) => {
+        const seconds = oggSeconds(new Uint8Array(buffer));
+        if (seconds) sound.seconds = seconds;
+      })
+      .catch(() => {});
     // A file named like a sound gives the id a start.
     if (!editing && sound.id === 'kubejs:') sound.id = `kubejs:${file.name.replace(/\.ogg$/i, '').toLowerCase().replace(/[^a-z0-9_.-]/g, '_')}`;
   }
