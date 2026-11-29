@@ -25,6 +25,7 @@ import {
   type CallState,
 } from './api';
 import { CODE, CODE_VALUE } from './names';
+import { ruleBlock } from './rules';
 import type { Binding, EventEntry } from '../wiki/data';
 
 type State = Blockly.serialization.blocks.State;
@@ -218,7 +219,14 @@ class Reader {
     switch (node.type) {
       case 'ExpressionStatement': {
         const e = node.expression;
-        if (e.type === 'CallExpression') return this.event(e) ?? this.call(e, false);
+        if (e.type === 'CallExpression') {
+          // A rule as the form writes it becomes plain-word blocks, if they write the same code.
+          if (!this.commentsIn(node.start, node.end).length) {
+            const rule = ruleBlock(this.code, node as AnyNode, (text) => codeBlock(text, 0));
+            if (rule && this.sameCode(rule, node)) return rule;
+          }
+          return this.event(e) ?? this.call(e, false);
+        }
         if (e.type === 'AssignmentExpression' && e.left.type === 'Identifier' && this.vars.has(e.left.name)) {
           const VAR = { id: this.vars.get(e.left.name)! };
           if (e.operator === '=') return { type: 'variables_set', fields: { VAR }, inputs: { VALUE: { block: this.value(e.right) } } };

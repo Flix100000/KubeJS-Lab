@@ -245,10 +245,10 @@ export function newRule(trigger: TriggerId = 'blockRightClicked'): RuleCall {
 }
 
 /** The helper runs a command as the player, at their position, with the server's rights. */
-const FILL = String.raw`const fill = text => text.replace(/\{input\}/g, event.input)`;
-const RUN = `const run = command => player.server.runCommandSilent('execute as ' + player.username + ' at @s run ' + command)`;
-const RUN_KINDS = ['title', 'sound', 'particles', 'effect', 'damage', 'xp', 'teleport', 'summon', 'command', 'takeItem'];
-const needsRun = (a: Action) => RUN_KINDS.includes(a.kind) || a.kind === 'setBlock';
+export const FILL = String.raw`const fill = text => text.replace(/\{input\}/g, event.input)`;
+export const RUN = `const run = command => player.server.runCommandSilent('execute as ' + player.username + ' at @s run ' + command)`;
+export const RUN_KINDS = ['title', 'sound', 'particles', 'effect', 'damage', 'xp', 'teleport', 'summon', 'command', 'takeItem'];
+export const needsRun = (a: Action) => RUN_KINDS.includes(a.kind) || a.kind === 'setBlock';
 /** The start of a setblock command at the block of the event. */
 const CLICKED = `'setblock ' + event.block.x + ' ' + event.block.y + ' ' + event.block.z`;
 
@@ -260,7 +260,7 @@ function counterCheck(name: string, op: CounterOp, value: number): string | null
   return `if (${counter(name)} ${stop} ${Math.round(value)}) return`;
 }
 
-function conditionLine(c: Condition): string | null {
+export function conditionLine(c: Condition): string | null {
   switch (c.kind) {
     case 'held':
       return c.value.trim() ? `if (!Ingredient.of(${quote(c.value.trim())}).test(player.mainHandItem)) return` : null;
@@ -285,7 +285,7 @@ function conditionLine(c: Condition): string | null {
 const text = (value: string) => (value.includes('{input}') ? `fill(${quote(value)})` : quote(value));
 const num = (n: number) => (Number.isFinite(n) ? n : 0);
 
-function actionLine(a: Action, trigger: Trigger): string | null {
+export function actionLine(a: Action, trigger: Trigger): string | null {
   switch (a.kind) {
     case 'give':
       return a.item.trim() ? `player.give(${quote(`${a.count > 1 ? `${a.count}x ` : ''}${a.item.trim()}`)})` : null;
@@ -363,20 +363,71 @@ function actionLines(actions: Action[], trigger: Trigger): { lines: string[]; co
   return { lines, count };
 }
 
+/** The event line a rule starts with, e.g. `BlockEvents.broken('minecraft:stone', event => {`. */
+export function ruleHead(id: TriggerId, target: string): string {
+  const trigger = TRIGGERS[id];
+  const filter = trigger.fixed ?? (trigger.target && !trigger.prelude && target.trim() ? target.trim() : '');
+  return filter ? `${trigger.event}(${quote(filter)}, event => {` : `${trigger.event}(event => {`;
+}
+
+/** The lines every rule starts with: the player, and the checks that turn a target into code. */
+export const ruleStart = (id: TriggerId, target: string): string[] => [`const player = ${TRIGGERS[id].player}`, 'if (!player) return', ...(TRIGGERS[id].prelude?.write(target) ?? [])];
+
+/**
+ * A condition as a true/false expression (the block view's conditions), the opposite of the
+ * early return the form writes.
+ */
+export function conditionExpr(c: Condition): string {
+  const v = 'value' in c && typeof c.value === 'string' ? quote(c.value.trim()) : '';
+  switch (c.kind) {
+    case 'held':
+      return `Ingredient.of(${v}).test(player.mainHandItem)`;
+    case 'dimension':
+      return `String(player.level.dimension) === ${v}`;
+    case 'hasStage':
+      return `player.stages.has(${v})`;
+    case 'lacksStage':
+      return `!player.stages.has(${v})`;
+    case 'chance':
+      return `Math.random() < ${Math.max(0, Math.min(1, c.value))}`;
+    case 'creative':
+      return 'player.isCreative()';
+    case 'survival':
+      return '!(player.isCreative() || player.isSpectator())';
+    case 'counter':
+      return `${counter(c.name || '_')} ${c.op === 'atLeast' ? '>=' : c.op === 'exactly' ? '===' : '<'} ${Math.round(c.value)}`;
+  }
+}
+
+/** The condition an expression stands for, if it is one `conditionExpr` writes. */
+export function readConditionExpr(text: string): Condition | null {
+  let m: RegExpMatchArray | null;
+  const t = text.trim();
+  if ((m = t.match(new RegExp(`^Ingredient\\.of\\(${STR}\\)\\.test\\(player\\.mainHandItem\\)$`)))) return { kind: 'held', value: unescape(m[1]) };
+  if ((m = t.match(new RegExp(`^String\\(player\\.level\\.dimension\\) === ${STR}$`)))) return { kind: 'dimension', value: unescape(m[1]) };
+  if ((m = t.match(new RegExp(`^player\\.stages\\.has\\(${STR}\\)$`)))) return { kind: 'hasStage', value: unescape(m[1]) };
+  if ((m = t.match(new RegExp(`^!player\\.stages\\.has\\(${STR}\\)$`)))) return { kind: 'lacksStage', value: unescape(m[1]) };
+  if ((m = t.match(/^Math\.random\(\) < ([\d.]+)$/))) return { kind: 'chance', value: Number(m[1]) };
+  if (t === 'player.isCreative()') return { kind: 'creative' };
+  if (t === '!(player.isCreative() || player.isSpectator())') return { kind: 'survival' };
+  if ((m = t.match(new RegExp(`^player\\.persistentData\\.getInt\\(${STR}\\) (>=|===|<) (-?\\d+)$`)))) {
+    const op: CounterOp = m[2] === '>=' ? 'atLeast' : m[2] === '===' ? 'exactly' : 'below';
+    return { kind: 'counter', name: unescape(m[1]), op, value: Number(m[3]) };
+  }
+  return null;
+}
+
 export function writeRule(rule: RuleCall): { code: string; missing: boolean } {
   const trigger = TRIGGERS[rule.trigger];
   const actions = actionLines(rule.actions, trigger);
   const lines = [
-    `const player = ${trigger.player}`,
-    'if (!player) return',
-    ...(trigger.prelude?.write(rule.target) ?? []),
+    ...ruleStart(rule.trigger, rule.target),
     ...rule.conditions.map(conditionLine).filter((l): l is string => l !== null),
   ];
   if (rule.actions.some(needsRun)) lines.push(RUN);
   if (actions.lines.some((l) => l.includes('fill('))) lines.push(FILL);
   lines.push(...actions.lines, ...rule.extra);
-  const filter = trigger.fixed ?? (trigger.target && !trigger.prelude && rule.target.trim() ? rule.target.trim() : '');
-  const head = filter ? `${trigger.event}(${quote(filter)}, event => {` : `${trigger.event}(event => {`;
+  const head = ruleHead(rule.trigger, rule.target);
   // An own command or key needs its name; a timer needs a time.
   const unnamed =
     ((trigger.target === 'command' || trigger.target === 'key') && !rule.target.trim()) ||
@@ -474,7 +525,7 @@ function readStatements(source: string, nodes: AnyNode[], call: RuleCall, inActi
   }
 }
 
-function readCondition(line: string): Condition | null {
+export function readCondition(line: string): Condition | null {
   let m: RegExpMatchArray | null;
   if ((m = line.match(new RegExp(`^if \\(!Ingredient\\.of\\(${STR}\\)\\.test\\(player\\.mainHandItem\\)\\) return$`)))) return { kind: 'held', value: unescape(m[1]) };
   if ((m = line.match(new RegExp(`^if \\(String\\(player\\.level\\.dimension\\) !== ${STR}\\) return$`)))) return { kind: 'dimension', value: unescape(m[1]) };
@@ -490,7 +541,7 @@ function readCondition(line: string): Condition | null {
   return null;
 }
 
-function readAction(raw: string): Action | null {
+export function readAction(raw: string): Action | null {
   // fill('…') only marks texts with {input}; the text itself is what the form shows.
   const line = raw.replace(/fill\(('(?:[^'\\]|\\.)*')\)/g, '$1');
   let m: RegExpMatchArray | null;

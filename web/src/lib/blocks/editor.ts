@@ -15,6 +15,7 @@ import { apiCategories, defineApiBlocks, EVENT, ID, registerApiCallbacks, type A
 import type { Pick, PickKind } from '../Picker.svelte';
 import { codeToBlocks, plainCode } from './fromCode';
 import { CODE, CODE_VALUE } from './names';
+import { defineRuleBlocks, ruleCategories } from './rules';
 
 const CODE_COLOUR = '#5b6770';
 
@@ -56,6 +57,7 @@ function setUp() {
   if (ready) return;
   ready = true;
   registerFieldMultilineInput();
+  defineRuleBlocks();
 
   // Layer 0: anything the other blocks cannot say. Its text goes into the file as it is.
   Blockly.Blocks[CODE] = {
@@ -193,7 +195,8 @@ function toolbox(api: ApiContext | null): Blockly.utils.toolbox.ToolboxDefinitio
   return {
     kind: 'categoryToolbox',
     contents: [
-      ...(api ? [...apiCategories(api), { kind: 'sep' }] : []),
+      // Plain words first: rules for server scripts, where the rule events run.
+      ...(api?.scriptType === 'server' ? [...ruleCategories(), { kind: 'sep' }] : []),
       category(t('blocks.cat.code'), CODE_COLOUR, [CODE, CODE_VALUE]),
       { kind: 'sep' },
       category(t('blocks.cat.logic'), '%{BKY_LOGIC_HUE}', ['controls_if', 'logic_compare', 'logic_operation', 'logic_negate', 'logic_boolean', 'logic_null', 'logic_ternary']),
@@ -204,6 +207,8 @@ function toolbox(api: ApiContext | null): Blockly.utils.toolbox.ToolboxDefinitio
       { kind: 'sep' },
       { kind: 'category', name: t('blocks.cat.variables'), colour: '%{BKY_VARIABLES_HUE}', custom: 'VARIABLE' },
       { kind: 'category', name: t('blocks.cat.functions'), colour: '%{BKY_PROCEDURES_HUE}', custom: 'PROCEDURE' },
+      // Every event, method and global of the dump, with their Java names: for people who know KubeJS.
+      ...(api ? [{ kind: 'sep' }, { kind: 'category', name: t('blocks.cat.expert'), colour: '#4a5a6a', contents: apiCategories(api) }] : []),
     ],
   } as Blockly.utils.toolbox.ToolboxDefinition;
 }
