@@ -1,12 +1,14 @@
 <script lang="ts">
   import { t } from '../i18n.svelte';
   import {
+    loadBuilders,
     loadClassIndex,
     loadEvents,
     loadMeta,
     loadRecipes,
     loadRegistries,
     shortName,
+    type BuilderRegistry,
     type ClassIndex,
     type EventGroup,
     type Meta,
@@ -27,6 +29,7 @@
   let classIndex = $state<ClassIndex | null>(null);
   let namespaces = $state<RecipeNamespace[]>([]);
   let registries = $state<RegistryInfo[]>([]);
+  let builders = $state<BuilderRegistry[]>([]);
   let failed = $state<string[]>([]);
 
   // Each part on its own: one that fails (e.g. no permission) leaves the others usable.
@@ -38,6 +41,7 @@
   take('classes', loadClassIndex(), (v) => (classIndex = v));
   take('recipes', loadRecipes(), (v) => (namespaces = v));
   take('registries', loadRegistries(), (v) => (registries = v));
+  take('builders', loadBuilders(), (v) => (builders = v));
 
   interface Hit {
     label: string;
@@ -200,7 +204,7 @@
     {/if}
     {#key route.kind + '|' + route.id}
       {#if route.kind === 'home' || route.kind === 'addon'}
-        <Overview kind={route.kind} id={route.id} {meta} {groups} {namespaces} {classIndex} />
+        <Overview kind={route.kind} id={route.id} {meta} {groups} {namespaces} {classIndex} {builders} />
       {:else if route.kind === 'group' || route.kind === 'event'}
         <EventPages kind={route.kind} id={route.id} {groups} />
       {:else if route.kind === 'namespace' || route.kind === 'recipe'}

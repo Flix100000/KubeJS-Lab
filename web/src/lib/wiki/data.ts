@@ -34,6 +34,8 @@ export interface Binding {
   scriptTypes: ScriptType[];
   kind: 'class' | 'object' | 'value';
   type?: string;
+  /** The mod its Java class ships in. */
+  mod?: string;
 }
 
 export interface ClassIndex {
@@ -98,6 +100,8 @@ export interface RecipeType {
   keys: RecipeKey[];
   constructors: string[][];
   functions: string[];
+  /** The addon whose code makes this type scriptable, when that is not KubeJS itself. */
+  addon?: string;
 }
 
 export interface RecipeNamespace {
@@ -176,7 +180,7 @@ export const loadDataIds = () =>
 export interface BuilderRegistry {
   registry: string;
   defaultType: string | null;
-  types: { type: string; builderClass: string }[];
+  types: { type: string; builderClass: string; mod?: string }[];
 }
 /** What startup registry events can create: per registry the builder types and their classes. */
 export const loadBuilders = () => load<{ registries: BuilderRegistry[] }>('builders').then((d) => d.registries);

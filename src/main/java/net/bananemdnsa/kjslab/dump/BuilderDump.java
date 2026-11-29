@@ -20,7 +20,8 @@ public final class BuilderDump {
     }
 
     /** One kind of object a registry event can create, e.g. {@code kubejs:sword}. */
-    public record TypeEntry(String type, String builderClass) {
+    /** @param mod the mod its builder class ships in, e.g. an addon that adds the type; null if unknown */
+    public record TypeEntry(String type, String builderClass, String mod) {
     }
 
     /**
@@ -39,12 +40,12 @@ public final class BuilderDump {
             BuilderTypeRegistryHandler.Info<?> info = entry.getValue();
             List<TypeEntry> types = new ArrayList<>();
             for (BuilderType<?> type : info.types()) {
-                types.add(new TypeEntry(type.type().toString(), type.builderClass().getName()));
+                types.add(new TypeEntry(type.type().toString(), type.builderClass().getName(), ModOrigin.of(type.builderClass())));
             }
             BuilderType<?> fallback = info.defaultType();
             // create(name) without a type makes the default one; it is not always among the named types.
             if (fallback != null && types.stream().noneMatch(t -> t.type().equals(fallback.type().toString()))) {
-                types.add(new TypeEntry(fallback.type().toString(), fallback.builderClass().getName()));
+                types.add(new TypeEntry(fallback.type().toString(), fallback.builderClass().getName(), ModOrigin.of(fallback.builderClass())));
             }
             if (types.isEmpty()) {
                 continue;

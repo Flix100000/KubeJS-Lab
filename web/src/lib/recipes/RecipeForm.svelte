@@ -29,6 +29,9 @@
   import HelpToggle from '../help/HelpToggle.svelte';
   import FieldName from '../help/FieldName.svelte';
   import { emptyValue, gridFrom, gridToValues, hasGrid, newCall, writeCall, type Grid } from './model';
+  import { customCall } from './fromJson';
+  import { getRecipeJson } from '../api';
+  import { loadRecipeIds } from '../wiki/data';
 
   interface Props {
     request: RecipeFormRequest;
@@ -46,6 +49,8 @@
   let filter = $state('');
   /** Also list the other spellings of a type (folded by default); a search always finds them. */
   let showAliases = $state(false);
+  /** Also list types the form has no fields for (folded by default); a search always finds them. */
+  let showNoFields = $state(false);
   let filterInput: HTMLInputElement | undefined = $state();
   let dialog: HTMLDivElement | undefined = $state();
   // Take the focus from the code editor, so typing goes into the form.
@@ -65,12 +70,19 @@
   /** Common types first, the rest by mod and name. */
   const ordered = $derived([...catalog.types].sort((a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id)));
   const aliasCount = $derived(catalog.types.filter((type) => TYPE_ALIASES[type.id] && catalog.types.some((t) => t.id === TYPE_ALIASES[type.id])).length);
+  /**
+   * A type whose schema names no fields (a mod registered the recipe type, but no script schema
+   * describes it): the form can only take its JSON.
+   */
+  const noFields = (type: RecipeType) => type.keys.every((k) => k.excluded);
+  const noFieldsCount = $derived(catalog.types.filter(noFields).length);
   const visible = $derived.by(() => {
     const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
     return ordered.filter((type) => {
       // An alias whose main type exists stays folded unless asked for or searched.
       const folded = TYPE_ALIASES[type.id] && catalog.types.some((t) => t.id === TYPE_ALIASES[type.id]);
       if (folded && !showAliases && words.length === 0) return false;
+      if (noFields(type) && !showNoFields && words.length === 0) return false;
       // The description counts too, so "furnace" or "Werkbank" finds the right types.
       const text = `${type.id} ${helpFor(typeHelpKeys(type.id))?.text ?? ''}`.toLowerCase();
       return words.every((w) => text.includes(w));
@@ -91,7 +103,29 @@
     }
     call = next;
     setUpGrid();
+    if (noFields(type)) void loadExample(type.id);
   }
+
+  // ---- types without fields: the recipe as JSON, written as `event.custom(...)`
+  let customJson = $state('');
+  /** Starts from a recipe of this type the game already has, else from just its type. */
+  async function loadExample(typeId: string) {
+    customJson = JSON.stringify({ type: typeId }, null, 2);
+    try {
+      const example = (await loadRecipeIds()).find((r) => r.serializer === typeId || r.type === typeId);
+      if (example && call?.type.id === typeId) customJson = JSON.stringify(JSON.parse(await getRecipeJson(example.id)), null, 2);
+    } catch {
+      // No example: the bare type stays.
+    }
+  }
+  const customParsed = $derived.by(() => {
+    try {
+      const v = JSON.parse(customJson);
+      return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+    } catch {
+      return null;
+    }
+  });
 
   /** The call with the grid written into pattern and key. */
   /** With a namespace in the settings, a recipe without an id gets `<namespace>:<result>`. */
@@ -108,7 +142,14 @@
     const { pattern, key } = gridToValues(grid);
     return { ...call, id, values: { ...call.values, pattern, key } };
   });
-  const written = $derived(effective ? writeCall(effective, request.indent) : null);
+  const written = $derived.by(() => {
+    if (!effective) return null;
+    if (!noFields(effective.type)) return writeCall(effective, request.indent);
+    // Without fields the JSON is the recipe; a broken one counts as missing.
+    return customParsed
+      ? { code: customCall(customParsed, effective.receiver, effective.id, request.indent), missing: [], dropped: [] }
+      : { code: '', missing: ['json'], dropped: [] };
+  });
   const keys = $derived(call ? call.type.keys.filter((k) => !k.excluded && !(grid && (k.names[0] === 'pattern' || k.names[0] === 'key'))) : []);
 
   async function pickCell(i: number) {
@@ -182,11 +223,17 @@
             <button type="button" class="type-row" onclick={() => chooseType(type)} title={typeHelp?.text}>
               <code>{type.id}</code>
               {#if TYPE_ALIASES[type.id]}<span class="alias">{t('recipe.form.aliasOf', { type: TYPE_ALIASES[type.id] })}</span>{/if}
+              {#if noFields(type)}<span class="alias">{t('recipe.form.jsonOnly')}</span>{/if}
               <span class="muted">{help.level === 'beginner' && typeHelp ? typeHelp.text : type.keys.filter((k) => !k.excluded && !k.optional).map((k) => k.names[0]).join(', ')}</span>
             </button>
           </li>
         {/each}
       </ul>
+      {#if noFieldsCount && !filter.trim()}
+        <button type="button" class="quiet small aliases" onclick={() => (showNoFields = !showNoFields)} aria-expanded={showNoFields}>
+          {showNoFields ? '▾' : '▸'} {t('recipe.form.noFields', { count: String(noFieldsCount) })}
+        </button>
+      {/if}
       {#if aliasCount && !filter.trim()}
         <button type="button" class="quiet small aliases" onclick={() => (showAliases = !showAliases)} aria-expanded={showAliases}>
           {showAliases ? '▾' : '▸'} {t('recipe.form.aliases', { count: String(aliasCount) })}
@@ -194,6 +241,14 @@
       {/if}
     {:else}
       <div class="fields">
+        {#if noFields(call.type)}
+          <div class="field">
+            <span class="label">{t('recipe.form.json')} <HelpButton entry={helpFor(['help.recipe.json'])} /></span>
+            <textarea class="json" bind:value={customJson} spellcheck="false" rows="12"></textarea>
+            <HelpText entry={helpFor(['help.recipe.json'])} />
+            {#if !customParsed}<span class="warn">{t('recipe.form.jsonBroken')}</span>{/if}
+          </div>
+        {/if}
         {#if grid}
           <div class="field">
             <span class="label">
@@ -318,6 +373,17 @@
     border: 1px solid var(--border);
     border-radius: 8px;
     white-space: nowrap;
+  }
+  .json {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 12px;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px;
+    resize: vertical;
+    min-width: 0;
   }
   .aliases {
     align-self: flex-start;

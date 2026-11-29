@@ -8,6 +8,7 @@ import dev.latvian.mods.kubejs.recipe.component.RecipeComponent;
 import dev.latvian.mods.kubejs.recipe.schema.RecipeConstructor;
 import dev.latvian.mods.kubejs.recipe.schema.RecipeNamespace;
 import dev.latvian.mods.kubejs.recipe.schema.RecipeSchema;
+import dev.latvian.mods.kubejs.recipe.schema.RecipeSchemaRegistry;
 import dev.latvian.mods.kubejs.recipe.schema.RecipeSchemaStorage;
 import dev.latvian.mods.kubejs.recipe.schema.RecipeSchemaType;
 import dev.latvian.mods.kubejs.plugin.KubeJSPlugin;
@@ -18,6 +19,7 @@ import dev.latvian.mods.kubejs.server.ServerScriptManager;
 import dev.latvian.mods.rhino.ContextFactory;
 import dev.latvian.mods.rhino.type.TypeInfo;
 import dev.latvian.mods.rhino.util.wrap.TypeWrapper;
+import net.bananemdnsa.kjslab.KjsLab;
 import net.minecraft.server.MinecraftServer;
 
 import java.lang.ref.WeakReference;
@@ -58,8 +60,17 @@ public final class RecipeDump {
      *                     {@code event.recipes.minecraft.smelting(result, ingredient)}
      * @param functions    builder methods on the created recipe, e.g. {@code .xp(1)}
      */
+    /**
+     * @param addon the mod whose code makes this type scriptable (its recipe class or components),
+     *              when that is an addon rather than KubeJS itself, e.g. KubeJS Delight for
+     *              {@code farmersdelight:cooking}; null otherwise
+     */
     public record RecipeType(String id, String parent, boolean hidden, List<Key> keys, List<List<String>> constructors,
-                             List<String> functions) {
+                             List<String> functions, String addon) {
+        public RecipeType(String id, String parent, boolean hidden, List<Key> keys, List<List<String>> constructors,
+                          List<String> functions) {
+            this(id, parent, hidden, keys, constructors, functions, null);
+        }
     }
 
     public record Namespace(String name, List<RecipeType> types) {
@@ -89,17 +100,50 @@ public final class RecipeDump {
         ServerScriptManager manager = ((ReloadableServerResourcesKJS) server.getServerResources().managers())
                 .kjs$getServerScriptManager();
         RecipeSchemaStorage storage = manager.recipeSchemaStorage;
+        Map<String, String> owners = schemaOwners(manager);
         List<Namespace> namespaces = new ArrayList<>();
         for (RecipeNamespace namespace : storage.namespaces.values()) {
             List<RecipeType> types = new ArrayList<>();
             for (RecipeSchemaType type : namespace.values()) {
-                types.add(type(storage, type));
+                RecipeType found = type(storage, type);
+                String owner = owners.get(found.id());
+                types.add(owner == null || found.addon() != null ? found : new RecipeType(found.id(), found.parent(), found.hidden(),
+                        found.keys(), found.constructors(), found.functions(), owner));
             }
             types.sort(Comparator.comparing(RecipeType::id));
             namespaces.add(new Namespace(namespace.name, types));
         }
         namespaces.sort(Comparator.comparing(Namespace::name));
         return new Recipes(namespaces);
+    }
+
+    /**
+     * Which addon registers which recipe type: every addon plugin registers its schemas once more,
+     * into an empty storage of its own, and what lands there is its. Schemas built only from
+     * KubeJS' own components cannot be told apart otherwise.
+     */
+    private static Map<String, String> schemaOwners(ServerScriptManager manager) {
+        Map<String, String> owners = new LinkedHashMap<>();
+        for (KubeJSPlugin plugin : KubeJSPlugins.getAll()) {
+            String mod = ModOrigin.of(plugin.getClass());
+            if (mod == null || ModOrigin.BASE.contains(mod)) {
+                continue;
+            }
+            RecipeSchemaStorage own = new RecipeSchemaStorage(manager);
+            try {
+                plugin.registerRecipeSchemas(new RecipeSchemaRegistry(own));
+            } catch (Throwable e) {
+                // Some plugins build on types of others that the empty storage lacks; what was
+                // registered before that still counts.
+                KjsLab.LOGGER.debug("Could not replay the recipe schemas of {}", mod, e);
+            }
+            for (RecipeNamespace namespace : own.namespaces.values()) {
+                for (String path : namespace.keySet()) {
+                    owners.putIfAbsent(namespace.name + ":" + path, mod);
+                }
+            }
+        }
+        return owners;
     }
 
     private static RecipeType type(RecipeSchemaStorage storage, RecipeSchemaType type) {
@@ -116,7 +160,23 @@ public final class RecipeDump {
         List<String> functions = new ArrayList<>(schema.functions.keySet());
         functions.sort(null);
         return new RecipeType(type.id.toString(), type.parent == null ? null : type.parent.id.toString(),
-                schema.isHidden(), keys, constructors, functions);
+                schema.isHidden(), keys, constructors, functions, addonOf(schema));
+    }
+
+    /** The addon behind a schema: the mod of its recipe class, else of one of its components. */
+    private static String addonOf(RecipeSchema schema) {
+        List<Class<?>> classes = new ArrayList<>();
+        try {
+            if (schema.recipeFactory != null && schema.recipeFactory.recipeType() != null) {
+                classes.add(schema.recipeFactory.recipeType().asClass());
+            }
+        } catch (RuntimeException e) {
+            // No recipe class to tell by; the components still may.
+        }
+        for (RecipeKey<?> key : schema.keys) {
+            classes.add(key.component.getClass());
+        }
+        return ModOrigin.addonOf(classes);
     }
 
     private static <T> Key key(RecipeSchemaStorage storage, RecipeSchemaType type, RecipeKey<T> key) {

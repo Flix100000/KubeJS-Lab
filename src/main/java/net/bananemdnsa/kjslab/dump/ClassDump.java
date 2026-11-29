@@ -41,8 +41,12 @@ public final class ClassDump {
      * @param kind  "class" (static members, e.g. {@code Item.of}), "object" (an instance, e.g.
      *              {@code Utils}) or "value" (anything else)
      * @param type  the Java class behind it, or the JS type for values
+     * @param mod   the mod that class ships in, so the wiki can list it under its addon; null if unknown
      */
-    public record Binding(String name, List<String> scriptTypes, String kind, String type) {
+    public record Binding(String name, List<String> scriptTypes, String kind, String type, String mod) {
+        public Binding(String name, List<String> scriptTypes, String kind, String type) {
+            this(name, scriptTypes, kind, type, null);
+        }
     }
 
     public record PackageEntry(String name, List<String> classes) {
@@ -143,7 +147,7 @@ public final class ClassDump {
         }
 
         Binding toBinding() {
-            return new Binding(name, List.copyOf(scriptTypes), kind, type);
+            return new Binding(name, List.copyOf(scriptTypes), kind, type, ModOrigin.of(javaClass));
         }
     }
 
