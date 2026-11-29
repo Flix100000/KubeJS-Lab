@@ -35,6 +35,13 @@ final class JarTextures implements EditorHttpServer.IconSource {
         return CompletableFuture.completedFuture(png.length == 0 ? null : png);
     }
 
+    @Override
+    public CompletableFuture<byte[]> texture(String namespace, String path) {
+        int slash = path.indexOf('/');
+        byte[] png = slash < 0 ? null : read(namespace, path.substring(0, slash), path.substring(slash + 1));
+        return CompletableFuture.completedFuture(png);
+    }
+
     private static byte[] read(String namespace, String folder, String path) {
         IModFile file = ModList.get().getModFileById(namespace) == null ? null
                 : ModList.get().getModFileById(namespace).getFile();

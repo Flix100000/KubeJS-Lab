@@ -51,11 +51,19 @@ public final class EditorHttpServer {
     /** Pictures of items. Completes with PNG bytes, or null if there is no picture. */
     public interface IconSource {
         CompletableFuture<byte[]> item(String namespace, String path);
+
+        /**
+         * A texture file from the loaded resources, such as {@code minecraft} + {@code item/diamond}
+         * for assets/minecraft/textures/item/diamond.png. Null if there is none.
+         */
+        default CompletableFuture<byte[]> texture(String namespace, String path) {
+            return CompletableFuture.completedFuture(null);
+        }
     }
 
     /** An item id as it may appear in an icon URL: lower case, no way out of the folder. */
     private static final Pattern ICON = Pattern.compile(
-            "/icons/item/([a-z0-9_.-]+)/([a-z0-9_./-]+)\\.png");
+            "/icons/(item|texture)/([a-z0-9_.-]+)/([a-z0-9_./-]+)\\.png");
     private static final long ICON_TIMEOUT_SECONDS = 20;
 
     private final HttpServer http;
@@ -189,15 +197,18 @@ public final class EditorHttpServer {
             try {
                 checkHost(exchange);
                 Matcher match = ICON.matcher(exchange.getRequestURI().getPath());
-                if (!match.matches() || match.group(2).contains("..") || icons == null) {
+                if (!match.matches() || match.group(3).contains("..") || icons == null) {
                     throw new HttpError(404, "No such icon");
                 }
-                byte[] png = icons.item(match.group(1), match.group(2)).get(ICON_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                boolean texture = match.group(1).equals("texture");
+                byte[] png = (texture ? icons.texture(match.group(2), match.group(3)) : icons.item(match.group(2), match.group(3)))
+                        .get(ICON_TIMEOUT_SECONDS, TimeUnit.SECONDS);
                 if (png == null) {
                     throw new HttpError(404, "No such icon");
                 }
                 // Items do not change while the game runs; an hour saves re-rendering on every page.
-                send(exchange, new ApiResponse(200, "image/png", Map.of("Cache-Control", "max-age=3600"), png));
+                // Textures can change with a resource reload, so they are fetched fresh.
+                send(exchange, new ApiResponse(200, "image/png", Map.of("Cache-Control", texture ? "no-cache" : "max-age=3600"), png));
             } catch (HttpError e) {
                 send(exchange, ApiResponse.text(e.status, e.getMessage()));
             } catch (ExecutionException | TimeoutException e) {

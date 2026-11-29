@@ -1,6 +1,6 @@
 <script lang="ts">
   import FileTree from './FileTree.svelte';
-  import { isEditable, type TreeNode } from './tree';
+  import { isEditable, isPicture, type TreeNode } from './tree';
 
   interface Props {
     nodes: TreeNode[];
@@ -45,9 +45,9 @@
         <button
           class="row"
           class:selected={node.path === selected}
-          class:locked={!isEditable(node.path)}
+          class:locked={!isEditable(node.path) && !isPicture(node.path)}
           style:padding-left="{depth * 14 + 22}px"
-          onclick={() => isEditable(node.path) && onopen(node.path)}
+          onclick={() => (isEditable(node.path) || isPicture(node.path)) && onopen(node.path)}
           oncontextmenu={context(node)}
         >
           {node.name}{#if dirty.has(node.path)}<span class="dot">●</span>{/if}

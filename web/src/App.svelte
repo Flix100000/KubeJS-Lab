@@ -34,6 +34,7 @@
   import { findAt, type RecipeCall } from './lib/recipes/model';
   import { callFromJson, customCall } from './lib/recipes/fromJson';
   import BuilderForm, { type BuilderFormRequest } from './lib/builders/BuilderForm.svelte';
+  import TextureEditor, { type TextureRequest } from './lib/texture/TextureEditor.svelte';
   import { loadBuilderCatalog, readBuilderCall, type BuilderCatalog } from './lib/builders/catalog';
   import { builderAt } from './lib/builders/model';
   import CallForm, { type CallFormRequest } from './lib/forms/CallForm.svelte';
@@ -98,7 +99,7 @@
   import { languageFor, monaco } from './lib/monaco';
   import { canCreateIn, canWrite, type Me } from './lib/permissions';
   import { scriptTypeOf, useTypings } from './lib/typings';
-  import { buildTree, isEditable, type TreeNode } from './lib/tree';
+  import { buildTree, isEditable, isPicture, type TreeNode } from './lib/tree';
 
   interface OpenFile {
     model: monaco.editor.ITextModel;
@@ -438,6 +439,8 @@
 
   /** The header's ⋯ menu on narrow windows. */
   let moreOpen = $state(false);
+  /** A picture from the file tree in the texture editor. */
+  let textureEdit = $state<TextureRequest | null>(null);
   let settingsOpen = $state(false);
   let consoleOpen = $state(false);
 
@@ -1684,6 +1687,11 @@
 
   async function openFile(path: string) {
     if (!editor) return;
+    // A picture under assets/ opens in the texture editor, not as text.
+    if (isPicture(path)) {
+      textureEdit = { path, resolve: () => (textureEdit = null) };
+      return;
+    }
     try {
       let file = openFiles.get(path);
       if (!file) {
@@ -2284,6 +2292,9 @@
 {/if}
 {#if builderForm}
   <BuilderForm request={builderForm.request} catalog={builderForm.catalog} pick={pickFor} />
+{/if}
+{#if textureEdit}
+  <TextureEditor request={textureEdit} pick={pickFor} />
 {/if}
 {#if modifyForm}
   <ModifyForm request={modifyForm.request} catalog={modifyForm.catalog} pick={pickFor} />

@@ -153,6 +153,18 @@ public final class EditorApi {
                 log(caller, "write", file);
                 return new ApiResponse(204, null, Map.of(HASH_HEADER, hash), new byte[0]);
             }
+            case "GET /api/asset" -> {
+                requireRead(caller);
+                byte[] picture = files.readAsset(request.query("path"));
+                return new ApiResponse(200, "image/png", Map.of("Cache-Control", "no-store"), picture);
+            }
+            case "PUT /api/asset" -> {
+                String file = request.query("path");
+                requireWrite(caller, file);
+                String hash = files.writeAsset(file, body(request));
+                log(caller, "write", file);
+                return new ApiResponse(204, null, Map.of(HASH_HEADER, hash), new byte[0]);
+            }
             case "POST /api/hashes" -> {
                 requireRead(caller);
                 HashRequest hashes;

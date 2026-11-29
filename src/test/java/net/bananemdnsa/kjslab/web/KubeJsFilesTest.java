@@ -16,6 +16,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -109,6 +110,23 @@ class KubeJsFilesTest {
     void refusesFileTypesTheEditorCannotOpen() {
         assertEquals(415, status(() -> files.createFile("textures/stone.png")));
         assertEquals(415, status(() -> files.createFile("noextension")));
+    }
+
+    @Test
+    void picturesUnderAssetsAreReadAndWrittenAsBytes() throws IOException {
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        image.setRGB(3, 4, 0xffff0000);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image, "png", out);
+        byte[] png = out.toByteArray();
+
+        files.writeAsset("assets/kubejs/textures/item/ruby.png", png);
+        assertArrayEquals(png, files.readAsset("assets/kubejs/textures/item/ruby.png"));
+        assertEquals(400, status(() -> files.writeAsset("assets/kubejs/textures/item/bad.png", "no".getBytes(StandardCharsets.UTF_8))));
+        assertEquals(415, status(() -> files.writeAsset("server_scripts/ruby.png", png)));
+        assertEquals(415, status(() -> files.writeAsset("assets/kubejs/ruby.js", png)));
+        assertEquals(403, status(() -> files.readAsset("../assets/x.png")));
+        assertEquals(404, status(() -> files.readAsset("assets/kubejs/textures/item/none.png")));
     }
 
     @Test

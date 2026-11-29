@@ -30,6 +30,9 @@
   import HelpToggle from '../help/HelpToggle.svelte';
   import FieldName from '../help/FieldName.svelte';
   import { COMMON, emptyFieldValue, isTouched, registryId, writeBuilder, type Field, type FieldValue } from './model';
+  import { readAsset } from '../api';
+  import TextureEditor, { type TextureRequest } from '../texture/TextureEditor.svelte';
+  import { defaultTexture, texturePath } from '../texture/pixels';
 
   interface Props {
     request: BuilderFormRequest;
@@ -118,6 +121,57 @@
   const shortRegistry = $derived(registryName(registryId(registry)).replace(/^.*:/, ''));
   const fieldHelp = (f: Field) => helpFor([`help.builder.${shortRegistry}.${f.name}`, `help.prop.${f.name}`], f.info, `prop.${f.name}`);
   const typeHelp = $derived(type ? helpFor([`help.builder.type.${shortRegistry}.${typeName(type)}`]) : null);
+
+  // ---- texture: items and blocks get a picture to paint or upload
+  const textureKind = $derived(shortRegistry === 'item' ? 'item' : shortRegistry === 'block' ? 'block' : null);
+  /** The text of a one-argument field such as `texture('kubejs:item/ruby')`. */
+  function textOf(value: FieldValue | undefined): string {
+    if (value?.kind !== 'args') return '';
+    const first = value.values[0];
+    return first && (first.kind === 'text' || first.kind === 'ingredient') ? ('value' in first ? first.value : first.id).trim() : '';
+  }
+  const textureId = $derived.by(() => {
+    if (!textureKind) return null;
+    const own = textOf(values[textureKind === 'item' ? 'texture' : 'textureAll']);
+    return own || defaultTexture(textureKind, id);
+  });
+  const textureFile = $derived(textureId ? texturePath(textureId) : null);
+  let textureUrl = $state<string | null>(null);
+  let textureRequest = $state<TextureRequest | null>(null);
+  let textureStamp = $state(0);
+  $effect(() => {
+    const file = textureFile;
+    void textureStamp;
+    let url: string | null = null;
+    let live = true;
+    textureUrl = null;
+    if (!file) return;
+    // A short wait so typing an id does not fetch on every key.
+    const timer = setTimeout(() => {
+      readAsset(file)
+        .then((blob) => {
+          if (!live || !blob) return;
+          url = URL.createObjectURL(blob);
+          textureUrl = url;
+        })
+        .catch(() => {});
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      if (url) URL.revokeObjectURL(url);
+    };
+  });
+  function paintTexture() {
+    if (!textureFile) return;
+    textureRequest = {
+      path: textureFile,
+      resolve: (saved) => {
+        textureRequest = null;
+        if (saved) textureStamp++;
+      },
+    };
+  }
 </script>
 
 {#snippet field(f: Field, values: Record<string, FieldValue>)}
@@ -240,6 +294,25 @@
       <HelpText entry={helpFor(['help.builder.id'])} />
     </div>
 
+    {#if textureKind}
+      <div class="texture">
+        <span class="thumb">
+          {#if textureUrl}<img src={textureUrl} alt="" width="32" height="32" />{:else}<span class="none">?</span>{/if}
+        </span>
+        <span class="texture-text">
+          <span class="head-label">{t('texture.field')} <HelpButton entry={helpFor(['help.texture.field'])} /></span>
+          {#if textureFile}
+            <code>{textureFile}</code>
+            {#if !textureUrl}<span class="muted small-text">{t('texture.missing')}</span>{/if}
+          {:else}
+            <span class="muted small-text">{t('texture.needId')}</span>
+          {/if}
+        </span>
+        <button type="button" class="quiet" onclick={paintTexture} disabled={!textureFile}>{textureUrl ? t('texture.edit') : t('texture.create')}</button>
+      </div>
+      <HelpText entry={helpFor(['help.texture.field'])} />
+    {/if}
+
     <div class="fields">
       {#if fields.length === 0}
         <p class="muted">{entry ? t('blocks.loading') : t('builder.form.unknownRegistry')}</p>
@@ -273,7 +346,48 @@
   </div>
 </div>
 
+{#if textureRequest}<TextureEditor request={textureRequest} {pick} />{/if}
+
 <style>
+  .texture {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .thumb {
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    background: repeating-conic-gradient(#3a3a3a 0% 25%, #2a2a2a 0% 50%) 0 0 / 8px 8px;
+    border-radius: 4px;
+  }
+  .thumb img {
+    image-rendering: pixelated;
+  }
+  .none {
+    color: var(--muted);
+  }
+  .texture-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .texture-text code {
+    color: var(--text);
+    word-break: break-all;
+  }
+  .small-text {
+    font-size: 11px;
+  }
   .group {
     border: 1px solid var(--border);
     border-radius: 6px;

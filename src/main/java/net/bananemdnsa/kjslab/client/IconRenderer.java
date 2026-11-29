@@ -60,6 +60,26 @@ final class IconRenderer implements EditorHttpServer.IconSource {
         }).thenApply(png -> png == null || png.length == 0 ? null : png);
     }
 
+    @Override
+    public CompletableFuture<byte[]> texture(String namespace, String path) {
+        ResourceLocation file = ResourceLocation.tryBuild(namespace, "textures/" + path + ".png");
+        if (file == null) {
+            return CompletableFuture.completedFuture(null);
+        }
+        // Read on the game thread, where a resource reload cannot swap the packs underneath.
+        return CompletableFuture.supplyAsync(() -> {
+            Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(file);
+            if (resource.isEmpty()) {
+                return null;
+            }
+            try (InputStream in = resource.get().open()) {
+                return in.readAllBytes();
+            } catch (IOException e) {
+                return null;
+            }
+        }, Minecraft.getInstance());
+    }
+
     /** Render thread. Null if the item is unknown or draws nothing. */
     private byte[] render(ResourceLocation id) throws IOException {
         Optional<Item> item = BuiltInRegistries.ITEM.getOptional(id);

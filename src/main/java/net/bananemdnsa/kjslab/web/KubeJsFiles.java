@@ -1,5 +1,8 @@
 package net.bananemdnsa.kjslab.web;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
@@ -36,6 +39,10 @@ public final class KubeJsFiles {
     private static final int MAX_ENTRIES = 10_000;
     // Text files only: the editor has nothing useful to show for a texture or a sound.
     private static final Set<String> EDITABLE = Set.of("js", "json", "txt", "md");
+    // Pictures under assets/, read and written as bytes by the texture editor.
+    private static final Set<String> ASSETS = Set.of("png");
+    /** Largest texture side; 1024 leaves room for animated strips of 16 px frames, too. */
+    static final int MAX_TEXTURE_SIDE = 1024;
     private static final Pattern TRASH_ID = Pattern.compile("\\d{8}-\\d{6}-\\d{3}(-\\d+)?");
     // Inside each trash folder: the deleted item below CONTENT, its original path in PATH_FILE.
     private static final String CONTENT = "content";
@@ -158,7 +165,48 @@ public final class KubeJsFiles {
      * @throws HttpError 412 if the file on disk no longer matches {@code expected}
      */
     public synchronized String write(String relative, byte[] content, String expected) throws IOException {
-        Path file = resolveFile(relative);
+        return writeResolved(resolveFile(relative), relative, content, expected);
+    }
+
+    /** The bytes of a picture under assets/. */
+    public byte[] readAsset(String relative) throws IOException {
+        Path file = resolveAsset(relative);
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            throw new HttpError(404, "No such file: " + relative);
+        }
+        if (Files.size(file) > MAX_FILE_BYTES) {
+            throw new HttpError(413, "File too large: " + relative);
+        }
+        return Files.readAllBytes(file);
+    }
+
+    /**
+     * Saves a picture under assets/, keeping the previous one in the history like a script.
+     *
+     * @throws HttpError 400 if the bytes are not a PNG of a sensible size
+     */
+    public synchronized String writeAsset(String relative, byte[] content) throws IOException {
+        Path file = resolveAsset(relative);
+        checkPicture(content);
+        return writeResolved(file, relative, content, null);
+    }
+
+    static void checkPicture(byte[] content) throws IOException {
+        BufferedImage image;
+        try {
+            image = ImageIO.read(new ByteArrayInputStream(content));
+        } catch (IOException e) {
+            image = null;
+        }
+        if (image == null) {
+            throw new HttpError(400, "Not a PNG picture");
+        }
+        if (image.getWidth() > MAX_TEXTURE_SIDE || image.getHeight() > MAX_TEXTURE_SIDE * 8) {
+            throw new HttpError(400, "Picture too large: " + image.getWidth() + "x" + image.getHeight());
+        }
+    }
+
+    private String writeResolved(Path file, String relative, byte[] content, String expected) throws IOException {
         if (Files.isDirectory(file)) {
             throw new HttpError(409, "Is a folder: " + relative);
         }
@@ -471,6 +519,19 @@ public final class KubeJsFiles {
                 Files.delete(path);
             }
         }
+    }
+
+    /** A picture the texture editor can open: a PNG somewhere below kubejs/assets/. */
+    private Path resolveAsset(String relative) throws IOException {
+        Path path = resolve(relative);
+        String name = path.getFileName().toString();
+        int dot = name.lastIndexOf('.');
+        Path inside = root.relativize(path);
+        if (dot < 0 || !ASSETS.contains(name.substring(dot + 1).toLowerCase(Locale.ROOT))
+                || inside.getNameCount() < 2 || !inside.getName(0).toString().equalsIgnoreCase("assets")) {
+            throw new HttpError(415, "Not a picture under assets/: " + relative);
+        }
+        return path;
     }
 
     /** A file the editor can open: inside kubejs/ and of an editable type. */
