@@ -67,6 +67,7 @@
     {
       id: 'look',
       tasks: [
+        { id: 'pack', icon: 'minecraft:chest', writes: null },
         { id: 'recipeBrowser', icon: 'minecraft:knowledge_book', writes: null },
         { id: 'tagBrowser', icon: 'minecraft:name_tag', writes: null },
         { id: 'wiki', icon: 'minecraft:bookshelf', writes: null },

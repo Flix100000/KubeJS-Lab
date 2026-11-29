@@ -49,7 +49,9 @@
   import ContextMenu, { type MenuItem } from './lib/ContextMenu.svelte';
   import Dialog, { type DialogRequest } from './lib/Dialog.svelte';
   import FileTree from './lib/FileTree.svelte';
-  import { openEditor, openObjects, openRecipes, openStart, openTags, openWiki, route } from './lib/wiki/route.svelte';
+  import { openEditor, openObjects, openPack, openRecipes, openStart, openTags, openWiki, route } from './lib/wiki/route.svelte';
+  import PackPage from './lib/pack/PackPage.svelte';
+  import type { PackCard } from './lib/pack/scan';
   import StartPage from './lib/start/StartPage.svelte';
   import ObjectsPage from './lib/objects/ObjectsPage.svelte';
   import TagBrowser from './lib/tags/TagBrowser.svelte';
@@ -537,8 +539,9 @@
   const inTags = $derived(route.mode === 'tags' && wikiAllowed);
   const inObjects = $derived(route.mode === 'objects' && wikiAllowed);
   const inStart = $derived(route.mode === 'start');
+  const inPack = $derived(route.mode === 'pack');
   /** The editor's own views are hidden (but kept) while the wiki or the recipe browser is open. */
-  const away = $derived(inStart || inWiki || inRecipes || inTags || inObjects);
+  const away = $derived(inStart || inPack || inWiki || inRecipes || inTags || inObjects);
   /** Where the recipe browser writes removals by default. */
   // Default target files, from the settings.
   const REMOVALS = $derived(settings.removalsFile);
@@ -1291,6 +1294,7 @@
       if (id === 'tagBrowser') return openTags();
       if (id === 'translations') return openObjects();
       if (id === 'wiki') return openWiki();
+      if (id === 'pack') return openPack();
       openEditor();
       const file = TASK_FILES[id];
       if (file) await openTaskFile(file);
@@ -1344,6 +1348,28 @@
         case 'sound':
           return await openSoundForm(null);
       }
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  /** Cards that only open their file: there is no form for them. */
+  const FORMLESS = new Set(['event', 'broken', 'data', 'tagFile', 'texture']);
+
+  /** A card of "My pack": its file at its line, and the form for what is there. */
+  async function openPackCard(card: PackCard) {
+    try {
+      // A sound file has no text to show; its form knows it by the id.
+      if (card.kind === 'soundFile') return await openSoundForm(card.title);
+      openEditor();
+      await jumpTo({ path: card.path, line: card.line });
+      if (!editor || current !== card.path) return;
+      const model = editor.getModel();
+      // On the statement itself, not the spaces in front of it, so the forms find it.
+      if (model && card.line > 0) editor.setPosition({ lineNumber: card.line, column: model.getLineFirstNonWhitespaceColumn(card.line) || 1 });
+      if (FORMLESS.has(card.kind)) return;
+      if (showBlocks) toggleBlocks();
+      await formAtCursor();
     } catch (error) {
       showError(error);
     }
@@ -2212,6 +2238,7 @@
     <span class="brand">KubeJS Lab</span>
     <span class="tabs" role="tablist">
       <button role="tab" class="tab" aria-selected={inStart} class:active={inStart} onclick={openStart}>{t('tab.start')}</button>
+      <button role="tab" class="tab" aria-selected={inPack} class:active={inPack} onclick={openPack}>{t('tab.pack')}</button>
       <button role="tab" class="tab" aria-selected={!away} class:active={!away} onclick={openEditor}>{t('tab.editor')}</button>
       <button role="tab" class="tab" aria-selected={inWiki} class:active={inWiki} disabled={!wikiAllowed} onclick={() => openWiki()}>{t('tab.wiki')}</button>
       <button role="tab" class="tab" aria-selected={inRecipes} class:active={inRecipes} disabled={!wikiAllowed} onclick={openRecipes}>{t('tab.recipes')}</button>
@@ -2270,6 +2297,16 @@
   {#if inStart}
     <section class="wiki-area">
       <StartPage onstart={(id) => void startTask(id)} canWrite={(path) => canWrite(me, path)} />
+    </section>
+  {/if}
+  {#if inPack}
+    <section class="wiki-area">
+      <PackPage
+        paths={entries.filter((e) => !e.dir).map((e) => e.path)}
+        read={async (path) => openFiles.get(path)?.model.getValue() ?? (await readFile(path)).content}
+        onopen={(card) => void openPackCard(card)}
+        onstart={openStart}
+      />
     </section>
   {/if}
   {#if inRecipes}
