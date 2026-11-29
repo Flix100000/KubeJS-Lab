@@ -4,6 +4,31 @@
 import { loadClass, loadRecipes, type RecipeKey, type RecipeType } from '../wiki/data';
 import { widgetFor, type Widget } from './model';
 
+/**
+ * Recipe types that are other names for one Minecraft type (KubeJS registers both spellings), and
+ * the abstract cooking schema: folded away in the type list so beginners see each type once.
+ */
+export const TYPE_ALIASES: Record<string, string> = {
+  'minecraft:shaped': 'minecraft:crafting_shaped',
+  'kubejs:shaped': 'minecraft:crafting_shaped',
+  'minecraft:shapeless': 'minecraft:crafting_shapeless',
+  'kubejs:shapeless': 'minecraft:crafting_shapeless',
+  'minecraft:cooking': 'minecraft:smelting',
+};
+
+/** The types most recipes use, in the order the type list shows them first. */
+export const COMMON_TYPES = [
+  'minecraft:crafting_shaped',
+  'minecraft:crafting_shapeless',
+  'minecraft:smelting',
+  'minecraft:blasting',
+  'minecraft:smoking',
+  'minecraft:campfire_cooking',
+  'minecraft:stonecutting',
+  'minecraft:smithing_transform',
+  'minecraft:smithing_trim',
+];
+
 export interface RecipeCatalog {
   types: RecipeType[];
   enums: Map<string, string[]>;

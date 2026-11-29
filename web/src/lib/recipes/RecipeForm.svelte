@@ -19,7 +19,7 @@
   import { t } from '../i18n.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import type { RecipeType } from '../wiki/data';
-  import type { RecipeCatalog } from './catalog';
+  import { COMMON_TYPES, TYPE_ALIASES, type RecipeCatalog } from './catalog';
   import ValueField from './ValueField.svelte';
   import { help, helpFor, labelFor } from '../help.svelte';
   import { settings } from '../settings.svelte';
@@ -44,6 +44,8 @@
   // svelte-ignore state_referenced_locally
   const editing = request.call !== null;
   let filter = $state('');
+  /** Also list the other spellings of a type (folded by default); a search always finds them. */
+  let showAliases = $state(false);
   let filterInput: HTMLInputElement | undefined = $state();
   let dialog: HTMLDivElement | undefined = $state();
   // Take the focus from the code editor, so typing goes into the form.
@@ -59,10 +61,17 @@
   }
   setUpGrid();
 
+  const rank = (id: string) => (COMMON_TYPES.includes(id) ? COMMON_TYPES.indexOf(id) : COMMON_TYPES.length);
+  /** Common types first, the rest by mod and name. */
+  const ordered = $derived([...catalog.types].sort((a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id)));
+  const aliasCount = $derived(catalog.types.filter((type) => TYPE_ALIASES[type.id] && catalog.types.some((t) => t.id === TYPE_ALIASES[type.id])).length);
   const visible = $derived.by(() => {
     const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
-    // The description counts too, so "furnace" or "Werkbank" finds the right types.
-    return catalog.types.filter((type) => {
+    return ordered.filter((type) => {
+      // An alias whose main type exists stays folded unless asked for or searched.
+      const folded = TYPE_ALIASES[type.id] && catalog.types.some((t) => t.id === TYPE_ALIASES[type.id]);
+      if (folded && !showAliases && words.length === 0) return false;
+      // The description counts too, so "furnace" or "Werkbank" finds the right types.
       const text = `${type.id} ${helpFor(typeHelpKeys(type.id))?.text ?? ''}`.toLowerCase();
       return words.every((w) => text.includes(w));
     });
@@ -172,11 +181,17 @@
           <li>
             <button type="button" class="type-row" onclick={() => chooseType(type)} title={typeHelp?.text}>
               <code>{type.id}</code>
+              {#if TYPE_ALIASES[type.id]}<span class="alias">{t('recipe.form.aliasOf', { type: TYPE_ALIASES[type.id] })}</span>{/if}
               <span class="muted">{help.level === 'beginner' && typeHelp ? typeHelp.text : type.keys.filter((k) => !k.excluded && !k.optional).map((k) => k.names[0]).join(', ')}</span>
             </button>
           </li>
         {/each}
       </ul>
+      {#if aliasCount && !filter.trim()}
+        <button type="button" class="quiet small aliases" onclick={() => (showAliases = !showAliases)} aria-expanded={showAliases}>
+          {showAliases ? '▾' : '▸'} {t('recipe.form.aliases', { count: String(aliasCount) })}
+        </button>
+      {/if}
     {:else}
       <div class="fields">
         {#if grid}
@@ -295,6 +310,18 @@
     border: 1px solid var(--border);
     border-radius: 4px;
     padding: 6px 8px;
+  }
+  .alias {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 0 6px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    white-space: nowrap;
+  }
+  .aliases {
+    align-self: flex-start;
+    padding: 2px 8px;
   }
   .types {
     list-style: none;

@@ -436,6 +436,8 @@
     placeCode(model, replace, line, indent, code);
   }
 
+  /** The header's ⋯ menu on narrow windows. */
+  let moreOpen = $state(false);
   let settingsOpen = $state(false);
   let consoleOpen = $state(false);
 
@@ -752,9 +754,29 @@
   }
 
   /** The whole file as `placeCode` would leave it, to preview it first. */
+  /**
+   * Where a whole new event goes: after the top-level statement the cursor is in (never into the
+   * middle of another event), at the top level, with a blank line before and after it.
+   */
+  function eventSpot(model: monaco.editor.ITextModel, line: number, indent: string, code: string): { line: number; indent: string; code: string } {
+    if (!/^(?:[A-Z]\w*Events\.\w+\(|\/\/ |if \(Platform\.)/.test(code)) return { line, indent, code };
+    const lineText = model.getLineContent(line);
+    const at = model.getOffsetAt({ lineNumber: line, column: Math.max(1, lineText.search(/\S/) + 1) });
+    const statement = lineText.trim() ? statementAt(model.getValue(), at) : null;
+    const target = statement ? model.getPositionAt(statement.end).lineNumber : line;
+    const own = model.getLineContent(target).trim();
+    const before = target > 1 ? model.getLineContent(target - 1).trim() : '';
+    const next = target < model.getLineCount() ? model.getLineContent(target + 1).trim() : '';
+    // A filled target line gets the code below it; an empty one is taken, so look one line up.
+    const gapBefore = own ? '\n' : before ? '\n' : '';
+    const gapAfter = next ? '\n' : '';
+    return { line: target, indent: '', code: `${gapBefore}${code}${gapAfter}` };
+  }
+
   function textWith(model: monaco.editor.ITextModel, replace: { start: number; end: number } | null, line: number, indent: string, code: string): string {
     const text = model.getValue();
     if (replace) return text.slice(0, replace.start) + code + text.slice(replace.end);
+    ({ line, indent, code } = eventSpot(model, line, indent, code));
     const from = model.getOffsetAt({ lineNumber: line, column: 1 });
     const own = model.getLineContent(line);
     const to = from + own.length;
@@ -776,6 +798,7 @@
       const to = model.getPositionAt(replace.end);
       editor.executeEdits('form', [{ range: new monaco.Range(from.lineNumber, from.column, to.lineNumber, to.column), text: code }]);
     } else {
+      ({ line, indent, code } = eventSpot(model, line, indent, code));
       const text = model.getLineContent(line);
       const indented = code.split('\n').join(`\n${indent}`);
       // On an empty line the code takes the line; otherwise it goes on a new line below.
@@ -2051,7 +2074,6 @@
       <button class="quiet" onclick={formAtCursor} disabled={formKind === null || showBlocks} title={t('action.form.title')}>{t('action.form')}</button>
       <button class="quiet" onclick={openPicker} disabled={!current || readOnly} title="Ctrl+Alt+I">{t('action.insertId')}</button>
       <button onclick={save} disabled={!current || busy || readOnly || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
-      <button class:active={historyOpen} onclick={() => (historyOpen = !historyOpen)} disabled={!current}>{t('action.history')}</button>
     {/if}
     {#if !away && reloadable(current)}
       <button onclick={saveAndReload} disabled={reloading || busy} title={settings.keySaveReload}>{t('action.saveReload')}</button>
@@ -2065,9 +2087,27 @@
     >
       {t('action.problems', { count: String(panelProblems.length) })}
     </button>
-    <button class="quiet" class:active={consoleOpen} onclick={() => (consoleOpen = !consoleOpen)} title={t('console.title')}>{t('console.button')}</button>
-    <button class="quiet" onclick={toggleLang}>{t('lang.switch')}</button>
-    <button class="quiet" onclick={() => (settingsOpen = true)} title={t('settings.title')} aria-label={t('settings.title')}>⚙</button>
+    {#snippet secondary(inMenu: boolean)}
+      {#if !away}
+        <button class:active={historyOpen} onclick={() => ((historyOpen = !historyOpen), (moreOpen = false))} disabled={!current}>{t('action.history')}</button>
+      {/if}
+      <button class="quiet" class:active={consoleOpen} onclick={() => ((consoleOpen = !consoleOpen), (moreOpen = false))} title={t('console.title')}>{t('console.button')}</button>
+      <button class="quiet" onclick={() => (toggleLang(), (moreOpen = false))}>{t('lang.switch')}</button>
+      <button class="quiet" onclick={() => ((settingsOpen = true), (moreOpen = false))} title={t('settings.title')} aria-label={t('settings.title')}>{inMenu ? `⚙ ${t('settings.title')}` : '⚙'}</button>
+    {/snippet}
+    <!-- Wide windows show these in the row; narrow ones fold them into the ⋯ menu. -->
+    <span class="secondary">{@render secondary(false)}</span>
+    <span class="more-wrap">
+      <button class="quiet" class:active={moreOpen} onclick={() => (moreOpen = !moreOpen)} aria-expanded={moreOpen} aria-haspopup="menu" title={t('header.more')} aria-label={t('header.more')}>⋯</button>
+      {#if moreOpen}
+        <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+        <div class="more-backdrop" onclick={() => (moreOpen = false)}></div>
+        <div class="more-menu" role="menu">
+          {#if me}<span class="more-user">{me.name}</span>{/if}
+          {@render secondary(true)}
+        </div>
+      {/if}
+    </span>
   </header>
 
   {#if inRecipes}
@@ -2314,8 +2354,9 @@
   header {
     grid-area: header;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 6px 8px;
     padding: 8px 12px;
     background: var(--panel);
     border-bottom: 1px solid var(--border);
@@ -2323,6 +2364,62 @@
   .brand {
     font-weight: 600;
     margin-right: 12px;
+    white-space: nowrap;
+  }
+  /* Labels stay on one line; what does not fit goes into the ⋯ menu below 1400 px. */
+  header button {
+    white-space: nowrap;
+    flex: none;
+  }
+  .secondary {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .more-wrap {
+    display: none;
+    position: relative;
+    /* Always at the right end of its row, so the menu opens inside the window. */
+    margin-left: auto;
+  }
+  .more-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 19;
+  }
+  .more-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    min-width: 180px;
+    padding: 8px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+  .more-menu button {
+    text-align: left;
+  }
+  .more-user {
+    color: var(--muted);
+    font-size: 12px;
+    padding: 0 4px 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  @media (max-width: 1400px) {
+    .secondary,
+    .user {
+      display: none;
+    }
+    .more-wrap {
+      display: inline-block;
+    }
   }
   .path {
     flex: 1;
@@ -2371,6 +2468,7 @@
   .user {
     color: var(--muted);
     font-size: 12px;
+    white-space: nowrap;
   }
   .unsaved {
     margin-left: 6px;

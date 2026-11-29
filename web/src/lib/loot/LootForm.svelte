@@ -235,8 +235,13 @@
   }
   header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 6px 8px;
+  }
+  /* Title and buttons keep their words together; a narrow form moves whole buttons down. */
+  header > :global(*) {
+    white-space: nowrap;
   }
   h2 {
     margin: 0;
