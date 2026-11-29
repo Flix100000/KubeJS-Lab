@@ -49,7 +49,8 @@
   import ContextMenu, { type MenuItem } from './lib/ContextMenu.svelte';
   import Dialog, { type DialogRequest } from './lib/Dialog.svelte';
   import FileTree from './lib/FileTree.svelte';
-  import { openEditor, openObjects, openRecipes, openTags, openWiki, route } from './lib/wiki/route.svelte';
+  import { openEditor, openObjects, openRecipes, openStart, openTags, openWiki, route } from './lib/wiki/route.svelte';
+  import StartPage from './lib/start/StartPage.svelte';
   import ObjectsPage from './lib/objects/ObjectsPage.svelte';
   import TagBrowser from './lib/tags/TagBrowser.svelte';
   import SettingsDialog from './lib/SettingsDialog.svelte';
@@ -62,7 +63,7 @@
   import SpawnForm, { type SpawnFormRequest } from './lib/forms/SpawnForm.svelte';
   import { spawnAt, type SpawnKind } from './lib/forms/spawn';
   import RuleForm, { type RuleFormRequest } from './lib/forms/RuleForm.svelte';
-  import { ruleAt } from './lib/forms/rules';
+  import { ruleAt, type TriggerId } from './lib/forms/rules';
   import SmallForm, { type SmallFormRequest } from './lib/forms/SmallForm.svelte';
   import TierForm, { type TierFormRequest } from './lib/forms/TierForm.svelte';
   import OreForm, { type OreFormRequest } from './lib/data/OreForm.svelte';
@@ -303,7 +304,7 @@
   let ruleFormRequest = $state<RuleFormRequest | null>(null);
 
   /** The rule form: the whole rule at the cursor, or a new one at the cursor's line. */
-  async function ruleForm(found: ReturnType<typeof ruleAt>) {
+  async function ruleForm(found: ReturnType<typeof ruleAt>, trigger?: TriggerId) {
     if (!editor) return;
     const model = editor.getModel();
     const position = editor.getPosition();
@@ -314,6 +315,7 @@
     const code = await new Promise<string | null>((resolve) => {
       ruleFormRequest = {
         call: found?.call ?? null,
+        trigger,
         confirm: confirmFor(model, replace, line, indent),
         resolve: (result) => {
           ruleFormRequest = null;
@@ -534,8 +536,9 @@
   const inRecipes = $derived(route.mode === 'recipes' && wikiAllowed);
   const inTags = $derived(route.mode === 'tags' && wikiAllowed);
   const inObjects = $derived(route.mode === 'objects' && wikiAllowed);
+  const inStart = $derived(route.mode === 'start');
   /** The editor's own views are hidden (but kept) while the wiki or the recipe browser is open. */
-  const away = $derived(inWiki || inRecipes || inTags || inObjects);
+  const away = $derived(inStart || inWiki || inRecipes || inTags || inObjects);
   /** Where the recipe browser writes removals by default. */
   // Default target files, from the settings.
   const REMOVALS = $derived(settings.removalsFile);
@@ -1155,7 +1158,7 @@
   }
 
   /** The item or block under the cursor in the form, or a new one at the cursor. */
-  async function builderFormAtCursor() {
+  async function builderFormAtCursor(preset?: { registry: string }) {
     if (!editor || formKind !== 'builder' || showBlocks) return;
     const model = editor.getModel();
     const position = editor.getPosition();
@@ -1173,7 +1176,7 @@
       catalog.enums.set('net.minecraft.world.item.Tier', await knownTiers());
       const source = model.getValue();
       const spot = builderAt(source, offset);
-      if (!spot.event && !spot.found) {
+      if (!spot.event && !spot.found && !preset) {
         // Outside any event: a new object, or a change to one the game already has.
         let chosen = 'builder';
         const confirmed = await ask({
@@ -1203,7 +1206,7 @@
       const replace = spot.found && call ? { start: spot.found.start, end: spot.found.end } : null;
       const code = await showBuilderForm(catalog, {
         call,
-        registry: spot.event?.registry ?? null,
+        registry: spot.event?.registry ?? preset?.registry ?? null,
         receiver: spot.event?.receiver ?? 'event',
         indent,
         wrap: !spot.event,
@@ -1248,6 +1251,104 @@
   }
 
   /** The form that fits where the cursor is; outside any known event, the player chooses. */
+  /** Where each start page task writes; the file is made if it is not there yet. */
+  const TASK_FILES: Record<string, string> = {
+    item: 'startup_scripts/items.js',
+    block: 'startup_scripts/blocks.js',
+    modifyItem: 'startup_scripts/item_changes.js',
+    tier: 'startup_scripts/tool_tiers.js',
+    creative: 'startup_scripts/creative_tabs.js',
+    recipe: 'server_scripts/recipes.js',
+    replace: 'server_scripts/recipes.js',
+    compost: 'server_scripts/compost.js',
+    tag: 'server_scripts/tags.js',
+    rule: 'server_scripts/rules.js',
+    command: 'server_scripts/commands.js',
+    blockDrops: 'server_scripts/drops.js',
+    entityDrops: 'server_scripts/drops.js',
+    spawn: 'server_scripts/spawns.js',
+    tooltip: 'client_scripts/tooltips.js',
+    viewer: 'client_scripts/recipe_viewer.js',
+  };
+
+  /** Opens a task's file (made if missing) with the cursor on a free line at its end. */
+  async function openTaskFile(path: string) {
+    if (!entries.some((e) => e.path === path)) {
+      await createFile(path, '');
+      await refreshFiles();
+    }
+    await openFile(path);
+    const model = editor?.getModel();
+    if (!editor || !model) return;
+    const last = model.getLineCount();
+    editor.setPosition({ lineNumber: last, column: model.getLineMaxColumn(last) });
+  }
+
+  /** A tile of the start page: the page, or the file and form for it, without knowing folders. */
+  async function startTask(id: string) {
+    try {
+      if (id === 'recipeBrowser') return openRecipes();
+      if (id === 'tagBrowser') return openTags();
+      if (id === 'translations') return openObjects();
+      if (id === 'wiki') return openWiki();
+      openEditor();
+      const file = TASK_FILES[id];
+      if (file) await openTaskFile(file);
+      // Forms work on the code view.
+      if (showBlocks) toggleBlocks();
+      switch (id) {
+        case 'item':
+          return await builderFormAtCursor({ registry: 'item' });
+        case 'block':
+          return await builderFormAtCursor({ registry: 'block' });
+        case 'modifyItem':
+          return await modifyFormAtCursor('item');
+        case 'tier':
+          return await tierFormAtCursor({ event: null, call: null });
+        case 'creative':
+          return await creativeFormAtCursor({ event: null, call: null });
+        case 'keybind':
+          return openKeyBindForm(null, null);
+        case 'recipe':
+          return await recipeFormAtCursor();
+        case 'replace':
+        case 'compost':
+          return await smallFormAtCursor(id, { event: null, call: null });
+        case 'tag':
+          return await callFormAtCursor('tag', { event: null, call: null });
+        case 'tooltip':
+          return await callFormAtCursor('tooltip', { event: null, call: null });
+        case 'viewer':
+          return await viewerFormAtCursor({ event: null, call: null });
+        case 'rule':
+          return await ruleForm(null);
+        case 'command':
+          return await ruleForm(null, 'publicCommand');
+        case 'blockDrops':
+        case 'entityDrops':
+          return await dropsForm(null, id === 'blockDrops' ? 'block' : 'entity');
+        case 'spawn':
+          return await spawnForm(null, 'block');
+        case 'ore':
+          return await openOreForm(null);
+        case 'biome':
+          return await openBiomeForm(null);
+        case 'advancement':
+          return await openAdvancementForm(null);
+        case 'enchantment':
+          return await openEnchantmentForm(null);
+        case 'damage':
+          return await openDamageTypeForm(null);
+        case 'painting':
+          return await openPaintingForm(null);
+        case 'sound':
+          return await openSoundForm(null);
+      }
+    } catch (error) {
+      showError(error);
+    }
+  }
+
   async function formAtCursor() {
     if (!editor || formKind === null || showBlocks) return;
     if (formKind === 'builder') return builderFormAtCursor();
@@ -1742,6 +1843,8 @@
       if (!file) {
         const { content, hash } = await readFile(path);
         const model = monaco.editor.createModel(content, languageFor(path), monaco.Uri.parse(`file:///${path}`));
+        // An empty or new file would get the system's line ends (CRLF on Windows); scripts use LF.
+        if (!content.includes('\r\n')) model.setEOL(monaco.editor.EndOfLineSequence.LF);
         file = { model, savedVersion: model.getAlternativeVersionId(), hash };
         const opened = file;
         // Undo back to the saved text clears the marker again, which a plain "changed" flag would not.
@@ -2108,6 +2211,7 @@
   <header>
     <span class="brand">KubeJS Lab</span>
     <span class="tabs" role="tablist">
+      <button role="tab" class="tab" aria-selected={inStart} class:active={inStart} onclick={openStart}>{t('tab.start')}</button>
       <button role="tab" class="tab" aria-selected={!away} class:active={!away} onclick={openEditor}>{t('tab.editor')}</button>
       <button role="tab" class="tab" aria-selected={inWiki} class:active={inWiki} disabled={!wikiAllowed} onclick={() => openWiki()}>{t('tab.wiki')}</button>
       <button role="tab" class="tab" aria-selected={inRecipes} class:active={inRecipes} disabled={!wikiAllowed} onclick={openRecipes}>{t('tab.recipes')}</button>
@@ -2163,6 +2267,11 @@
     </span>
   </header>
 
+  {#if inStart}
+    <section class="wiki-area">
+      <StartPage onstart={(id) => void startTask(id)} canWrite={(path) => canWrite(me, path)} />
+    </section>
+  {/if}
   {#if inRecipes}
     <section class="wiki-area">
       <RecipeBrowser

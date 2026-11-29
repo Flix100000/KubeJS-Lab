@@ -1,8 +1,10 @@
 <script lang="ts" module>
-  import type { RuleCall } from './rules';
+  import type { RuleCall, TriggerId } from './rules';
 
   export interface RuleFormRequest {
     call: RuleCall | null;
+    /** For a new rule: the trigger to start with, e.g. an own command. */
+    trigger?: TriggerId;
     confirm?: (code: string) => Promise<boolean>;
     resolve: (code: string | null) => void;
   }
@@ -17,7 +19,7 @@
   import HelpToggle from '../help/HelpToggle.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
-  import { COUNTER_OPS, CONDITION_KINDS, isBlockTrigger, newAction, newCondition, newRule, TRIGGERS, writeRule, type Action, type Condition, type TriggerId } from './rules';
+  import { COUNTER_OPS, CONDITION_KINDS, isBlockTrigger, newAction, newCondition, newRule, TRIGGERS, writeRule, type Action, type Condition } from './rules';
 
   /** Triggers and actions in groups, so the long lists stay easy to scan. */
   const TRIGGER_GROUPS: [string, TriggerId[]][] = [
@@ -49,7 +51,7 @@
   // svelte-ignore state_referenced_locally
   const start = request;
   const editing = start.call !== null;
-  let rule = $state<RuleCall>(start.call ? structuredClone($state.snapshot(start.call) as RuleCall) : newRule());
+  let rule = $state<RuleCall>(start.call ? structuredClone($state.snapshot(start.call) as RuleCall) : newRule(start.trigger));
   const trigger = $derived(TRIGGERS[rule.trigger]);
   const written = $derived(writeRule(rule));
   const targetKind = $derived<PickKind>(trigger.target === 'block' ? 'block' : trigger.target === 'entity' ? 'entity' : trigger.target === 'advancement' ? 'advancement' : 'item');

@@ -4,12 +4,14 @@
 export type WikiKind = 'home' | 'addon' | 'group' | 'event' | 'binding' | 'recipe' | 'namespace' | 'registry' | 'class' | 'package' | 'search';
 
 export interface Route {
-  mode: 'editor' | 'wiki' | 'recipes' | 'tags' | 'objects';
+  mode: 'start' | 'editor' | 'wiki' | 'recipes' | 'tags' | 'objects';
   kind: WikiKind;
   id: string;
 }
 
 function parse(hash: string): Route {
+  // No hash at all (a fresh link) lands on the start page; `#/` is the editor.
+  if (hash === '' || /^#\/start\/?$/.test(hash)) return { mode: 'start', kind: 'home', id: '' };
   if (/^#\/recipes\/?$/.test(hash)) return { mode: 'recipes', kind: 'home', id: '' };
   if (/^#\/tags\/?$/.test(hash)) return { mode: 'tags', kind: 'home', id: '' };
   if (/^#\/objects\/?$/.test(hash)) return { mode: 'objects', kind: 'home', id: '' };
@@ -41,6 +43,10 @@ export function openObjects(): void {
 
 export function openTags(): void {
   location.hash = '#/tags';
+}
+
+export function openStart(): void {
+  location.hash = '#/start';
 }
 
 export function openEditor(): void {
