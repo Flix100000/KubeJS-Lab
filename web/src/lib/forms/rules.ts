@@ -9,7 +9,7 @@ export interface Trigger {
   /** Event, e.g. BlockEvents.rightClicked. */
   event: string;
   /** What the target names: a block, item, mob, advancement; null = no target. */
-  target: 'block' | 'item' | 'entity' | 'advancement' | 'command' | null;
+  target: 'block' | 'item' | 'entity' | 'advancement' | 'command' | 'stage' | null;
   /** How to reach the player from the event. */
   player: string;
   /** Whether `event.cancel()` stops what happened. */
@@ -34,6 +34,8 @@ export const TRIGGERS: Record<string, Trigger> = {
   // Own commands: /name [text]. basicCommand is for operators only, basicPublicCommand for everyone.
   command: { event: 'ServerEvents.basicCommand', target: 'command', player: 'event.player', cancellable: false },
   publicCommand: { event: 'ServerEvents.basicPublicCommand', target: 'command', player: 'event.player', cancellable: false },
+  stageAdded: { event: 'PlayerEvents.stageAdded', target: 'stage', player: 'event.player', cancellable: false },
+  stageRemoved: { event: 'PlayerEvents.stageRemoved', target: 'stage', player: 'event.player', cancellable: false },
 };
 export type TriggerId = keyof typeof TRIGGERS;
 

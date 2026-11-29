@@ -78,6 +78,8 @@
         {#if trigger.target === 'command'}
           <span class="slash">/</span>
           <input class="grow mono" bind:value={rule.target} oninput={() => (rule.target = rule.target.toLowerCase().replace(/[^a-z0-9_]/g, ''))} placeholder={t('rule.targetHint.command')} spellcheck="false" />
+        {:else if trigger.target === 'stage'}
+          <input class="grow" bind:value={rule.target} placeholder={t('rule.stageHint')} spellcheck="false" />
         {:else if trigger.target}
           <IdInput bind:value={rule.target} kind={targetKind} {pick} placeholder={t(`rule.targetHint.${trigger.target}` as 'rule.targetHint.block')} />
         {/if}

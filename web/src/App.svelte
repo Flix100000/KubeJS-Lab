@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { installFocusNewRow } from './lib/focusNewRow';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import {
     ApiError,
@@ -60,6 +61,8 @@
   import { spawnAt, type SpawnKind } from './lib/forms/spawn';
   import RuleForm, { type RuleFormRequest } from './lib/forms/RuleForm.svelte';
   import { ruleAt } from './lib/forms/rules';
+  import SmallForm, { type SmallFormRequest } from './lib/forms/SmallForm.svelte';
+  import { COMPOST_EVENT, readCompost, readReplace } from './lib/forms/small';
   import { readViewer, VIEWER_ACTIONS, VIEWER_EVENT, VIEWER_EVENTS, type ViewerAction } from './lib/forms/viewer';
   import { checkAgainstGame, forgetChecks } from './lib/checks';
   import { matchesChord, parseChord, settings, type Chord } from './lib/settings.svelte';
@@ -247,6 +250,36 @@
       showError(error);
     }
   }
+  let smallFormRequest = $state<SmallFormRequest | null>(null);
+
+  /** Compost or replace at the cursor: the call there, a new one in the event, or a new event. */
+  async function smallFormAtCursor(kind: 'compost' | 'replace', spot: { event: EventSpot | null; call: CallSpot | null }) {
+    if (!editor) return;
+    const model = editor.getModel();
+    const position = editor.getPosition();
+    if (!model || !position) return;
+    const receiver = spot.event?.receiver ?? 'event';
+    const read = spot.call ? (kind === 'compost' ? readCompost(spot.call, receiver) : readReplace(spot.call, receiver)) : null;
+    if (spot.call && !read && kind === 'compost') status = { error: false, text: t('form.notReadable') };
+    const line = read && spot.call ? model.getPositionAt(spot.call.start).lineNumber : position.lineNumber;
+    const indent = read ? model.getLineContent(line).match(/^\s*/)![0] : indentAt(model, line);
+    const replace = read && spot.call ? { start: spot.call.start, end: spot.call.end } : null;
+    const code = await new Promise<string | null>((resolve) => {
+      smallFormRequest = {
+        ...(kind === 'compost' ? { kind, call: read as ReturnType<typeof readCompost> } : { kind, call: read as ReturnType<typeof readReplace> }),
+        receiver,
+        wrap: !spot.event,
+        confirm: confirmFor(model, replace, line, indent),
+        resolve: (result: string | null) => {
+          smallFormRequest = null;
+          resolve(result);
+        },
+      } as SmallFormRequest;
+    });
+    if (code === null || model.isDisposed()) return;
+    placeCode(model, replace, line, indent, code);
+  }
+
   let ruleFormRequest = $state<RuleFormRequest | null>(null);
 
   /** The rule form: the whole rule at the cursor, or a new one at the cursor's line. */
@@ -898,7 +931,9 @@
     if (drops) return dropsForm(drops, drops.call.kind);
     const spawn = spawnAt(source, offset);
     if (spawn) return spawnForm(spawn, spawn.call.kind);
-    const spot = spotAt(source, offset, [TAGS, TOOLTIPS, 'ServerEvents.recipes', ...VIEWER_EVENTS]);
+    const spot = spotAt(source, offset, [TAGS, TOOLTIPS, 'ServerEvents.recipes', COMPOST_EVENT, ...VIEWER_EVENTS]);
+    if (spot.event?.name === COMPOST_EVENT) return smallFormAtCursor('compost', spot);
+    if (spot.event?.name === 'ServerEvents.recipes' && (spot.call?.method === 'replaceInput' || spot.call?.method === 'replaceOutput')) return smallFormAtCursor('replace', spot);
     if (spot.event && VIEWER_EVENTS.includes(spot.event.name)) return viewerFormAtCursor(spot);
     if (spot.event?.name === TAGS) return callFormAtCursor('tag', spot);
     if (spot.event?.name === TOOLTIPS) return callFormAtCursor('tooltip', spot);
@@ -939,6 +974,8 @@
       choices: [
         { value: 'recipe', label: t('form.choose.recipe') },
         { value: 'rule', label: t('form.choose.rule') },
+        { value: 'replace', label: t('form.choose.replace') },
+        { value: 'compost', label: t('form.choose.compost') },
         { value: 'tag', label: t('form.choose.tag') },
         { value: 'tooltip', label: t('form.choose.tooltip') },
         { value: 'viewer', label: t('form.choose.viewer') },
@@ -953,6 +990,7 @@
     if (chosen === 'recipe') return recipeFormAtCursor();
     if (chosen === 'viewer') return viewerFormAtCursor({ event: null, call: null });
     if (chosen === 'rule') return ruleForm(null);
+    if (chosen === 'replace' || chosen === 'compost') return smallFormAtCursor(chosen, { event: null, call: null });
     if (chosen === 'spawnBlock' || chosen === 'spawnEquip') return spawnForm(null, chosen === 'spawnBlock' ? 'block' : 'equip');
     if (chosen === 'blockDrops' || chosen === 'entityDrops') return dropsForm(null, chosen === 'blockDrops' ? 'block' : 'entity');
     return callFormAtCursor(chosen as 'tag' | 'tooltip', { event: null, call: null });
@@ -1640,6 +1678,9 @@
     await reloadScripts();
   }
 
+  // "+ add" in any form puts the cursor into the new row.
+  onMount(installFocusNewRow);
+
   onMount(() => {
     editor = monaco.editor.create(container, {
       model: null,
@@ -1902,6 +1943,9 @@
 {/if}
 {#if recipeForm}
   <RecipeForm request={recipeForm.request} catalog={recipeForm.catalog} pick={pickFor} />
+{/if}
+{#if smallFormRequest}
+  <SmallForm request={smallFormRequest} pick={pickFor} />
 {/if}
 {#if ruleFormRequest}
   <RuleForm request={ruleFormRequest} pick={pickFor} />

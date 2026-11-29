@@ -82,7 +82,7 @@
     return words.every((w) => text.includes(w));
   };
   function set(key: keyof Settings, value: unknown) {
-    (settings as Record<string, unknown>)[key] = value;
+    (settings as unknown as Record<string, unknown>)[key] = value;
     saveSettings();
   }
   function record(event: KeyboardEvent, key: keyof Settings) {

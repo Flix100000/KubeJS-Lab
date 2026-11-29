@@ -244,7 +244,8 @@ export const OPERATIONS: StackAttribute['operation'][] = ['add_value', 'add_mult
 export const SLOTS = ['any', 'mainhand', 'offhand', 'hand', 'head', 'chest', 'legs', 'feet', 'armor', 'body'];
 
 const bare = (key: string) => key.replace(/^minecraft:/, '');
-const isObject = (v: Snbt | undefined): v is { [key: string]: Snbt } => !!v && typeof v === 'object' && !Array.isArray(v) && !('suffix' in v && 'n' in v);
+// `n?: undefined` keeps an SNBT number ({n, suffix}) out of what the guard narrows to.
+const isObject = (v: Snbt | undefined): v is { [key: string]: Snbt } & { n?: undefined } => !!v && typeof v === 'object' && !Array.isArray(v) && !('suffix' in v && 'n' in v);
 const num = (v: Snbt | undefined): number | null => (typeof v === 'number' ? v : isObject(v) ? null : v && typeof v === 'object' && 'n' in v ? (v as { n: number }).n : null);
 
 /** Reads a component list into the model; whatever the form cannot show stays in `other`. */
