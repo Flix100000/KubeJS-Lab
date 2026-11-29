@@ -3,6 +3,11 @@
 Name: KubeJS Lab (mod id `kjslab`, until 2026-11-28 `kjseditor`). Concept and all design decisions:
 [concept doc](https://claude.ai/artifact/EsW4NR8JCWuoUUgH2tnas8).
 
+**What it is:** a visual KubeJS editor. Everything should be doable visually and simply, without
+knowing much about KubeJS or JavaScript: forms, pickers, browsers and plain-language help come
+first. The code editor is one part of it, not the main thing; a KubeJS feature counts as done when
+someone who cannot code can use it.
+
 Side project: built in small steps over many sessions. Each milestone below is sized for one or
 two sessions and ends in something that can be tried in the dev client.
 
@@ -15,7 +20,8 @@ two sessions and ends in something that can be tried in the dev client.
 4. Commit only after the maintainer says so. One milestone = one commit (or a few).
 
 Fixed decisions: MC 1.21.1 · NeoForge · KubeJS 7 (`2101.7.x`) · GPL-3.0 · Svelte 5 + Vite +
-Monaco (later Blockly) · UI in English and German · wiki = generated vocabulary list only, no
+Monaco (later Blockly) · UI language English, German as the only translation for now (other
+languages maybe later via Crowdin) · wiki = generated vocabulary list only, no
 written docs · code ↔ blocks round trip "functionally equal".
 
 Build notes: `./gradlew build` also runs `npm install` + `npm run build` in `web/` and ships the
