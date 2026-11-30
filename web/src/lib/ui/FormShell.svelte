@@ -191,7 +191,7 @@
   .keys {
     margin-left: auto;
     color: var(--text-faint);
-    font-size: 11px;
+    font-size: 12px;
     white-space: nowrap;
   }
 
@@ -203,7 +203,7 @@
 
   .help {
     color: var(--text-muted);
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .help h3 {

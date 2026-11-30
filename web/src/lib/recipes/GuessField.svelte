@@ -173,7 +173,7 @@
   .key {
     flex: none;
     min-width: 70px;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-muted);
   }
   .bad {
@@ -191,7 +191,7 @@
   }
   .muted {
     color: var(--text-muted);
-    font-size: 11px;
+    font-size: 12px;
     white-space: nowrap;
   }
 </style>

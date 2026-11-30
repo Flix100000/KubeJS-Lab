@@ -118,7 +118,7 @@
   .file {
     background: var(--surface);
     color: var(--text-muted);
-    font: 12px var(--font-mono);
+    font: 13px var(--font-mono);
     border-radius: 0;
     box-shadow: inset 0 -2px 0 transparent;
   }
@@ -170,7 +170,7 @@
   .muted,
   .hint {
     color: var(--text-muted);
-    font-size: 12.5px;
+    font-size: 13.5px;
   }
   .hint {
     margin: 0;

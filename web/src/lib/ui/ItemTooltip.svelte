@@ -33,11 +33,11 @@
 
   .line {
     color: var(--tip-line);
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .note {
     color: var(--tip-note);
-    font-size: 13px;
+    font-size: 14px;
   }
 </style>

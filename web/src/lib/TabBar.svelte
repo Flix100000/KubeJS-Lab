@@ -115,7 +115,7 @@
   }
   .close.dirty::before {
     content: '●';
-    font-size: 10px;
+    font-size: 11px;
     color: var(--text);
     visibility: visible;
   }

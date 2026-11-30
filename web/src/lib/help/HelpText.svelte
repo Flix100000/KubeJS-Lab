@@ -20,7 +20,7 @@
     grid-column: 1 / -1;
     flex-basis: 100%;
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: normal;
     font-family: system-ui, sans-serif;
     line-height: 1.4;

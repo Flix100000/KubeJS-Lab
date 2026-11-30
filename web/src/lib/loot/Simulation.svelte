@@ -183,7 +183,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-muted);
   }
   .controls label.grow {
@@ -206,7 +206,7 @@
   }
   table {
     border-collapse: collapse;
-    font-size: 12px;
+    font-size: 13px;
   }
   th,
   td {
@@ -230,12 +230,12 @@
   }
   .muted {
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13px;
     margin: 0;
   }
   .warn {
     color: var(--error);
-    font-size: 12px;
+    font-size: 13px;
     margin: 0;
   }
 </style>

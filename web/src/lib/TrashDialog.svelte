@@ -122,6 +122,6 @@
   }
   .time {
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13px;
   }
 </style>

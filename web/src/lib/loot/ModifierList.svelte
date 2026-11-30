@@ -66,7 +66,7 @@
   .add {
     align-self: flex-start;
     font: inherit;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--brand);
     background: none;
     border: 1px dashed var(--line);

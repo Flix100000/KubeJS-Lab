@@ -165,7 +165,7 @@
     flex-wrap: wrap;
   }
   .small-row {
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-muted);
   }
   .small-row label {
@@ -175,7 +175,7 @@
   }
   .label {
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13px;
   }
   input[type='number'] {
     width: 64px;

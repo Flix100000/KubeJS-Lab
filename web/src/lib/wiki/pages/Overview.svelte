@@ -235,7 +235,7 @@
 <style>
   .muted {
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13px;
   }
   .stats {
     width: auto;
@@ -256,7 +256,7 @@
     margin: 0 6px;
     padding: 0 6px;
     border-radius: var(--radius);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 500;
     color: var(--brand);
     border: 1px solid var(--brand);
@@ -285,7 +285,7 @@
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--bar);
-    font-size: 12px;
+    font-size: 13px;
   }
   .tile .n {
     font-size: 20px;
@@ -296,7 +296,7 @@
     margin: 0 0 6px;
   }
   h3 {
-    font-size: 13px;
+    font-size: 14px;
     margin: 8px 0 4px;
   }
 </style>

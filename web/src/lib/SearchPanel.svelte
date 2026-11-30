@@ -192,7 +192,7 @@
     flex: 1;
     min-width: 0;
     font: inherit;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text);
     background: var(--bg);
     border: 1px solid var(--line);
@@ -207,7 +207,7 @@
   }
   .opt {
     padding: 2px 5px;
-    font-size: 11px;
+    font-size: 12px;
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
     background: none;
     color: var(--text-muted);
@@ -225,7 +225,7 @@
   }
   .note {
     margin: 6px 0 4px;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-muted);
   }
   .note.bad {
@@ -247,7 +247,7 @@
     background: none;
     border-radius: 0;
     text-align: left;
-    font-size: 12px;
+    font-size: 13px;
       transition: background var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
   }
   .file:hover,
@@ -267,7 +267,7 @@
   }
   .count {
     color: var(--text-muted);
-    font-size: 11px;
+    font-size: 12px;
   }
   .hit {
     padding-left: 18px;

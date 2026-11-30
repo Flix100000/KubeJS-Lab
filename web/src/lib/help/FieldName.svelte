@@ -24,7 +24,7 @@
   }
   .friendly {
     font-family: system-ui, sans-serif;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -36,11 +36,11 @@
     text-overflow: ellipsis;
   }
   .code {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: normal;
     color: var(--text-muted);
   }
   .only-code {
-    font-size: 12px;
+    font-size: 13px;
   }
 </style>

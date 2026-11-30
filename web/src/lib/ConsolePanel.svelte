@@ -120,7 +120,7 @@
     height: var(--console-h, 220px);
     border-top: 1px solid var(--line);
     background: var(--bar);
-    font-size: 12px;
+    font-size: 13px;
   }
   header {
     display: flex;
@@ -136,7 +136,7 @@
   .small {
     padding: 1px 6px;
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 11px;
+    font-size: 12px;
   }
   .out {
     flex: 1;

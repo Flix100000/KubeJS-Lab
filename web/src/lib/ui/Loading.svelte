@@ -21,7 +21,7 @@
     gap: 10px;
     padding: 18px 4px;
     color: var(--text-muted);
-    font-size: 13px;
+    font-size: 14px;
     animation: fade-in var(--dur-slow) var(--ease) both;
     /* Quick loads never flash it. */
     animation-delay: 150ms;

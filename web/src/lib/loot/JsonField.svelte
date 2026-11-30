@@ -47,7 +47,7 @@
   textarea {
     width: 100%;
     box-sizing: border-box;
-    font: 12px ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font: 13px ui-monospace, 'Cascadia Code', Consolas, monospace;
     color: var(--text);
     background: var(--bg);
     border: 1px solid var(--line);

@@ -128,7 +128,7 @@
     flex: 1 1 200px;
   }
   .heads {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--text-muted);
   }
   .count-head {

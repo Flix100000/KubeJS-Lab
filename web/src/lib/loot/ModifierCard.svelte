@@ -115,16 +115,16 @@
   .muted {
     margin: 0;
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13px;
   }
   .warn {
     margin: 0;
     color: var(--error);
-    font-size: 12px;
+    font-size: 13px;
   }
   .toggle {
     align-self: flex-start;
-    font-size: 12px;
+    font-size: 13px;
   }
   .nested {
     padding-left: 10px;

@@ -430,7 +430,7 @@
     margin-bottom: 8px;
   }
   .alias {
-    font: 11px var(--font-mono);
+    font: 12px var(--font-mono);
     color: var(--text-muted);
     padding: 0 6px;
     background: var(--surface-2);
@@ -448,7 +448,7 @@
     gap: 4px;
   }
   .json {
-    font: 12px var(--font-mono) !important;
+    font: 13px var(--font-mono) !important;
     resize: vertical;
     min-width: 0;
   }
@@ -493,7 +493,7 @@
     font-weight: normal;
   }
   .role {
-    font: 11px var(--font-mono);
+    font: 12px var(--font-mono);
     font-weight: normal;
     padding: 0 6px;
     background: var(--surface-2);
@@ -543,7 +543,7 @@
     transform: translateY(-2px);
   }
   .tag {
-    font: 9px/1.1 var(--font-mono);
+    font: 10px/1.1 var(--font-mono);
     word-break: break-all;
     color: var(--slot-dark);
   }

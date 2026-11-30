@@ -94,7 +94,7 @@ body {
   height: 100%;
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.45 var(--font-ui);
+  font: 15px/1.5 var(--font-ui);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -464,7 +464,7 @@ input[type='radio']:disabled {
 }
 
 .group-label {
-  font: 500 11px/1.4 var(--font-mono);
+  font: 500 12px/1.4 var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.12em;
   color: var(--text-faint);
@@ -477,7 +477,7 @@ input[type='radio']:disabled {
   padding: 3px 9px;
   background: var(--surface-2);
   color: var(--text-muted);
-  font: 12px var(--font-mono);
+  font: 13px var(--font-mono);
   border-radius: var(--radius);
 }
 
@@ -502,7 +502,7 @@ input[type='radio']:disabled {
 }
 
 kbd {
-  font: 11px var(--font-mono);
+  font: 12px var(--font-mono);
   border: 1px solid var(--line-strong);
   border-bottom-width: 2px;
   padding: 0 5px;
@@ -543,7 +543,7 @@ img.px,
 .diff-hint {
   flex: 1;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 13px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -588,7 +588,7 @@ img.px,
 
 .wiki-page th {
   color: var(--text-faint);
-  font: 500 11px var(--font-mono);
+  font: 500 12px var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
@@ -616,7 +616,7 @@ img.px,
   margin-right: 4px;
   padding: 0 7px;
   border-radius: var(--radius);
-  font: 500 11px/18px var(--font-mono);
+  font: 500 12px/18px var(--font-mono);
   background: var(--surface-2);
   color: var(--text);
 }

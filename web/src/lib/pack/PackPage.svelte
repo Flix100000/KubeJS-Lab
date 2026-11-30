@@ -133,7 +133,7 @@
   }
   h2 {
     margin: 0 0 8px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     color: var(--text-muted);
     text-transform: uppercase;
@@ -182,7 +182,7 @@
     min-width: 0;
   }
   .kind {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--brand);
   }
   .name {
@@ -191,7 +191,7 @@
   }
   .detail,
   .file {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--text-muted);
     word-break: break-all;
   }

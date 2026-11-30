@@ -54,6 +54,7 @@
   import type { PackCard } from './lib/pack/scan';
   import HubPage from './lib/nav/HubPage.svelte';
   import FormDone from './lib/nav/FormDone.svelte';
+  import ConnectionBanner, { type Connection } from './lib/nav/ConnectionBanner.svelte';
   import { beginPageTask, endPageTask, formMode } from './lib/nav/formMode.svelte';
   import BuildPage from './lib/nav/BuildPage.svelte';
   import TopBar, { type Crumb } from './lib/nav/TopBar.svelte';
@@ -2144,12 +2145,55 @@
 
   function showError(error: unknown) {
     let text: string;
-    if (error instanceof ApiError && error.status === 401) text = t('error.unauthorized');
-    else if (error instanceof ApiError && error.status === 403) text = t('error.forbidden', { message: error.message });
-    else if (error instanceof TypeError) text = t('error.offline');
-    else text = t('error.generic', { message: error instanceof Error ? error.message : String(error) });
+    if (error instanceof ApiError && error.status === 401) {
+      text = t('error.unauthorized');
+      connection = 'unauthorized';
+    } else if (error instanceof ApiError && error.status === 403) text = t('error.forbidden', { message: error.message });
+    else if (error instanceof TypeError || (error instanceof ApiError && [502, 503, 504].includes(error.status))) {
+      // No answer at all, or the game is shutting down: the banner says so and keeps trying.
+      text = t('error.offline');
+      connection = 'offline';
+    } else text = t('error.generic', { message: error instanceof Error ? error.message : String(error) });
     status = { error: true, text };
   }
+
+  // ---- connection to the game: a clear banner when it is gone, and reconnecting by itself
+  let connection = $state<Connection>('ok');
+  let retrying = $state(false);
+  async function reconnect() {
+    if (retrying) return;
+    retrying = true;
+    try {
+      const who = await getMe();
+      me = who;
+      connection = 'ok';
+      status = { error: false, text: t('conn.back') };
+      if (who.read) {
+        await refreshFiles();
+        loadProblems();
+      }
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) connection = 'unauthorized';
+    } finally {
+      retrying = false;
+    }
+  }
+  $effect(() => {
+    if (connection !== 'offline') return;
+    const timer = setInterval(() => void reconnect(), 4000);
+    return () => clearInterval(timer);
+  });
+  // A light heartbeat, so a closed world shows up even when nothing else asks the game.
+  $effect(() => {
+    if (connection !== 'ok' || !hasToken()) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      getMe().catch((error) => {
+        if (error instanceof TypeError || error instanceof ApiError) showError(error);
+      });
+    }, 10000);
+    return () => clearInterval(timer);
+  });
 
   async function refreshFiles() {
     try {
@@ -2509,7 +2553,10 @@
           }
         })
         .catch(showError);
-    } else status = { error: true, text: t('error.noToken') };
+    } else {
+      status = { error: true, text: t('error.noToken') };
+      connection = 'noToken';
+    }
 
     return () => {
       window.removeEventListener('beforeunload', warnUnsaved);
@@ -2601,6 +2648,7 @@
         onsearch={() => (searchOpen = true)}
         onreload={reloadScripts}
         onopenrecent={openRecent}
+        offline={connection !== 'ok'}
         onopenproblem={(problem) => {
           openEditor();
           void jumpTo(problem);
@@ -2920,6 +2968,7 @@
     }}
   />
 {/if}
+<ConnectionBanner state={connection} {retrying} onretry={() => void reconnect()} />
 {#if searchOpen}
   <TaskSearch onclose={() => (searchOpen = false)} onstart={(id) => void startTask(id)} canWrite={(path) => canWrite(me, path)} {wikiAllowed} />
 {/if}
@@ -2991,7 +3040,7 @@
     min-width: 18px;
     padding: 0 5px;
     box-sizing: border-box;
-    font: 600 11px/18px var(--font-mono);
+    font: 600 12px/18px var(--font-mono);
     text-align: center;
     background: var(--warn-tint);
     color: var(--warn);
@@ -3020,7 +3069,7 @@
   }
   .tool-group :global(button) {
     padding: 3px 10px;
-    font-size: 13px;
+    font-size: 14px;
   }
   /* Editor tools fold into the ⋯ menu on narrow windows (AppMenu shows them there). */
   @media (max-width: 1380px) {
@@ -3064,7 +3113,7 @@
     align-items: center;
     padding: 8px 8px 4px 12px;
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13px;
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
@@ -3092,7 +3141,7 @@
   .switch {
     flex: 1;
     padding: 3px 0;
-    font-size: 12px;
+    font-size: 13px;
     background: none;
     color: var(--text-muted);
     border-bottom: 2px solid transparent;
@@ -3123,7 +3172,7 @@
     grid-area: footer;
     min-height: 24px;
     padding: 4px 12px;
-    font-size: 12px;
+    font-size: 13px;
     background: var(--bar);
     border-top: 1px solid var(--line);
     color: var(--text-muted);

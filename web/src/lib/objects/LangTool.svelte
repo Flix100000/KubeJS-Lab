@@ -192,7 +192,7 @@
   }
   .muted {
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13px;
   }
   table {
     border-collapse: collapse;
@@ -200,7 +200,7 @@
   }
   th {
     text-align: left;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-muted);
     font-weight: normal;
     padding: 2px 6px;
@@ -215,7 +215,7 @@
     image-rendering: pixelated;
   }
   td code {
-    font-size: 12px;
+    font-size: 13px;
   }
   td input {
     width: 100%;

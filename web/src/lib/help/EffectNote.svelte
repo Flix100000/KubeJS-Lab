@@ -14,7 +14,7 @@
 <style>
   .effect {
     margin: 0;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-muted);
     display: flex;
     gap: 6px;

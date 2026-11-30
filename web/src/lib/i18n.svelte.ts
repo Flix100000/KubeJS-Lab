@@ -2575,6 +2575,15 @@ const en = {
   'nav.searchShort': 'Search or do …',
   'builder.form.registryFixed': 'Set by the task you started (New item / New block). Other kinds of objects: start from the code editor.',
   'builder.form.registryFixedShort': 'set by the task',
+  'conn.offline.title': 'The game is not reachable',
+  'conn.offline.text': 'The editor gets no answer. Is the world (or the server) still running? It reconnects by itself as soon as the game is back.',
+  'conn.unauthorized.title': 'This link is no longer valid',
+  'conn.unauthorized.text': 'Type /kjslab in the game (or /kjslab web on the server) and open the new link.',
+  'conn.noToken.title': 'No access',
+  'conn.noToken.text': 'Open the editor from the game: type /kjslab and click the link in the chat.',
+  'conn.retry': 'Try again now',
+  'conn.retrying': 'Trying …',
+  'conn.back': 'Connected to the game again.',
 };
 
 export type Key = keyof typeof en;
@@ -5154,6 +5163,15 @@ const de: Record<Key, string> = {
   'nav.searchShort': 'Suchen oder tun …',
   'builder.form.registryFixed': 'Durch die gestartete Aufgabe festgelegt (Neues Item / Neuer Block). Andere Arten von Objekten: aus dem Code-Editor starten.',
   'builder.form.registryFixedShort': 'durch die Aufgabe festgelegt',
+  'conn.offline.title': 'Das Spiel ist nicht erreichbar',
+  'conn.offline.text': 'Der Editor bekommt keine Antwort. Läuft die Welt (oder der Server) noch? Sobald das Spiel wieder da ist, verbindet er sich von selbst.',
+  'conn.unauthorized.title': 'Dieser Link gilt nicht mehr',
+  'conn.unauthorized.text': 'Gib im Spiel /kjslab ein (oder auf dem Server /kjslab web) und öffne den neuen Link.',
+  'conn.noToken.title': 'Kein Zugang',
+  'conn.noToken.text': 'Öffne den Editor aus dem Spiel: gib /kjslab ein und klick den Link im Chat.',
+  'conn.retry': 'Jetzt erneut versuchen',
+  'conn.retrying': 'Versuche …',
+  'conn.back': 'Wieder mit dem Spiel verbunden.',
 };
 
 const LANG_KEY = 'kjslab.lang';

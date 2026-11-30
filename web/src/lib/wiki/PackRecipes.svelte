@@ -74,7 +74,7 @@
 <style>
   .muted {
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13px;
   }
   .recipes {
     list-style: none;
@@ -123,7 +123,7 @@
     position: absolute;
     right: 1px;
     bottom: 0;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.6);
     color: #fff;
@@ -139,7 +139,7 @@
   }
   .id {
     color: var(--text-muted);
-    font-size: 11px;
+    font-size: 12px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

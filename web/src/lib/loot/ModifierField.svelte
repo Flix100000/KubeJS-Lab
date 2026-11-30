@@ -205,7 +205,7 @@
     grid-template-columns: 150px 1fr;
     align-items: center;
     gap: 4px 8px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .field.top {
     align-items: start;
@@ -218,7 +218,7 @@
     color: var(--text-muted);
   }
   .optional {
-    font-size: 10px;
+    font-size: 11px;
     opacity: 0.8;
     margin-left: 4px;
   }

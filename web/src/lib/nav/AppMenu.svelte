@@ -82,7 +82,7 @@
     padding: 4px 8px 6px;
     margin-bottom: 2px;
     color: var(--text-faint);
-    font: 12px var(--font-mono);
+    font: 13px var(--font-mono);
     border-bottom: 1px solid var(--line);
   }
 

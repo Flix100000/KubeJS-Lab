@@ -88,7 +88,7 @@
     color: var(--text);
     font: inherit;
     font-weight: 400;
-    font-size: 13px;
+    font-size: 14px;
     padding: 4px 8px;
     cursor: pointer;
     white-space: nowrap;
@@ -125,7 +125,7 @@
     display: inline-block;
     width: 10px;
     color: var(--text-faint);
-    font-size: 10px;
+    font-size: 11px;
     transition: transform var(--dur-fast) var(--ease);
   }
   .chevron.open {
@@ -160,6 +160,6 @@
   .dot {
     margin-left: auto;
     color: var(--brand);
-    font-size: 9px;
+    font-size: 10px;
   }
 </style>

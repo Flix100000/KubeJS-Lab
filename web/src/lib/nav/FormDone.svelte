@@ -115,11 +115,11 @@
     list-style: none;
     background: var(--bg-sunken);
     color: var(--text);
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .hint {
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .buttons {

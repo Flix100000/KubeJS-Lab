@@ -11,6 +11,6 @@
   .help-toggle {
     padding: 2px 8px;
     margin-left: auto;
-    font-size: 12px;
+    font-size: 13px;
   }
 </style>

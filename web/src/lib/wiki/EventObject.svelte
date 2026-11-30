@@ -109,7 +109,7 @@
   }
   code {
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 13px;
+    font-size: 14px;
   }
   .obj {
     color: var(--text-muted);
@@ -122,13 +122,13 @@
   }
   .type {
     margin-left: 8px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .readable {
     margin-top: 2px;
   }
   .muted {
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13px;
   }
 </style>

@@ -385,7 +385,7 @@
     gap: 2px;
     flex: 1;
     min-width: 0;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--text-muted);
   }
   .texture-text code {
@@ -393,7 +393,7 @@
     word-break: break-all;
   }
   .small-text {
-    font-size: 12.5px;
+    font-size: 13.5px;
   }
   .group {
     border: 1px solid var(--line);
@@ -424,7 +424,7 @@
   }
   .param-name {
     display: block;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--text-muted);
     padding-left: 2px;
   }

@@ -139,7 +139,7 @@
 
   .text {
     color: var(--text-muted);
-    font-size: 12.5px;
+    font-size: 13.5px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -147,7 +147,7 @@
   .count {
     margin-left: auto;
     padding-left: 12px;
-    font: 12px var(--font-mono);
+    font: 13px var(--font-mono);
     color: var(--text-faint);
   }
 

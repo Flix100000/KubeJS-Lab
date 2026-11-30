@@ -48,14 +48,14 @@
     border-radius: var(--radius);
     overflow-x: auto;
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.5;
   }
   .copy {
     position: absolute;
     top: 4px;
     right: 4px;
-    font-size: 12px;
+    font-size: 13px;
     opacity: 0;
   }
   .example:hover .copy,

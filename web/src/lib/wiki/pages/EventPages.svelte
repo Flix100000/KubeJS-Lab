@@ -102,14 +102,14 @@
 <style>
   .muted {
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13px;
   }
   .lead {
     font-size: 15px;
     margin: 8px 0 12px;
   }
   .what {
-    font-size: 12px;
+    font-size: 13px;
   }
   .facts {
     width: auto;

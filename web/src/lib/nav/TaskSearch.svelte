@@ -161,7 +161,7 @@
 
   .text {
     color: var(--text-muted);
-    font-size: 12.5px;
+    font-size: 13.5px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -178,6 +178,6 @@
     border-top: 1px solid var(--line);
     background: var(--bar);
     color: var(--text-faint);
-    font: 11.5px var(--font-mono);
+    font: 12.5px var(--font-mono);
   }
 </style>

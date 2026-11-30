@@ -343,7 +343,7 @@
   .muted,
   .hint {
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13px;
   }
   .hint {
     margin: 0;
@@ -421,7 +421,7 @@
     position: absolute;
     right: 2px;
     bottom: -1px;
-    font: 600 12px var(--font-pixel);
+    font: 600 13px var(--font-pixel);
     color: #fff;
     text-shadow: 1px 1px 0 #3f3f3f;
   }
@@ -441,14 +441,14 @@
   }
   .id {
     color: var(--text-muted);
-    font-size: 11px;
+    font-size: 12px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .type {
     color: var(--text-muted);
-    font-size: 11px;
+    font-size: 12px;
     white-space: nowrap;
   }
   .more {

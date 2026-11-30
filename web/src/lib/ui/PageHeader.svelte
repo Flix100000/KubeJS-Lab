@@ -78,7 +78,7 @@
   }
 
   .compact p {
-    font-size: 12.5px;
+    font-size: 13.5px;
   }
 
   .actions {

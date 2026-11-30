@@ -97,7 +97,7 @@
 <style>
   .muted {
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13px;
   }
   .filter {
     box-sizing: border-box;
@@ -144,7 +144,7 @@
   }
   .id {
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 12px;
+    font-size: 13px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -166,7 +166,7 @@
     margin: 4px 0 6px 18px;
     color: var(--text-muted);
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 12px;
+    font-size: 13px;
     word-break: break-word;
   }
 </style>

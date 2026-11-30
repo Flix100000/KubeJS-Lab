@@ -63,7 +63,7 @@
     gap: 8px;
     padding: 4px 8px 4px 12px;
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13px;
   }
   .title {
     text-transform: uppercase;
@@ -115,7 +115,7 @@
   }
   .type {
     color: var(--text-muted);
-    font-size: 11px;
+    font-size: 12px;
     min-width: 48px;
   }
   .where {

@@ -419,7 +419,7 @@
   }
   .path {
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13px;
     word-break: break-all;
   }
   .hint,
@@ -482,7 +482,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-muted);
   }
   input[type='color'] {
@@ -514,7 +514,7 @@
     align-items: flex-start;
   }
   .section-title {
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-muted);
   }
   .previews {
@@ -527,7 +527,7 @@
   .warn {
     margin: 0;
     color: var(--error);
-    font-size: 12px;
+    font-size: 13px;
   }
   .buttons {
     display: flex;

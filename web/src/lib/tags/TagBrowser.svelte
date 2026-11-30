@@ -261,7 +261,7 @@
     color: var(--brand);
   }
   .tag-list code {
-    font-size: 12px;
+    font-size: 13px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -312,7 +312,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 12px;
+    font-size: 13px;
   }
   .grid li.added {
     border-color: var(--ok);
@@ -327,7 +327,7 @@
   }
   .muted {
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13px;
   }
   .small {
     padding: 2px 8px;
@@ -344,7 +344,7 @@
     margin: 0;
     max-height: 120px;
     overflow: auto;
-    font-size: 12px;
+    font-size: 13px;
     padding: 6px 8px;
     background: var(--bg);
     border: 1px solid var(--line);

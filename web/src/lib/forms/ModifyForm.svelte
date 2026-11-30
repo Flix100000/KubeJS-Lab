@@ -213,7 +213,7 @@
 
 <style>
   .components {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--text-muted);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -223,7 +223,7 @@
   }
   .param-name {
     display: block;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--text-muted);
     padding-left: 2px;
   }

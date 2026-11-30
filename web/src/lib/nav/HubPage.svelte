@@ -31,11 +31,13 @@
     onreload: () => void;
     onopenrecent: (entry: RecentEntry) => void;
     onopenproblem: (problem: HubProblem) => void;
+    /** The game does not answer: the status says so instead of the last reload's result. */
+    offline?: boolean;
     /** Console, language and settings (the ⋯ menu other pages have in their top bar). */
     menu?: Snippet;
   }
 
-  let { meta, recipeCount, problems, reloading, canReload, canWrite, wikiAllowed, onstart, onsearch, onreload, onopenrecent, onopenproblem, menu }: Props = $props();
+  let { meta, recipeCount, problems, reloading, canReload, canWrite, wikiAllowed, onstart, onsearch, onreload, onopenrecent, onopenproblem, menu, offline = false }: Props = $props();
 
   const allTasks = START_GROUPS.flatMap((g) => g.tasks);
   const QUICK = ['item', 'block', 'recipe', 'rule', 'ore'];
@@ -80,9 +82,13 @@
         <span class="versions">{t('hub.versionLine', { mc: meta.minecraft, mods: String(meta.mods.length), kubejs: meta.kubejs })}</span>
       {/if}
       <div class="status">
-        <span class="chip" class:ok={problems.length === 0} class:warn={errors === 0 && warnings > 0} class:error={errors > 0}>
-          {problems.length === 0 ? t('hub.statusOk') : t('hub.statusProblems', { errors: String(errors), warnings: String(warnings) })}
-        </span>
+        {#if offline}
+          <span class="chip error">{t('conn.offline.title')}</span>
+        {:else}
+          <span class="chip" class:ok={problems.length === 0} class:warn={errors === 0 && warnings > 0} class:error={errors > 0}>
+            {problems.length === 0 ? t('hub.statusOk') : t('hub.statusProblems', { errors: String(errors), warnings: String(warnings) })}
+          </span>
+        {/if}
         <button class="secondary" onclick={onreload} disabled={reloading || !canReload}>⟳ {reloading ? t('action.reloading') : t('hub.reload')}</button>
         {#if menu}<span class="menu">{@render menu()}</span>{/if}
       </div>
@@ -214,7 +220,7 @@
 
   .versions {
     color: var(--text-muted);
-    font-size: 13px;
+    font-size: 14px;
     padding-bottom: 4px;
   }
 
@@ -296,7 +302,7 @@
     padding: 5px 10px 5px 6px;
     background: var(--surface);
     color: var(--text);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
     text-decoration: none;
     border-radius: 0;
@@ -347,7 +353,7 @@
     padding: 8px 0;
     background: none;
     color: var(--text);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 400;
     text-align: left;
     text-decoration: none;
@@ -401,7 +407,7 @@
   }
 
   .line em {
-    font: normal 11.5px var(--font-mono);
+    font: normal 12.5px var(--font-mono);
     color: var(--text-faint);
   }
 
@@ -425,7 +431,7 @@
   }
 
   .more-line {
-    font-size: 12px;
+    font-size: 13px;
   }
 
   @media (max-width: 900px) {

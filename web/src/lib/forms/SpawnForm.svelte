@@ -170,7 +170,7 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 2px 10px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .reasons label {
     display: flex;

@@ -34,7 +34,7 @@
     border: 1px solid color-mix(in srgb, var(--text-muted) 55%, transparent);
     background: none;
     color: var(--text-muted);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     font-family: system-ui, sans-serif;
     line-height: 14px;

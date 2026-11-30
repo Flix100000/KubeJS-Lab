@@ -41,7 +41,7 @@ export interface Settings {
 
 export const DEFAULTS: Settings = {
   packName: '',
-  uiFontSize: 14,
+  uiFontSize: 15,
   editorFontSize: 14,
   tabSize: 2,
   wordWrap: false,
@@ -68,6 +68,7 @@ export const DEFAULTS: Settings = {
 };
 
 const KEY = 'kjslab.settings';
+const SIZE_MOVED = 'kjslab.settings.fontSize15';
 
 function load(): Settings {
   try {
@@ -76,6 +77,13 @@ function load(): Settings {
     const out = { ...DEFAULTS };
     for (const key of Object.keys(DEFAULTS) as (keyof Settings)[]) {
       if (typeof stored[key] === typeof DEFAULTS[key]) (out as Record<string, unknown>)[key] = stored[key];
+    }
+    // Text grew to 15 px (2026-11-30): sizes left at an older default follow the new one once.
+    if (!localStorage.getItem(SIZE_MOVED) && (out.uiFontSize === 13 || out.uiFontSize === 14)) out.uiFontSize = DEFAULTS.uiFontSize;
+    try {
+      localStorage.setItem(SIZE_MOVED, '1');
+    } catch {
+      // Nothing stored: the move simply happens again next time.
     }
     return out;
   } catch {

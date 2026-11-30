@@ -248,7 +248,7 @@
   }
   h3 {
     margin: 10px 0 4px;
-    font-size: 13px;
+    font-size: 14px;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -295,7 +295,7 @@
     image-rendering: pixelated;
   }
   .id {
-    font-size: 12px;
+    font-size: 13px;
   }
   .grow {
     flex: 1;
@@ -314,7 +314,7 @@
     display: flex;
     flex-direction: column;
     gap: 3px;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-muted);
   }
   .panel label span {
@@ -323,11 +323,11 @@
     align-items: center;
   }
   .key {
-    font-size: 11px;
+    font-size: 12px;
   }
   .muted {
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13px;
   }
   .small {
     padding: 2px 8px;

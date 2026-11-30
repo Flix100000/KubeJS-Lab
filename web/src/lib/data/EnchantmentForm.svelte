@@ -200,7 +200,7 @@
     gap: 4px;
     align-items: center;
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13px;
   }
   .wrap {
     flex-wrap: wrap;

@@ -120,6 +120,6 @@
   }
   .size {
     color: var(--text-muted);
-    font-size: 11px;
+    font-size: 12px;
   }
 </style>

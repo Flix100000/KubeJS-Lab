@@ -232,7 +232,7 @@
     flex-direction: column;
     gap: 2px;
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13px;
   }
   .pool {
     display: flex;
@@ -253,7 +253,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-muted);
   }
   .entries {
@@ -262,7 +262,7 @@
     gap: 4px;
   }
   details {
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-muted);
   }
   details[open] {
@@ -277,6 +277,6 @@
   .simulate summary {
     color: var(--text);
     font-weight: 600;
-    font-size: 13px;
+    font-size: 14px;
   }
 </style>

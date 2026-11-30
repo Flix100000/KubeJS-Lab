@@ -222,13 +222,13 @@
     display: flex;
     align-items: center;
     gap: 5px;
-    font-size: 12.5px;
+    font-size: 13.5px;
     color: var(--text-muted);
   }
   .other {
     margin: 0;
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: 13px;
     white-space: pre-wrap;
     word-break: break-all;
     color: var(--text-muted);

@@ -99,7 +99,7 @@
   }
   .sig {
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 13px;
+    font-size: 14px;
   }
   .name {
     color: var(--code-function);
@@ -115,13 +115,13 @@
   .hint,
   .muted {
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13px;
   }
   .info {
-    font-size: 12px;
+    font-size: 13px;
     margin-top: 2px;
   }
   .constants code {
-    font-size: 12px;
+    font-size: 13px;
   }
 </style>

@@ -249,7 +249,7 @@
   }
   h3 {
     margin: 0 0 6px;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--text-muted);
     display: flex;
     gap: 6px;
@@ -322,7 +322,7 @@
     grid-template-columns: max-content 1fr;
     gap: 4px 16px;
     margin: 0;
-    font-size: 13px;
+    font-size: 14px;
   }
   dt {
     color: var(--text-muted);
@@ -332,7 +332,7 @@
   }
   .muted {
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13px;
   }
   .small {
     padding: 2px 8px;

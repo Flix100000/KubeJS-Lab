@@ -288,7 +288,7 @@
     flex: 1;
     justify-content: center;
     padding: 3px 0;
-    font: 500 11.5px var(--font-mono);
+    font: 500 12.5px var(--font-mono);
     background: var(--surface);
     color: var(--text-faint);
     box-shadow: none;
@@ -325,7 +325,7 @@
     margin-left: auto;
     padding-left: 8px;
     color: var(--text-muted);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: normal;
   }
   .list {
@@ -368,7 +368,7 @@
     min-width: 0;
     margin-left: auto;
     color: var(--text-muted);
-    font-size: 11px;
+    font-size: 12px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
