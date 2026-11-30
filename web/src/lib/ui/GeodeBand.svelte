@@ -128,6 +128,13 @@
     z-index: 3;
   }
 
+  /* Narrow windows wrap the header line; the hollow grows so it stays below the crystals. */
+  @media (max-width: 900px) {
+    .hub {
+      height: 230px;
+    }
+  }
+
   .strip {
     height: 8px;
     flex-shrink: 0;

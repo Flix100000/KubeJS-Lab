@@ -4,6 +4,8 @@
 export type Autosave = 'off' | 'delay' | 'blur';
 
 export interface Settings {
+  /** The pack's name for the main menu title; '' = KubeJS Lab. */
+  packName: string;
   uiFontSize: number;
   editorFontSize: number;
   tabSize: number;
@@ -38,7 +40,8 @@ export interface Settings {
 }
 
 export const DEFAULTS: Settings = {
-  uiFontSize: 13,
+  packName: '',
+  uiFontSize: 14,
   editorFontSize: 14,
   tabSize: 2,
   wordWrap: false,

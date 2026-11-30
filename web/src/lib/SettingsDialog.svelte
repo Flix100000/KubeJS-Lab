@@ -21,6 +21,7 @@
     {
       id: 'ui',
       items: [
+        { key: 'packName', kind: 'text' },
         { key: 'uiFontSize', kind: 'number', min: 10, max: 20 },
         { key: 'preview', kind: 'select', options: ['always', 'never'] },
       ],

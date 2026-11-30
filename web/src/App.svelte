@@ -52,12 +52,13 @@
   import { openEditor, openObjects, openPack, openRecipes, openStart, openTags, openWiki, route } from './lib/wiki/route.svelte';
   import PackPage from './lib/pack/PackPage.svelte';
   import type { PackCard } from './lib/pack/scan';
-  import StartPage from './lib/start/StartPage.svelte';
+  import HubPage from './lib/nav/HubPage.svelte';
+  import BuildPage from './lib/nav/BuildPage.svelte';
   import TopBar, { type Crumb } from './lib/nav/TopBar.svelte';
   import AppMenu from './lib/nav/AppMenu.svelte';
   import TaskSearch from './lib/nav/TaskSearch.svelte';
   import { pageTitle, taskTitle } from './lib/nav/tasks';
-  import { remember } from './lib/nav/recent.svelte';
+  import { remember, type RecentEntry } from './lib/nav/recent.svelte';
   import ObjectsPage from './lib/objects/ObjectsPage.svelte';
   import TagBrowser from './lib/tags/TagBrowser.svelte';
   import SettingsDialog from './lib/SettingsDialog.svelte';
@@ -102,7 +103,7 @@
   import RecipeBrowser from './lib/recipes/RecipeBrowser.svelte';
   import { taskRunner } from './lib/wiki/TaskButton.svelte';
   import Wiki from './lib/wiki/Wiki.svelte';
-  import { forgetReloadable } from './lib/wiki/data';
+  import { forgetReloadable, loadMeta, loadRecipeIds, type Meta } from './lib/wiki/data';
   import HistoryPanel from './lib/HistoryPanel.svelte';
   import SearchPanel from './lib/SearchPanel.svelte';
   import TabBar from './lib/TabBar.svelte';
@@ -589,6 +590,22 @@
   function rememberLine(path: string, line: number) {
     clearTimeout(lineTimer);
     lineTimer = setTimeout(() => remember({ kind: 'file', path, line }), 800);
+  }
+
+  // The main menu's header line and recipe count: shown once loaded, nothing while loading.
+  let hubMeta = $state<Meta | null>(null);
+  let recipeCount = $state<number | null>(null);
+  $effect(() => {
+    if (!inStart || !me) return;
+    if (!hubMeta) loadMeta().then((m) => (hubMeta = m)).catch(() => {});
+    if (wikiAllowed && recipeCount === null) loadRecipeIds().then((r) => (recipeCount = r.length)).catch(() => {});
+  });
+
+  /** "Continue": a file at its line, or a fresh form of the same kind on the same file. */
+  async function openRecent(entry: RecentEntry) {
+    if (entry.kind === 'form' && entry.task) return startTask(entry.task);
+    openEditor();
+    await jumpTo({ path: entry.path, line: entry.line ?? 0 });
   }
 
   // Ctrl K opens the task search anywhere, except inside the code editor, where Monaco uses Ctrl K chords.
@@ -2379,9 +2396,30 @@
     </TopBar>
   {/if}
 
-  {#if inStart || inBuild}
+  {#if inStart}
     <section class="wiki-area">
-      <StartPage onstart={(id) => void startTask(id)} canWrite={(path) => canWrite(me, path)} />
+      <HubPage
+        meta={hubMeta}
+        {recipeCount}
+        problems={panelProblems.filter((p) => !p.stale)}
+        {reloading}
+        canReload={me?.reload === true}
+        canWrite={(path) => canWrite(me, path)}
+        {wikiAllowed}
+        onstart={(id) => void startTask(id)}
+        onsearch={() => (searchOpen = true)}
+        onreload={reloadScripts}
+        onopenrecent={openRecent}
+        onopenproblem={(problem) => {
+          openEditor();
+          void jumpTo(problem);
+        }}
+      />
+    </section>
+  {/if}
+  {#if inBuild && !route.id}
+    <section class="wiki-area">
+      <BuildPage onstart={(id) => void startTask(id)} canWrite={(path) => canWrite(me, path)} />
     </section>
   {/if}
   {#if inPack}
