@@ -11,6 +11,8 @@ import * as Blockly from 'blockly/core';
 import { javascriptGenerator } from 'blockly/javascript';
 import { parse, type AnyNode, type Comment, type Expression, type Node, type Statement } from 'acorn';
 import {
+  objectCalls,
+  returnClass,
   bindingCalls,
   CALL,
   eventCalls,
@@ -87,16 +89,21 @@ function shape(node: unknown): string {
 const ARITHMETIC: Record<string, string> = { '+': 'ADD', '-': 'MINUS', '*': 'MULTIPLY', '/': 'DIVIDE', '**': 'POWER' };
 const COMPARE: Record<string, string> = { '===': 'EQ', '!==': 'NEQ', '<': 'LT', '<=': 'LTE', '>': 'GT', '>=': 'GTE' };
 
+/** The event callback a statement is in: its parameter and the event's class. */
+type Scope = { param: string; eventClass?: string };
+
 class Reader {
   private events = new Map<string, { group: string; event: EventEntry }>();
   private bindings = new Map<string, Binding>();
   private eventMethods = new Map<string, Map<string, CallState>>();
   private bindingMethods = new Map<string, Map<string, CallState>>();
   private recipes = new Map<string, CallState>();
+  /** Methods of objects calls give back, by class, for chains like `a.b(...).c(...)`. */
+  private objectMethods = new Map<string, Map<string, CallState>>();
   /** Blockly variables by name, from the `let a, b;` line Blockly writes at the top. */
   private vars = new Map<string, string>();
   /** The event callbacks around the statement being read, innermost last. */
-  private scopes: { param: string; eventClass?: string }[] = [];
+  private scopes: Scope[] = [];
   private check: Blockly.Workspace | null = null;
 
   constructor(
@@ -136,6 +143,40 @@ class Reader {
       ...[...bindings].map(async (b) => this.bindingMethods.set(b, await bindingCalls(this.bindings.get(b)!).catch(() => new Map()))),
       recipes ? recipeCalls().then((r) => (this.recipes = r)).catch(() => undefined) : undefined,
     ]);
+    // Chains: what each call gives back, a few links deep, so its methods are known too.
+    for (let round = 0; round < 4; round++) {
+      const wanted = new Set<string>();
+      this.walkCalls(program, null, (call, scope) => {
+        if (call.callee.type !== 'MemberExpression' || call.callee.object.type !== 'CallExpression') return;
+        const inner = call.callee.object as AnyNode & { type: 'CallExpression' };
+        const state = this.stateOf(inner, scope);
+        const cls = state ? returnClass(state, inner.arguments.length) : null;
+        if (cls && !this.objectMethods.has(cls)) wanted.add(cls);
+      });
+      if (wanted.size === 0) break;
+      await Promise.all([...wanted].map(async (c) => this.objectMethods.set(c, await objectCalls(c).catch(() => new Map()))));
+    }
+  }
+
+  /** Every call in the tree, with the event callback it is in (as `call()` will see it). */
+  private walkCalls(node: unknown, scope: Scope | null, visit: (call: AnyNode & { type: 'CallExpression' }, scope: Scope | null) => void) {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) return node.forEach((n) => this.walkCalls(n, scope, visit));
+    const n = node as AnyNode;
+    if (n.type === 'CallExpression') {
+      visit(n, scope);
+      // An event's callback opens the scope its body is read in.
+      const name = n.callee.type === 'MemberExpression' ? this.memberName(n.callee) : null;
+      const event = name ? this.events.get(name) : undefined;
+      const callback = n.arguments[n.arguments.length - 1] as AnyNode | undefined;
+      if (event && callback?.type === 'ArrowFunctionExpression' && callback.params.length === 1 && callback.params[0].type === 'Identifier') {
+        this.walkCalls(n.callee, scope, visit);
+        n.arguments.slice(0, -1).forEach((a) => this.walkCalls(a, scope, visit));
+        this.walkCalls(callback.body, { param: callback.params[0].name, eventClass: event.event.eventClass }, visit);
+        return;
+      }
+    }
+    for (const value of Object.values(n)) if (value && typeof value === 'object') this.walkCalls(value, scope, visit);
   }
 
   read(body: Node[]): Workspace {
@@ -316,21 +357,20 @@ class Reader {
   }
 
   /** A call the dump knows: a method of the event, a recipe type, or a global's method. */
-  private call(call: AnyNode & { type: 'CallExpression' }, asValue: boolean): State | null {
+  /** What a call is, by where it goes: the event, a global, a recipe type, or what a call gave back. */
+  private stateOf(call: AnyNode & { type: 'CallExpression' }, scope: Scope | null | undefined): CallState | undefined {
     const callee = call.callee;
-    if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier' || call.optional) return null;
+    if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier' || call.optional) return undefined;
     const method = callee.property.name;
-    const scope = this.scopes[this.scopes.length - 1];
-    let state: CallState | undefined;
-    let receiver: State | undefined;
     const object = callee.object;
-    if (object.type === 'Identifier' && scope && object.name === scope.param && scope.eventClass) {
-      state = this.eventMethods.get(scope.eventClass)?.get(method);
-      receiver = this.eventVar(scope.param);
-    } else if (object.type === 'Identifier' && this.bindings.has(object.name) && !this.vars.has(object.name)) {
-      state = this.bindingMethods.get(object.name)?.get(method);
-      receiver = { type: GLOBAL, extraState: { name: object.name } };
-    } else if (scope && object.type === 'MemberExpression' && !object.computed && object.property.type === 'Identifier') {
+    if (object.type === 'Identifier' && scope && object.name === scope.param && scope.eventClass) return this.eventMethods.get(scope.eventClass)?.get(method);
+    if (object.type === 'Identifier' && this.bindings.has(object.name) && !this.vars.has(object.name)) return this.bindingMethods.get(object.name)?.get(method);
+    if (object.type === 'CallExpression') {
+      const inner = this.stateOf(object, scope);
+      const cls = inner ? returnClass(inner, object.arguments.length) : null;
+      return cls ? this.objectMethods.get(cls)?.get(method) : undefined;
+    }
+    if (scope && object.type === 'MemberExpression' && !object.computed && object.property.type === 'Identifier') {
       // event.recipes.<mod>.<type>(...)
       const recipes = object.object;
       if (
@@ -341,16 +381,36 @@ class Reader {
         recipes.object.type === 'Identifier' &&
         recipes.object.name === scope.param
       ) {
-        state = this.recipes.get(`${object.property.name}.${method}`);
-        receiver = this.eventVar(scope.param);
+        return this.recipes.get(`${object.property.name}.${method}`);
       }
     }
-    if (!state || !receiver || state.value !== asValue) return null;
+    return undefined;
+  }
+
+  private call(call: AnyNode & { type: 'CallExpression' }, asValue: boolean): State | null {
+    const callee = call.callee;
+    if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier' || call.optional) return null;
+    const scope = this.scopes[this.scopes.length - 1];
+    let state = this.stateOf(call, scope);
+    const object = callee.object;
+    let receiver: State | null | undefined;
+    if (object.type === 'Identifier' && scope && object.name === scope.param) receiver = this.eventVar(scope.param);
+    else if (object.type === 'Identifier' && this.bindings.has(object.name) && !this.vars.has(object.name)) receiver = { type: GLOBAL, extraState: { name: object.name } };
+    // A chain: the call before it is the value this one goes to.
+    else if (object.type === 'CallExpression') receiver = this.call(object, true);
+    else if (scope && object.type === 'MemberExpression') receiver = this.eventVar(scope.param);
+    if (!state || !receiver) return null;
+    // A call that gives something back may stand alone or be used as a value (in a chain).
+    if (state.value !== asValue) {
+      if (asValue && state.overloads.every((o) => o.returns === 'void')) return null;
+      state = { ...state, value: asValue };
+    }
     if (call.arguments.some((a) => a.type === 'SpreadElement')) return null;
     const overload = state.overloads.findIndex((o) => o.params.length === call.arguments.length);
     if (overload < 0) return null;
     const params = state.overloads[overload].params;
-    const inputs: Record<string, { block?: State; shadow?: State }> = { OBJ: { shadow: receiver } };
+    // A chain's receiver is a real block (it has blocks inside); the event or a global stays a shadow.
+    const inputs: Record<string, { block?: State; shadow?: State }> = { OBJ: object.type === 'CallExpression' ? { block: receiver } : { shadow: receiver } };
     call.arguments.forEach((arg, i) => (inputs[`P${i}`] = { block: this.value(arg as Expression, params[i].type) }));
     return {
       type: CALL,

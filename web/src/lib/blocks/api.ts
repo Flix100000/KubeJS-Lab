@@ -116,6 +116,8 @@ export interface CallState {
   value: boolean;
   /** What the call goes to when nothing is plugged in, e.g. `event` or `console`. */
   receiver: string;
+  /** The class the method was found on: what a builder method returning its own type gives back. */
+  ownerClass?: string;
 }
 
 /** Getters read as values; everything else is something the script does. */
@@ -125,7 +127,7 @@ function isValue(name: string, overloads: MethodEntry[], statics: boolean): bool
   return /^(get|is|has|can)[A-Z]/.test(name) || overloads.every((m) => m.params.length === 0);
 }
 
-function callStates(owner: string, methods: Map<string, MethodEntry[]>, receiver: string, statics: boolean): Map<string, CallState> {
+function callStates(owner: string, methods: Map<string, MethodEntry[]>, receiver: string, statics: boolean, ownerClass?: string): Map<string, CallState> {
   const out = new Map<string, CallState>();
   for (const [name, overloads] of methods) {
     out.set(name, {
@@ -138,6 +140,7 @@ function callStates(owner: string, methods: Map<string, MethodEntry[]>, receiver
         .map((m) => ({ params: m.params, returns: m.returns, varargs: m.varargs })),
       value: isValue(name, overloads, statics),
       receiver,
+      ownerClass,
     });
   }
   return out;
@@ -162,15 +165,72 @@ function once<T>(key: string, load: () => Promise<T>): Promise<T> {
 export const eventCalls = (eventClass: string) =>
   once(`event:${eventClass}`, async () => {
     const { owner, methods } = await methodsOf(eventClass, false);
-    return callStates(owner, methods, 'event', false);
+    return callStates(owner, methods, 'event', false, eventClass);
   });
+
+/**
+ * The methods of an object a call gives back, e.g. what `event.addTableModifier(...)` returns, so
+ * a chain like `.addLoot(...)` on it can be a block too.
+ */
+export const objectCalls = (className: string) =>
+  once(`object:${className}`, async () => {
+    if (className.startsWith(RECIPE_RESULT)) return recipeObjectCalls(className);
+    const { owner, methods } = await methodsOf(className, false);
+    return callStates(owner, methods, 'object', false, className);
+  });
+
+/** What a recipe call gives back, per recipe type: `recipe:minecraft:smelting`. */
+const RECIPE_RESULT = 'recipe:';
+const KUBE_RECIPE = 'dev.latvian.mods.kubejs.recipe.KubeRecipe';
+
+/**
+ * The methods of a recipe a script just made: KubeJS' own (`.id(...)`, `.merge(...)`) and the
+ * functions of its type's schema (`.xp(...)`, `.cookingTime(...)`). Both give the recipe back.
+ */
+async function recipeObjectCalls(className: string): Promise<Map<string, CallState>> {
+  const typeId = className.slice(RECIPE_RESULT.length);
+  const type = (await loadRecipes()).flatMap((ns) => ns.types).find((tp) => tp.id === typeId);
+  const { methods } = await methodsOf(KUBE_RECIPE, false).catch(() => ({ methods: new Map<string, MethodEntry[]>() }));
+  const out = callStates(typeId, methods, 'object', false, className);
+  for (const state of out.values()) {
+    state.overloads = state.overloads.map((o) => (o.returns.replace(/<.*$/, '') === KUBE_RECIPE ? { ...o, returns: className } : o));
+  }
+  const keys = new Map((type?.keys ?? []).map((key) => [key.names[0], key]));
+  // Each key's setters (`.xp(2)` for the key xp), and the schema's own functions.
+  const setters = new Map<string, RecipeKey | undefined>();
+  for (const key of type?.keys ?? []) for (const fn of key.functions ?? []) setters.set(fn, key);
+  for (const fn of type?.functions ?? []) if (!setters.has(fn)) setters.set(fn, keys.get(fn));
+  for (const [fn, key] of setters) {
+    if (out.has(fn)) continue;
+    out.set(fn, {
+      owner: typeId,
+      name: fn,
+      overloads: [{ params: [{ name: fn, type: key ? componentType(key) : 'java.lang.Object' }], returns: className, varargs: false }],
+      value: false,
+      receiver: 'object',
+      ownerClass: className,
+    });
+  }
+  return out;
+}
+
+/** The class a call gives back for this many arguments, without generics; null for none or plain values. */
+export function returnClass(state: CallState, argCount: number): string | null {
+  const overload = state.overloads.find((o) => o.params.length === argCount);
+  let type = overload?.returns.replace(/<.*$/, '').replace(/\[\]$/, '');
+  // A bare type variable (`A`, `T`) on a builder: it gives back its own kind, as fluent builders do.
+  if (type && /^[A-Z][A-Za-z0-9_]*$/.test(type) && state.ownerClass) type = state.ownerClass.replace(/<.*$/, '');
+  if (type?.startsWith(RECIPE_RESULT)) return type;
+  if (!type || type === 'void' || !type.includes('.') || /^java\.lang\.(String|Object|Boolean|Integer|Long|Double|Float|Number)$/.test(type)) return null;
+  return type;
+}
 
 /** The methods of a global binding: static ones for a class, instance ones for an object. */
 export const bindingCalls = (binding: Binding) =>
   once(`binding:${binding.name}`, async () => {
     const statics = binding.kind === 'class';
     const { owner, methods } = await methodsOf(binding.type!, statics);
-    return callStates(owner, methods, binding.name, statics);
+    return callStates(owner, methods, binding.name, statics, binding.type);
   });
 
 // ---------------------------------------------------------------- recipes
@@ -206,7 +266,8 @@ export const recipeCalls = () =>
           name: `recipes.${namespace.name}.${path}`,
           overloads: type.constructors.map((names) => ({
             params: names.map((name) => ({ name, type: keys.has(name) ? componentType(keys.get(name)!) : 'java.lang.Object' })),
-            returns: 'void',
+            // The recipe it makes, so `.id(...)` or `.xp(...)` after it can be blocks too.
+            returns: `${RECIPE_RESULT}${type.id}`,
             varargs: false,
           })),
           value: false,
