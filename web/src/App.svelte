@@ -2345,6 +2345,7 @@
         onedit={(id, mode) => recipeFromBrowser(id, mode)}
         onnew={() => recipeFromBrowser(null, 'new')}
         onerror={showError}
+        type={route.id}
       />
     </section>
   {/if}
@@ -2371,7 +2372,7 @@
   {/if}
   {#if inWiki}
     <section class="wiki-area">
-      <Wiki />
+      <Wiki canEditRecipes={canWrite(me, 'server_scripts/x.js')} oneditrecipe={(id, mode) => recipeFromBrowser(id, mode)} />
     </section>
   {/if}
 

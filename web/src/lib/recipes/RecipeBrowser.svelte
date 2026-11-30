@@ -17,9 +17,11 @@
     /** Opens the recipe form for a new recipe. */
     onnew: () => void;
     onerror: (error: unknown) => void;
+    /** A recipe type to filter by first, e.g. from a wiki link. */
+    type?: string;
   }
 
-  let { canRemove, onremove, onedit, onnew, onerror }: Props = $props();
+  let { canRemove, onremove, onedit, onnew, onerror, type = '' }: Props = $props();
 
   let recipes = $state<RecipeEntry[]>([]);
   let names = $state(new Map<string, string>());
@@ -41,6 +43,10 @@
 
   let query = $state('');
   let serializer = $state('');
+  // Follows the link it was opened with, also when the link changes while the browser is open.
+  $effect(() => {
+    serializer = type;
+  });
   /** An item to follow: what makes it, or what uses it. */
   let focus = $state<{ item: string; as: 'output' | 'input' } | null>(null);
   let view = $state<'all' | 'clashes'>('all');

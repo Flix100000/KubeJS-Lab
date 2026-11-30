@@ -21,8 +21,8 @@ two sessions and ends in something that can be tried in the dev client.
 
 Fixed decisions: MC 1.21.1 · NeoForge · KubeJS 7 (`2101.7.x`) · GPL-3.0 · Svelte 5 + Vite +
 Monaco (later Blockly) · UI language English, German as the only translation for now (other
-languages maybe later via Crowdin) · wiki = generated vocabulary list only, no
-written docs · code ↔ blocks round trip "functionally equal".
+languages maybe later via Crowdin) · wiki = generated from the running game, plus short
+hand-written explanations in the lang files (changed 2026-11-30, phase 12) · code ↔ blocks round trip "functionally equal".
 
 Build notes: `./gradlew build` also runs `npm install` + `npm run build` in `web/` and ships the
 result under `kjslab_web/` in the jar. Minecraft makes Java prefer IPv6, so anything that binds
@@ -267,11 +267,38 @@ KubeJS 7 cannot do without addons (villager trades, own dimensions).
       for other features too: trees (trunk and leaves block, height), flower or grass patches,
       boulders, sand/clay disks, each with how often and in which biomes.
 
+## Phase 12 · A wiki for people who do not know KubeJS
+
+Planned 2026-11-30 with the maintainer: the wiki lists what exists, but not what it is for or
+what to do with it. Everything stays generated from the running game; explanations live in the
+lang files (EN/DE) like the field help of 8.1, with KubeJS' `@Info` as fallback.
+
+- [x] **12.1 Real recipes as examples** – a recipe type page shows recipes the pack really has
+      (from the recipe ids: result, ingredients, icons) instead of only sample values;
+      "Copy and change" opens one in the recipe form. Most useful for addon types.
+- [ ] **12.2 Events in plain words** – one sentence per event (what happens, when, can it be
+      stopped), search also finds events by these words ("abbauen" → `BlockEvents.broken`);
+      examples with a useful body (tell the player, cancel, give an item) instead of `// ...`.
+- [ ] **12.3 Event object, sorted** – members split into "what you can read" (player, block,
+      item …) and "what you can do" (cancel, set …), with readable names; Java noise
+      (`hashCode`, `getClass`, `wait` …) hidden behind a switch.
+- [ ] **12.4 From the wiki to the forms** – on event, recipe type and registry pages a button
+      that opens the matching form (rule with this trigger, new recipe of this type, new object)
+      in the right file, as the start page tiles do.
+- [ ] **12.5 Addon pages** – a short summary at the top (description from the mod's
+      `neoforge.mods.toml`, tiles "12 recipe types · 3 events · 5 object types"); mods with
+      recipe types but no KubeJS schema get a note that they still work through the JSON form.
+- [ ] **12.6 Basics page** – startup / server / client, reload or restart, tag, ingredient,
+      event, id; the script-type badges and other terms in the wiki link to it.
+
 ## Ideas, not planned yet
 
 Picked up along the way; each may become a milestone later. Release is not planned: it comes when
 the maintainer decides, after the phases above.
 
+- **Event monitor** (from the wiki talk, 2026-11-30) – "watch live" on an event page: shows
+  when the event fires in the game and with which values (player, block …). Needs the server to
+  listen and stream to the page; strongest learning aid, largest effort.
 - **Inspired by:** KubeJS Studio (an in-game GUI/IDE for KubeJS, client only, MC 26.1). This
   project differs by running in the browser, on dedicated servers with permissions and an audit
   log, with the generated wiki and the block editor.
@@ -359,3 +386,4 @@ Kubeworks, ScriptBench. The mod id is `kjslab` since 2026-11-28 (was `kjseditor`
 | 2026-11-29 | 11.4 decided | World generation beyond ores (trees, patches, boulders, disks) stays code: no form for now. Phase 11 is built; next are the collected in-game checks of phases 10 and 11. |
 | 2026-11-29 | Addon test | General test of addon support with LootJS, MoreJS, KubeJS Additions, Applied KubeJS (+ AE2, GuideME), KubeJS Delight (+ Farmer's Delight) and History Stages (+ Lootr) from Modrinth (hashes checked; only in the gitignored run folders). All seven KubeJS plugins found (History Stages ships one too); events, typings, problems and the block view's expert events worked for all without changes. Found and fixed, for any addon, not for these mods: (1) globals, object types and recipe types were not tied to the addon that brings them: the dump now tells the mod of a global by its Java class, of an object type by its builder class, and of a recipe type by replaying each addon plugin's schema registration into an empty storage (plus its recipe class and components); the wiki's addon table gets columns for globals and object types and a "KubeJS addon" badge (not on KubeJS itself), an addon page lists its globals, the recipe types it adds to other mods and its object types, and a mod whose recipes another addon makes scriptable says so; a mod without a plugin explains it is used through its items, blocks and recipes. (2) Recipe types without schema fields (registered by a mod, no script schema) gave an empty form that wrote `event.recipes.x.y()`: they are now folded as "types without form fields", marked "only as JSON", and open a JSON field filled with a recipe of that type the game has, written as `event.custom(...)`. Left as it is: a chained call on a returned object (`event.addTableModifier(...).addLoot(...)`) stays a code block in the block view (general limit, nothing is lost). |
 | 2026-11-30 | Block chains | The block view reads method chains on a returned object, for any API: the reader now knows what a call gives back (its Java return type; a bare type variable like `A` on a builder means the same class again), loads that class' methods a few links deep, and makes the call before a link the value block the next one hangs on (as a real block, not a shadow, which Blockly needs once it has blocks inside). Recipe calls now give back their recipe, with KubeJS' own methods (`.id(...)`, `.merge(...)`) and the setters of the type's keys (`.xp(...)`, `.cookingTime(...)`), so recipe chains become blocks for every recipe type, addon ones included. Checked: `event.addTableModifier(...).addLoot(...)` and a three-link LootJS chain, `event.recipes.minecraft.smelting(...).xp(1).id(...)` open as blocks with the file unchanged, changing the xp block changes just that value; the rule round trip still passes. The shortcut forms (`event.shaped(...)`) stay code blocks with "edit as form", as before. |
+| 2026-11-30 | Phase 12 plan, 12.1 | Wiki talk with the maintainer: wiki now also for people without KubeJS knowledge (phase 12; fixed decision changed to allow short hand-written explanations in the lang files; event monitor noted under Ideas). 12.1: recipe type pages show up to 6 recipes the pack has (`PackRecipes.svelte`, matched by serializer, icons, names, count) above the code example, "Copy and change" opens one through the recipe browser's copy path, a link opens the browser filtered to the type (new route `#/recipes/<type>`). Checked in the browser against the dedicated test server: minecraft:smelting (84), ae2:inscriber (15, copy falls back to `event.custom` as before), filtered browser. |

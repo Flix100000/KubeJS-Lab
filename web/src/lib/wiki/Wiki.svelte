@@ -24,6 +24,15 @@
   import RecipePages from './pages/RecipePages.svelte';
   import RegistryPage from './pages/RegistryPage.svelte';
 
+  interface Props {
+    /** Whether the player may write server scripts, to offer copying a recipe into one. */
+    canEditRecipes: boolean;
+    /** Opens a loaded recipe in the recipe form, as a new copy or to override it. */
+    oneditrecipe: (id: string, mode: 'override' | 'copy') => void;
+  }
+
+  let { canEditRecipes, oneditrecipe }: Props = $props();
+
   let meta = $state<Meta | null>(null);
   let groups = $state<EventGroup[]>([]);
   let classIndex = $state<ClassIndex | null>(null);
@@ -208,7 +217,7 @@
       {:else if route.kind === 'group' || route.kind === 'event'}
         <EventPages kind={route.kind} id={route.id} {groups} />
       {:else if route.kind === 'namespace' || route.kind === 'recipe'}
-        <RecipePages kind={route.kind} id={route.id} {namespaces} />
+        <RecipePages kind={route.kind} id={route.id} {namespaces} canEdit={canEditRecipes} onedit={oneditrecipe} />
       {:else if route.kind === 'binding' || route.kind === 'class' || route.kind === 'package'}
         <ClassPages kind={route.kind} id={route.id} {classIndex} />
       {:else if route.kind === 'registry'}

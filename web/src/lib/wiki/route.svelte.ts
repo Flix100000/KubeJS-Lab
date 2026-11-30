@@ -13,7 +13,9 @@ function parse(hash: string): Route {
   // No hash at all (a fresh link) lands on the start page; `#/` is the editor.
   if (hash === '' || /^#\/start\/?$/.test(hash)) return { mode: 'start', kind: 'home', id: '' };
   if (/^#\/pack\/?$/.test(hash)) return { mode: 'pack', kind: 'home', id: '' };
-  if (/^#\/recipes\/?$/.test(hash)) return { mode: 'recipes', kind: 'home', id: '' };
+  // `#/recipes/<recipe type>` opens the browser filtered to one type.
+  const recipes = hash.match(/^#\/recipes(?:\/(.+))?\/?$/);
+  if (recipes) return { mode: 'recipes', kind: 'home', id: recipes[1] ? decodeURIComponent(recipes[1]) : '' };
   if (/^#\/tags\/?$/.test(hash)) return { mode: 'tags', kind: 'home', id: '' };
   if (/^#\/objects\/?$/.test(hash)) return { mode: 'objects', kind: 'home', id: '' };
   const match = hash.match(/^#\/wiki(?:\/([a-z]+)(?:\/(.*))?)?$/);
@@ -36,6 +38,11 @@ export function openWiki(kind: WikiKind = 'home', id = ''): void {
 
 export function openRecipes(): void {
   location.hash = '#/recipes';
+}
+
+/** The link to the recipe browser, filtered to one recipe type when given. */
+export function recipesHref(type = ''): string {
+  return type ? `#/recipes/${encodeURIComponent(type)}` : '#/recipes';
 }
 
 export function openObjects(): void {

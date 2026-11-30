@@ -4,15 +4,18 @@
   import type { RecipeNamespace } from '../data';
   import { recipeExamples, recipeSignatures } from '../examples';
   import { wikiHref } from '../route.svelte';
+  import PackRecipes from '../PackRecipes.svelte';
   import TypeRef from '../TypeRef.svelte';
 
   interface Props {
     kind: 'namespace' | 'recipe';
     id: string;
     namespaces: RecipeNamespace[];
+    canEdit: boolean;
+    onedit: (id: string, mode: 'override' | 'copy') => void;
   }
 
-  let { kind, id, namespaces }: Props = $props();
+  let { kind, id, namespaces, canEdit, onedit }: Props = $props();
 
   const ns = $derived(namespaces.find((n) => n.name === (kind === 'namespace' ? id : id.split(':')[0])));
   const type = $derived(kind === 'recipe' ? ns?.types.find((r) => r.id === id) : undefined);
@@ -43,6 +46,9 @@
       {#if type.parent} · {t('wiki.basedOn')} <a href={wikiHref('recipe', type.parent)}>{type.parent}</a>{/if}
     </p>
 
+    <PackRecipes type={type.id} {canEdit} {onedit} />
+
+    <h2>{t('wiki.inCode')}</h2>
     <CodeExample code={example} />
 
     <h2>{t('wiki.callForms')}</h2>
