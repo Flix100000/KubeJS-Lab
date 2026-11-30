@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from '../ui/EmptyState.svelte';
   import Loading from '../ui/Loading.svelte';
   // Everything this pack added or changed, found in its own files, plus renaming an item or giving
   // it another item's look (lang entries and item models under kubejs/assets).
@@ -163,7 +164,7 @@
   <div class="split">
     <div class="list">
       {#if scanning}<Loading text={t('blocks.loading')} />{/if}
-      {#if !scanning && groups.length === 0}<p class="muted">{t('objects.none')}</p>{/if}
+      {#if !scanning && groups.length === 0}<EmptyState icon="minecraft:book" title={t('objects.none')} />{/if}
       {#each groups as group (group.kind)}
         <h3>{t(`objects.kind.${group.kind}` as 'objects.kind.created')} <span class="muted">{group.items.length}</span></h3>
         <ul>

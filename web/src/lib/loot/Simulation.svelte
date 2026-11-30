@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from '../ui/EmptyState.svelte';
   // Rolls the table as it stands in the form (saved or not) many times on the server and shows
   // what drops how often, with the tool, enchantments and killer a player would bring.
   import { itemIcon, simulateLoot, type LootSimulation } from '../api';
@@ -133,7 +134,7 @@
   {#if error}<p class="warn">{error}</p>{/if}
   {#if result}
     {#if result.drops.length === 0}
-      <p class="muted">{t('loot.sim.none')}</p>
+      <EmptyState icon="minecraft:chest" title={t('loot.sim.none')} />
     {:else}
       <table>
         <thead>

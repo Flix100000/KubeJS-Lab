@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from './ui/EmptyState.svelte';
   import { onMount } from 'svelte';
   import { listTrash, type TrashEntry } from './api';
   import { formatTime, t } from './i18n.svelte';
@@ -44,7 +45,7 @@
       <button class="quiet" onclick={onclose} autofocus>{t('history.close')}</button>
     </div>
     {#if loaded && entries.length === 0}
-      <p class="empty">{t('trash.empty')}</p>
+      <EmptyState icon="minecraft:composter" title={t('trash.empty')} />
     {/if}
     <ul>
       {#each entries as entry (entry.id)}
@@ -93,10 +94,6 @@
     margin: 0;
     font-size: 15px;
     font-weight: 600;
-  }
-  .empty {
-    margin: 0;
-    color: var(--text-muted);
   }
   ul {
     margin: 0;

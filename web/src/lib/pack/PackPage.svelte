@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from '../ui/EmptyState.svelte';
   import Loading from '../ui/Loading.svelte';
   // Everything this pack changes as cards, grouped by what it is. A click opens its form.
   import { itemIcon } from '../api';
@@ -85,7 +86,7 @@
         </div>
       </section>
     {/each}
-    {#if sections.length === 0}<p class="intro">{t('pack.nothing')}</p>{/if}
+    {#if sections.length === 0}<EmptyState icon="minecraft:writable_book" title={t('pack.nothing')} />{/if}
   {/if}
 </div>
 
