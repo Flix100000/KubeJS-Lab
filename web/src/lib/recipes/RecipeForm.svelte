@@ -32,6 +32,8 @@
   import { customCall } from './fromJson';
   import { getRecipeJson } from '../api';
   import { loadRecipeIds } from '../wiki/data';
+  import FormShell from '../ui/FormShell.svelte';
+  import { formMode } from '../nav/formMode.svelte';
   import GuessField from './GuessField.svelte';
   import { emptyFor, emptyIds, fieldsFor, guessFields, type Field } from './guess';
 
@@ -241,17 +243,15 @@
   }
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="backdrop" onmousedown={cancel} onkeydown={(e) => e.key === 'Escape' && cancel()}>
-  <div class="recipe-form" bind:this={dialog} role="dialog" aria-modal="true" aria-label={t('recipe.form.title')} tabindex="-1" onmousedown={(e) => e.stopPropagation()}>
-    <header>
-      <h2>{editing ? t('recipe.form.edit') : t('recipe.form.title')}</h2>
+<FormShell mode={formMode.current} icon="minecraft:crafting_table" title={editing ? t('recipe.form.edit') : t('recipe.form.title')} onclose={cancel}>
+    <div class="type-bar">
       {#if call}
         <code class="type">{call.type.id}</code>
         <button type="button" class="quiet small" onclick={() => (call = null)}>{t('recipe.form.changeType')}</button>
       {/if}
+      <span class="spacer"></span>
       <HelpToggle />
-    </header>
+    </div>
     {#if call}
       <HelpText entry={helpFor(typeHelpKeys(call.type.id))} />
     {:else}
@@ -388,72 +388,51 @@
         {/if}
       </div>
 
-      {#if written}
+    {/if}
+
+  {#snippet side()}
+    {#if call}<EffectNote effect="reload" />{/if}
+    {#if written}
         <pre class="preview">{written.code}</pre>
         {#if written.missing.length}<p class="warn">{t('recipe.form.missing', { keys: written.missing.map(keyName).join(', ') })}</p>{/if}
         {#if written.dropped.length}<p class="warn">{t('recipe.form.dropped', { keys: written.dropped.map(keyName).join(', ') })}</p>{/if}
       {/if}
-    {/if}
+  {/snippet}
 
-    {#if call}<EffectNote effect="reload" />{/if}
-    <div class="buttons">
-      <button type="button" class="quiet" onclick={cancel}>{t('dialog.cancel')}</button>
-      <button type="button" onclick={apply} disabled={!written || written.missing.length > 0 || applying}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
-    </div>
-  </div>
-</div>
+  {#snippet footer()}
+    <button type="button" class="secondary" onclick={cancel}>{t('dialog.cancel')}</button>
+    <button type="button" onclick={apply} disabled={!written || written.missing.length > 0 || applying}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
+  {/snippet}
+</FormShell>
 
 <style>
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.45);
-    display: grid;
-    place-items: start center;
-    padding-top: 6vh;
-    z-index: 25;
-  }
-  .recipe-form {
-    width: min(680px, calc(100vw - 32px));
-    max-height: 86vh;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 16px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-  }
-  header {
+  .type-bar {
     display: flex;
     align-items: center;
     gap: 10px;
+    margin-bottom: 8px;
   }
-  h2 {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 600;
+  .spacer {
+    flex: 1;
   }
   .type {
-    color: var(--accent);
+    color: var(--brand);
+    font-family: var(--font-mono);
   }
   .filter,
   .id-input {
-    font: inherit;
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    color: var(--text);
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    padding: 6px 8px;
+    font-family: var(--font-mono) !important;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .filter {
+    margin-bottom: 8px;
   }
   .alias {
-    font-size: 11px;
-    color: var(--muted);
+    font: 11px var(--font-mono);
+    color: var(--text-muted);
     padding: 0 6px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    background: var(--surface-2);
     white-space: nowrap;
   }
   .guess-head {
@@ -468,13 +447,7 @@
     gap: 4px;
   }
   .json {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 12px;
-    color: var(--text);
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    padding: 6px;
+    font: 12px var(--font-mono) !important;
     resize: vertical;
     min-width: 0;
   }
@@ -496,27 +469,33 @@
     width: 100%;
     text-align: left;
     background: none;
-    border-radius: 3px;
-    padding: 4px 6px;
+    color: var(--text);
+    font-weight: 400;
+    border-radius: 0;
+    border-left: 3px solid transparent;
+    padding: 6px 8px;
+    transition: background var(--dur-fast) var(--ease);
   }
   .type-row:hover {
-    background: var(--hover);
+    background: var(--brand-tint);
+    border-left-color: var(--brand);
+  }
+  .type-row code {
+    font-family: var(--font-mono);
   }
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .fields {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    overflow: auto;
-    padding-right: 4px;
+    gap: 14px;
   }
   .field {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 5px;
   }
   .label {
     display: flex;
@@ -525,86 +504,85 @@
     font-weight: 600;
   }
   .label select {
-    font: inherit;
     font-weight: normal;
-    color: var(--text);
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
   }
   .role {
-    font-size: 11px;
+    font: 11px var(--font-mono);
     font-weight: normal;
     padding: 0 6px;
-    border-radius: 8px;
-    background: var(--selected);
-    color: var(--muted);
+    background: var(--surface-2);
+    color: var(--text-muted);
   }
   .role.input {
-    color: #9cdcfe;
+    color: var(--server);
   }
   .role.output {
-    color: #b5cea8;
+    color: var(--warn);
   }
+  /* The crafting grid as Minecraft slots on a light panel. */
   .grid {
     display: grid;
-    gap: 4px;
+    gap: 0;
+    width: max-content;
+    padding: 10px;
+    background: var(--panel-mc);
+    box-shadow:
+      inset 2px 2px 0 var(--slot-light),
+      inset -2px -2px 0 var(--panel-mc-dark);
   }
   .cell {
     width: 40px;
     height: 40px;
     padding: 0;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 3px;
     display: grid;
     place-items: center;
     overflow: hidden;
+    background: var(--slot);
+    border-radius: 0;
+    box-shadow:
+      inset 2px 2px 0 var(--slot-dark),
+      inset -2px -2px 0 var(--slot-light);
   }
-  .cell:hover {
-    border-color: var(--accent);
-    background: var(--hover);
+  .cell:hover:not(:disabled) {
+    background: var(--slot-hover);
   }
   .cell img {
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
     image-rendering: pixelated;
+    animation: item-pop var(--dur) var(--ease);
+    transition: transform var(--dur-fast) var(--ease);
+  }
+  .cell:hover img {
+    transform: translateY(-2px);
   }
   .tag {
-    font-size: 9px;
-    line-height: 1.1;
+    font: 9px/1.1 var(--font-mono);
     word-break: break-all;
-    color: var(--text);
+    color: var(--slot-dark);
   }
   .hint {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .extra {
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .preview {
-    margin: 0;
-    padding: 8px;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 12px;
+    margin: 8px 0 0;
+    padding: 10px;
+    background: var(--bg-sunken);
+    color: var(--code-string);
+    font: 12px/1.55 var(--font-mono);
     white-space: pre-wrap;
     word-break: break-all;
-    max-height: 120px;
+    max-height: 260px;
     overflow: auto;
   }
   .warn {
-    margin: 0;
+    margin: 6px 0 0;
     color: var(--error);
     font-size: 12px;
-  }
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
   }
   .small {
     padding: 2px 8px;

@@ -2556,6 +2556,16 @@ const en = {
   'build.groupLabel': 'Tasks',
   'settings.packName': 'Pack name',
   'help.settings.packName': 'Shown as the title of the main menu. Empty: KubeJS Lab.',
+  'form.done.title': 'Saved',
+  'form.done.text': 'Written to:',
+  'form.done.hint': 'Reload so the game uses it. New items and blocks (startup scripts) need a game restart.',
+  'form.done.reload': 'Reload now',
+  'form.done.again': 'Make another',
+  'form.done.openEditor': 'Open in code editor',
+  'form.done.back': 'Back to main menu',
+  'form.leave.title': 'Leave this form?',
+  'form.leave.message': 'What you entered is not saved and will be lost.',
+  'form.leave.confirm': 'Leave',
 };
 
 export type Key = keyof typeof en;
@@ -5116,6 +5126,16 @@ const de: Record<Key, string> = {
   'build.groupLabel': 'Aufgaben',
   'settings.packName': 'Pack-Name',
   'help.settings.packName': 'Steht als Titel im Hauptmenü. Leer: KubeJS Lab.',
+  'form.done.title': 'Gespeichert',
+  'form.done.text': 'Geschrieben in:',
+  'form.done.hint': 'Neu laden, damit das Spiel es benutzt. Neue Items und Blöcke (Startup-Skripte) brauchen einen Neustart des Spiels.',
+  'form.done.reload': 'Jetzt neu laden',
+  'form.done.again': 'Noch eins machen',
+  'form.done.openEditor': 'Im Code-Editor öffnen',
+  'form.done.back': 'Zurück zum Hauptmenü',
+  'form.leave.title': 'Formular verlassen?',
+  'form.leave.message': 'Was du eingegeben hast, ist nicht gespeichert und geht verloren.',
+  'form.leave.confirm': 'Verlassen',
 };
 
 const LANG_KEY = 'kjslab.lang';

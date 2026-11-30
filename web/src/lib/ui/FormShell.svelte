@@ -3,6 +3,7 @@
   import { itemIcon } from '../icons';
   import { t } from '../i18n.svelte';
   import Overlay from './Overlay.svelte';
+  import { portal } from '../nav/formMode.svelte';
 
   interface Props {
     /** `page`: a whole page (opened from the main menu); `overlay`: a window over the code editor. */
@@ -12,14 +13,14 @@
     text?: string;
     onclose: () => void;
     /** "What happens here?" column beside the form (page mode) or under it (overlay mode). */
-    help?: Snippet;
+    side?: Snippet;
     footer: Snippet;
     children: Snippet;
     /** Overlay width; most forms want `wide`. */
     size?: 'normal' | 'wide' | 'full';
   }
 
-  let { mode, icon, title, text, onclose, help, footer, children, size = 'wide' }: Props = $props();
+  let { mode, icon, title, text, onclose, side, footer, children, size = 'wide' }: Props = $props();
 </script>
 
 {#snippet head()}
@@ -38,20 +39,20 @@
       {@render head()}
       <div class="body">
         {@render children()}
-        {#if help}<aside class="help inline"><h3>{t('form.help.title')}</h3>{@render help()}</aside>{/if}
+        {#if side}<aside class="help inline"><h3>{t('form.help.title')}</h3>{@render side()}</aside>{/if}
       </div>
       <div class="foot">{@render footer()}</div>
     </div>
   </Overlay>
 {:else}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="form page" role="region" aria-label={title} onkeydown={(event) => event.key === 'Escape' && onclose()}>
+  <div class="form page" use:portal={'#form-page'} role="region" aria-label={title} onkeydown={(event) => event.key === 'Escape' && onclose()}>
     <div class="main">
       {@render head()}
       <div class="body">{@render children()}</div>
       <div class="foot">{@render footer()}</div>
     </div>
-    {#if help}<aside class="help side"><h3>{t('form.help.title')}</h3>{@render help()}</aside>{/if}
+    {#if side}<aside class="help side"><h3>{t('form.help.title')}</h3>{@render side()}</aside>{/if}
   </div>
 {/if}
 

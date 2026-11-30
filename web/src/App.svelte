@@ -49,15 +49,17 @@
   import ContextMenu, { type MenuItem } from './lib/ContextMenu.svelte';
   import Dialog, { type DialogRequest } from './lib/Dialog.svelte';
   import FileTree from './lib/FileTree.svelte';
-  import { openEditor, openObjects, openPack, openRecipes, openStart, openTags, openWiki, route } from './lib/wiki/route.svelte';
+  import { buildHref, openEditor, openObjects, openPack, openRecipes, openStart, openTags, openWiki, route } from './lib/wiki/route.svelte';
   import PackPage from './lib/pack/PackPage.svelte';
   import type { PackCard } from './lib/pack/scan';
   import HubPage from './lib/nav/HubPage.svelte';
+  import FormDone from './lib/nav/FormDone.svelte';
+  import { beginPageTask, endPageTask, formMode } from './lib/nav/formMode.svelte';
   import BuildPage from './lib/nav/BuildPage.svelte';
   import TopBar, { type Crumb } from './lib/nav/TopBar.svelte';
   import AppMenu from './lib/nav/AppMenu.svelte';
   import TaskSearch from './lib/nav/TaskSearch.svelte';
-  import { pageTitle, taskTitle } from './lib/nav/tasks';
+  import { pageTitle, START_GROUPS, taskTitle } from './lib/nav/tasks';
   import { remember, type RecentEntry } from './lib/nav/recent.svelte';
   import ObjectsPage from './lib/objects/ObjectsPage.svelte';
   import TagBrowser from './lib/tags/TagBrowser.svelte';
@@ -207,7 +209,13 @@
     pickerKind = kind;
     pickerRegistry = registry;
     pickerOpen = true;
-    return new Promise((resolve) => (pickerResolve = resolve));
+    return new Promise((resolve) => {
+      pickerResolve = (pick) => {
+        // Picking an item counts as filling in the form (asks before leaving the page).
+        if (pick && formMode.current === 'page') formMode.touched = true;
+        resolve(pick);
+      };
+    });
   }
   let recipeForm = $state<{ request: RecipeFormRequest; catalog: RecipeCatalog } | null>(null);
   /** Opens the recipe form; resolves with the recipe's code, or null if it was closed. */
@@ -608,6 +616,101 @@
     await jumpTo({ path: entry.path, line: entry.line ?? 0 });
   }
 
+  // ---- forms as pages
+  const openForms = () =>
+    [
+      recipeForm, smallFormRequest, ruleFormRequest, spawnFormRequest, dropsFormRequest, creativeForm, viewerForm, callForm,
+      builderForm, modifyForm, tierFormRequest, keyBindForm, debugLinesForm, oreForm, advancementForm, enchantmentForm,
+      damageTypeForm, biomeForm, paintingForm, soundForm, trimForm, lootModForm, lootForm,
+    ].filter((f) => f !== null);
+  const anyFormOpen = $derived(openForms().length > 0);
+  const pageTaskIcon = $derived(formMode.task ? START_GROUPS.flatMap((g) => g.tasks).find((x) => x.id === formMode.task!.split(':')[0])?.icon : undefined);
+
+  /** Closes whatever form is open as if it was cancelled. */
+  function closeOpenForms() {
+    for (const form of openForms() as unknown as Record<string, unknown>[]) {
+      const request = (form.request ?? form) as { resolve?: (v: null) => void; close?: () => void };
+      if (request.resolve) request.resolve(null);
+      else request.close?.();
+    }
+  }
+
+  // A form page whose form closed without saving was cancelled: back to where the player came from,
+  // and an empty file made only for this form goes again.
+  $effect(() => {
+    if (formMode.current !== 'page' || !formMode.task) return;
+    if (anyFormOpen) {
+      formMode.opened = true;
+      return;
+    }
+    if (!formMode.opened || formMode.saving || formMode.done) return;
+    // Saving starts a moment after the form closes (the code is placed after its promise settles).
+    const timer = setTimeout(() => {
+      if (formMode.current === 'page' && formMode.opened && !formMode.saving && !formMode.done && openForms().length === 0) void cancelPageForm();
+    }, 60);
+    return () => clearTimeout(timer);
+  });
+
+  async function cancelPageForm() {
+    const created = formMode.created;
+    const back = formMode.from;
+    endPageTask();
+    if (created && openFiles.get(created)?.model.getValue().trim() === '' && !dirty.has(created)) {
+      try {
+        closeFile(created);
+        await deleteEntry(created);
+        await refreshFiles();
+      } catch {
+        // It stays as an empty file; nothing is lost.
+      }
+    }
+    location.hash = back;
+  }
+
+  // Leaving a form page (main menu, back button …) asks first when something was filled in.
+  let leaving = false;
+  $effect(() => {
+    const task = formMode.task;
+    if (!task || formMode.current !== 'page') return;
+    const onForm = route.mode === 'build' && route.id === task;
+    if (onForm || leaving) return;
+    if (formMode.done || !anyFormOpen) {
+      if (formMode.done || formMode.opened) endPageTask();
+      return;
+    }
+    const target = location.hash;
+    if (!formMode.touched) {
+      endPageTask();
+      closeOpenForms();
+      return;
+    }
+    leaving = true;
+    location.hash = buildHref(task);
+    void ask({ title: t('form.leave.title'), message: t('form.leave.message'), confirmLabel: t('form.leave.confirm'), danger: true }).then((answer) => {
+      leaving = false;
+      if (answer === null) return;
+      endPageTask();
+      closeOpenForms();
+      location.hash = target;
+    });
+  });
+
+  // Arriving at a form page without its form (page reload, a pasted link): start it.
+  $effect(() => {
+    if (route.mode !== 'build' || !route.id || !me) return;
+    if (formMode.task === route.id) return;
+    void startTask(route.id);
+  });
+
+  // Closing the tab with a half-filled form page asks the browser's own question.
+  $effect(() => {
+    const onUnload = (event: BeforeUnloadEvent) => {
+      if (formMode.current === 'page' && formMode.touched && !formMode.done && anyFormOpen) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', onUnload);
+    return () => window.removeEventListener('beforeunload', onUnload);
+  });
+
   // Ctrl K opens the task search anywhere, except inside the code editor, where Monaco uses Ctrl K chords.
   $effect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -660,6 +763,8 @@
     const befores = await Promise.all(files.map(async (f) => (entries.some((e) => e.path === f.path) ? await readFile(f.path) : null)));
     const changes = files.map((f, i) => ({ path: f.path, before: befores[i]?.content ?? '', after: f.content }));
     if (!(await previewChange(changes[0].path, changes[0].before, changes[0].after, changes.slice(1), true))) return false;
+    const pageTask = formMode.current === 'page' ? formMode.task : null;
+    if (pageTask) formMode.saving = true;
     for (const [i, f] of files.entries()) {
       const before = befores[i];
       if (before && before.content === f.content) continue;
@@ -674,6 +779,10 @@
     }
     await refreshFiles();
     status = { error: false, text: t('status.saved', { path: files.map((f) => f.path).join(', ') }) };
+    if (pageTask && formMode.task === pageTask) {
+      formMode.done = { paths: files.map((f) => f.path) };
+      remember({ kind: 'form', path: files[0].path, task: pageTask });
+    }
     return true;
   }
 
@@ -829,7 +938,8 @@
 
   /** Shows a change to a file before it is made; resolves true to make it. */
   function previewChange(path: string, before: string, after: string, more?: FileChange[], direct = false): Promise<boolean> {
-    if (settings.preview === 'never') return Promise.resolve(true);
+    // A form page always shows what it will write: there is no code on screen to see it in.
+    if (settings.preview === 'never' && formMode.current !== 'page') return Promise.resolve(true);
     return new Promise((resolve) => {
       changePreview = {
         path,
@@ -897,7 +1007,27 @@
       editor.executeEdits('form', [{ range: new monaco.Range(line, 1, line, text.length + 1), text: text.trim() === '' ? `${indent}${indented}` : `${text}\n${indent}${indented}` }]);
     }
     editor.pushUndoStop();
+    if (formMode.current === 'page' && formMode.task) {
+      void finishPageForm();
+      return;
+    }
     editor.focus();
+  }
+
+  /** A form page put its code into the (hidden) file: save it right away and say so. */
+  async function finishPageForm() {
+    const path = current;
+    const task = formMode.task;
+    if (!path || !task) return;
+    formMode.saving = true;
+    if (await save()) {
+      formMode.done = { paths: [path] };
+      remember({ kind: 'form', path, task });
+    } else {
+      // A conflict, a syntax error or no permission: the code editor shows what went wrong.
+      endPageTask();
+      openEditor();
+    }
   }
 
   /** A form request without its resolver, kept apart per kind of form. */
@@ -1376,6 +1506,7 @@
     if (!entries.some((e) => e.path === path)) {
       await createFile(path, '');
       await refreshFiles();
+      if (formMode.current === 'page') formMode.created = path;
     }
     await openFile(path);
     const model = editor?.getModel();
@@ -1396,7 +1527,12 @@
       if (id === 'translations') return openObjects();
       if (id === 'wiki') return openWiki();
       if (id === 'pack') return openPack();
-      openEditor();
+      // Forms started here are pages of their own; the code editor stays hidden behind them.
+      if (formMode.task !== task || formMode.done) {
+        const from = route.mode === 'build' && route.id === task ? '#/build' : location.hash || '#/start';
+        beginPageTask(task, from);
+      }
+      if (location.hash !== buildHref(task)) location.hash = buildHref(task);
       const file = TASK_FILES[id];
       if (file) await openTaskFile(file);
       // Forms work on the code view.
@@ -2415,6 +2551,31 @@
           void jumpTo(problem);
         }}
       />
+    </section>
+  {/if}
+  {#if inBuild && route.id}
+    <!-- Form pages render here (FormShell moves itself in), or what was saved. -->
+    <section class="wiki-area form-page" id="form-page" oninput={() => (formMode.touched = true)} onchange={() => (formMode.touched = true)}>
+      {#if formMode.done}
+        <FormDone
+          paths={formMode.done.paths}
+          icon={pageTaskIcon}
+          canReload={me?.reload === true}
+          {reloading}
+          onreload={reloadScripts}
+          oneditor={() => {
+            const path = formMode.done?.paths[0];
+            endPageTask();
+            openEditor();
+            if (path) void openFile(path);
+          }}
+          onback={() => (location.hash = '#/start')}
+          onagain={() => {
+            const task = formMode.task;
+            if (task) void startTask(task);
+          }}
+        />
+      {/if}
     </section>
   {/if}
   {#if inBuild && !route.id}
