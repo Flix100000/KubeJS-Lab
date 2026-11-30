@@ -18,6 +18,8 @@
 </script>
 
 <script lang="ts">
+  import FormShell from '../ui/FormShell.svelte';
+  import { formMode } from '../nav/formMode.svelte';
   import { t } from '../i18n.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import ValueField from '../recipes/ValueField.svelte';
@@ -259,13 +261,10 @@
   {/if}
 {/snippet}
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="backdrop" onmousedown={cancel} onkeydown={(e) => e.key === 'Escape' && cancel()}>
-  <div class="builder-form" role="dialog" aria-modal="true" aria-label={t('builder.form.title')} tabindex="-1" onmousedown={(e) => e.stopPropagation()}>
-    <header>
-      <h2>{editing ? t('builder.form.edit') : t('builder.form.title')}</h2>
-      <HelpToggle />
-    </header>
+<FormShell mode={formMode.current} icon="minecraft:emerald" title={editing ? t('builder.form.edit') : t('builder.form.title')} onclose={cancel}>
+    <div class="form-tools">
+        <HelpToggle />
+    </div>
     <div class="head">
       <label>
         <span class="head-label">{t('builder.form.registry')} <HelpButton entry={helpFor(['help.builder.registry'])} /></span>
@@ -339,16 +338,23 @@
     <pre class="preview">{written.code}</pre>
     <EffectNote effect="restart" />
     {#if written.missing}<p class="warn">{t('builder.form.missingId')}</p>{/if}
-    <div class="buttons">
-      <button type="button" class="quiet" onclick={cancel}>{t('dialog.cancel')}</button>
-      <button type="button" onclick={apply} disabled={written.missing || applying}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
-    </div>
-  </div>
-</div>
+
+  {#snippet footer()}
+    <button type="button" class="secondary" onclick={cancel}>{t('dialog.cancel')}</button>
+    <button type="button" onclick={apply} disabled={written.missing || applying}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
+  {/snippet}
+</FormShell>
 
 {#if textureRequest}<TextureEditor request={textureRequest} {pick} />{/if}
 
 <style>
+  .form-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-bottom: 6px;
+  }
   .texture {
     display: flex;
     align-items: center;
@@ -424,32 +430,6 @@
     color: var(--muted);
     padding-left: 2px;
   }
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.45);
-    display: grid;
-    place-items: start center;
-    padding-top: 6vh;
-    z-index: 25;
-  }
-  .builder-form {
-    width: min(640px, calc(100vw - 32px));
-    max-height: 86vh;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 16px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-  }
-  h2 {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 600;
-  }
   .head {
     display: flex;
     gap: 8px;
@@ -485,11 +465,6 @@
     gap: 6px;
     overflow: auto;
     padding-right: 4px;
-  }
-  header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
   }
   .head-label {
     display: flex;
@@ -563,10 +538,5 @@
     margin: 0;
     color: var(--error);
     font-size: 12px;
-  }
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
   }
 </style>

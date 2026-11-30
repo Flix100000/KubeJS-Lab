@@ -19,6 +19,8 @@
 </script>
 
 <script lang="ts">
+  import FormShell from '../ui/FormShell.svelte';
+  import { formMode } from '../nav/formMode.svelte';
   import { t } from '../i18n.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
@@ -86,13 +88,10 @@
   });
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="backdrop" onmousedown={cancel} onkeydown={(e) => e.key === 'Escape' && cancel()}>
-  <div class="call-form" bind:this={dialog} role="dialog" aria-modal="true" tabindex="-1" aria-label={start.kind === 'tag' ? t('form.tag.title') : t('form.tooltip.title')} onmousedown={(e) => e.stopPropagation()}>
-    <header>
-      <h2>{start.kind === 'tag' ? (editing ? t('form.tag.edit') : t('form.tag.title')) : editing ? t('form.tooltip.edit') : t('form.tooltip.title')}</h2>
-      <HelpToggle />
-    </header>
+<FormShell mode={formMode.current} icon="minecraft:name_tag" title={start.kind === 'tag' ? (editing ? t('form.tag.edit') : t('form.tag.title')) : editing ? t('form.tooltip.edit') : t('form.tooltip.title')} onclose={cancel}>
+    <div class="form-tools">
+        <HelpToggle />
+    </div>
 
     {#if start.kind === 'tag'}
       <div class="field">
@@ -188,48 +187,23 @@
     <pre class="preview">{written.code}</pre>
     <EffectNote effect={start.kind === 'tooltip' && start.client ? 'assets' : 'reload'} />
     {#if written.missing}<p class="warn">{start.kind === 'tag' ? t('form.tag.missing') : t('form.tooltip.missing')}</p>{/if}
-    <div class="buttons">
-      <button type="button" class="quiet" onclick={cancel}>{t('dialog.cancel')}</button>
-      <button type="button" onclick={apply} disabled={written.missing || applying}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
-    </div>
-  </div>
-</div>
+
+  {#snippet footer()}
+    <button type="button" class="secondary" onclick={cancel}>{t('dialog.cancel')}</button>
+    <button type="button" onclick={apply} disabled={written.missing || applying}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
+  {/snippet}
+</FormShell>
 
 <style>
-  .preview-box {
-    display: block;
-  }
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.45);
-    display: grid;
-    place-items: start center;
-    padding-top: 8vh;
-    z-index: 25;
-  }
-  .call-form {
-    width: min(600px, calc(100vw - 32px));
-    max-height: 84vh;
-    overflow: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 16px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-  }
-  h2 {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 600;
-  }
-  header {
+  .form-tools {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-bottom: 6px;
+  }
+  .preview-box {
+    display: block;
   }
   .field {
     display: grid;
@@ -306,10 +280,5 @@
     margin: 0;
     color: var(--error);
     font-size: 12px;
-  }
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
   }
 </style>

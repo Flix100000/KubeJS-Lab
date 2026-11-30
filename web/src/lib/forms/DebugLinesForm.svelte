@@ -9,6 +9,8 @@
 </script>
 
 <script lang="ts">
+  import FormShell from '../ui/FormShell.svelte';
+  import { formMode } from '../nav/formMode.svelte';
   import { t } from '../i18n.svelte';
   import { helpFor } from '../help.svelte';
   import EffectNote from '../help/EffectNote.svelte';
@@ -44,13 +46,10 @@
   const cancel = () => start.resolve(null);
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="backdrop" onmousedown={cancel} onkeydown={(e) => e.key === 'Escape' && cancel()}>
-  <div class="debug-form" role="dialog" aria-modal="true" tabindex="-1" aria-label={t('debug.title')} onmousedown={(e) => e.stopPropagation()}>
-    <header>
-      <h2>{editing ? t('debug.edit') : t('debug.title')}</h2>
-      <HelpToggle />
-    </header>
+<FormShell mode={formMode.current} icon="minecraft:writable_book" title={editing ? t('debug.edit') : t('debug.title')} onclose={cancel}>
+    <div class="form-tools">
+        <HelpToggle />
+    </div>
     <HelpText entry={helpFor(['help.debug.intro'])} />
     <div class="field">
       <span class="label">{t('debug.side')}</span>
@@ -73,44 +72,20 @@
     </div>
     <pre class="preview">{code}</pre>
     <EffectNote effect="assets" />
-    <div class="buttons">
-      <button type="button" class="quiet" onclick={cancel}>{t('dialog.cancel')}</button>
-      <button type="button" onclick={apply} disabled={missing || applying}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
-    </div>
-  </div>
-</div>
+
+  {#snippet footer()}
+    <button type="button" class="secondary" onclick={cancel}>{t('dialog.cancel')}</button>
+    <button type="button" onclick={apply} disabled={missing || applying}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
+  {/snippet}
+</FormShell>
 
 <style>
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.45);
-    display: grid;
-    place-items: start center;
-    padding-top: 8vh;
-    z-index: 25;
-  }
-  .debug-form {
-    width: min(560px, calc(100vw - 32px));
-    max-height: 84vh;
-    overflow: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 16px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-  }
-  header {
+  .form-tools {
     display: flex;
     align-items: center;
-    gap: 10px;
-  }
-  h2 {
-    margin: 0;
-    font-size: 15px;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-bottom: 6px;
   }
   .field {
     display: grid;
@@ -165,10 +140,5 @@
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
     font-size: 12px;
     white-space: pre-wrap;
-  }
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
   }
 </style>

@@ -12,6 +12,8 @@
 </script>
 
 <script lang="ts">
+  import FormShell from '../ui/FormShell.svelte';
+  import { formMode } from '../nav/formMode.svelte';
   import { t } from '../i18n.svelte';
   import { helpFor } from '../help.svelte';
   import EffectNote from '../help/EffectNote.svelte';
@@ -70,13 +72,10 @@
   });
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="backdrop" onmousedown={cancel} onkeydown={(ev) => ev.key === 'Escape' && cancel()}>
-  <div class="data-form" role="dialog" aria-modal="true" tabindex="-1" aria-label={t('ench.title')} onmousedown={(ev) => ev.stopPropagation()}>
-    <header>
-      <h2>{editing ? t('ench.edit') : t('ench.title')}</h2>
-      <HelpToggle />
-    </header>
+<FormShell mode={formMode.current} icon="minecraft:enchanted_book" title={editing ? t('ench.edit') : t('ench.title')} onclose={cancel}>
+    <div class="form-tools">
+        <HelpToggle />
+    </div>
     <HelpText entry={h('intro')} />
 
     <div class="field">
@@ -182,44 +181,20 @@
     <p class="hint">{t('data.file', { path: enchantmentPath(e.id) })}</p>
     <EffectNote effect="dataRestart" />
     {#if missing.length}<p class="warn">{t('ench.missing')}</p>{/if}
-    <div class="buttons">
-      <button type="button" class="quiet" onclick={cancel}>{t('dialog.cancel')}</button>
-      <button type="button" onclick={save} disabled={missing.length > 0 || saving}>{t('data.save')}</button>
-    </div>
-  </div>
-</div>
+
+  {#snippet footer()}
+    <button type="button" class="secondary" onclick={cancel}>{t('dialog.cancel')}</button>
+    <button type="button" onclick={save} disabled={missing.length > 0 || saving}>{t('data.save')}</button>
+  {/snippet}
+</FormShell>
 
 <style>
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.45);
-    display: grid;
-    place-items: start center;
-    padding-top: 5vh;
-    z-index: 25;
-  }
-  .data-form {
-    width: min(700px, calc(100vw - 32px));
-    max-height: 88vh;
-    overflow: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 16px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-  }
-  header {
+  .form-tools {
     display: flex;
     align-items: center;
-    gap: 10px;
-  }
-  h2 {
-    margin: 0;
-    font-size: 15px;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-bottom: 6px;
   }
   h3 {
     margin: 6px 0 0;
@@ -304,10 +279,5 @@
     margin: 0;
     color: var(--error);
     font-size: 12px;
-  }
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
   }
 </style>
