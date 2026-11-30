@@ -124,40 +124,6 @@
 </FormShell>
 
 <style>
-  .form-tools {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    justify-content: flex-end;
-    margin-bottom: 6px;
-  }
-  .field {
-    display: grid;
-    grid-template-columns: 150px 1fr;
-    align-items: center;
-    gap: 4px 8px;
-  }
-  .field.top {
-    align-items: start;
-  }
-  .label {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-    font-weight: 600;
-  }
-  .column {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-  }
-  .row {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    min-width: 0;
-  }
   .row > :global(.id) {
     flex: 1 1 200px;
   }
@@ -165,43 +131,10 @@
     font-size: 11px;
     color: var(--text-muted);
   }
-  .grow {
-    flex: 1;
-  }
   .count-head {
     width: 130px;
   }
   .num-head {
     width: 64px;
-  }
-  .mono {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-  }
-  input,
-  select {
-    font: inherit;
-    color: var(--text);
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 4px 6px;
-    min-width: 0;
-  }
-  .num {
-    width: 58px;
-  }
-  .muted {
-    color: var(--text-muted);
-  }
-  .small {
-    padding: 2px 8px;
-  }
-  .add {
-    align-self: flex-start;
-  }
-  .warn {
-    margin: 0;
-    color: var(--error);
-    font-size: 12px;
   }
 </style>

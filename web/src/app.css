@@ -4,6 +4,7 @@
  * are the only exception).
  */
 @import './lib/ui/motion.css';
+@import './lib/ui/forms.css';
 
 :root {
   /* surfaces, from deepest to highest */

@@ -103,72 +103,9 @@
 </FormShell>
 
 <style>
-  .form-tools {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    justify-content: flex-end;
-    margin-bottom: 6px;
-  }
-  .field {
-    display: grid;
-    grid-template-columns: 150px 1fr;
-    align-items: center;
-    gap: 4px 8px;
-  }
-  .label {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-    font-weight: 600;
-  }
-  .row {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
   .check {
     display: flex;
     gap: 6px;
     align-items: center;
-  }
-  .mono,
-  .preview {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-  }
-  input:not([type='checkbox']),
-  select {
-    font: inherit;
-    color: var(--text);
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 4px 6px;
-    min-width: 0;
-  }
-  select {
-    justify-self: start;
-  }
-  .preview {
-    margin: 0;
-    padding: 8px;
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    font-size: 12px;
-    white-space: pre-wrap;
-  }
-  .muted,
-  .hint {
-    color: var(--text-muted);
-    font-size: 12px;
-  }
-  .hint {
-    margin: 0;
-  }
-  .warn {
-    margin: 0;
-    color: var(--error);
-    font-size: 12px;
   }
 </style>

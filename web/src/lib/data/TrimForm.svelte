@@ -118,30 +118,6 @@
 </FormShell>
 
 <style>
-  .form-tools {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    justify-content: flex-end;
-    margin-bottom: 6px;
-  }
-  .field {
-    display: grid;
-    grid-template-columns: 150px 1fr;
-    align-items: center;
-    gap: 4px 8px;
-  }
-  .label {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-    font-weight: 600;
-  }
-  .row {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-  }
   .palette {
     display: flex;
     border: 1px solid var(--line);
@@ -149,12 +125,6 @@
   .shade {
     width: 16px;
     height: 20px;
-  }
-  .preview {
-    font-weight: 600;
-  }
-  .mono {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
   }
   input:not([type='color']) {
     font: inherit;
@@ -171,15 +141,5 @@
     padding: 0;
     border: 1px solid var(--line);
     background: var(--bg);
-  }
-  .hint {
-    margin: 0;
-    color: var(--text-muted);
-    font-size: 12px;
-  }
-  .warn {
-    margin: 0;
-    color: var(--error);
-    font-size: 12px;
   }
 </style>

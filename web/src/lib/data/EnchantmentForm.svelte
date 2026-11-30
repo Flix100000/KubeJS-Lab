@@ -189,35 +189,6 @@
 </FormShell>
 
 <style>
-  .form-tools {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    justify-content: flex-end;
-    margin-bottom: 6px;
-  }
-  h3 {
-    margin: 6px 0 0;
-    font-size: 13px;
-    display: flex;
-    gap: 4px;
-    align-items: center;
-  }
-  .field {
-    display: grid;
-    grid-template-columns: 170px 1fr;
-    align-items: center;
-    gap: 4px 8px;
-  }
-  .field.top {
-    align-items: start;
-  }
-  .label {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-    font-weight: 600;
-  }
   .effect {
     display: flex;
     gap: 8px;
@@ -231,53 +202,8 @@
     color: var(--text-muted);
     font-size: 12px;
   }
-  .row {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    min-width: 0;
-  }
   .wrap {
     flex-wrap: wrap;
     gap: 4px 14px;
-  }
-  .grow {
-    flex: 1;
-  }
-  .mono {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-  }
-  input:not([type='checkbox']),
-  select {
-    font: inherit;
-    color: var(--text);
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 4px 6px;
-    min-width: 0;
-  }
-  select {
-    justify-self: start;
-  }
-  .num {
-    width: 80px;
-  }
-  .muted,
-  .hint {
-    color: var(--text-muted);
-    font-size: 12px;
-  }
-  .hint {
-    margin: 0;
-    word-break: break-all;
-  }
-  .small {
-    padding: 2px 8px;
-  }
-  .warn {
-    margin: 0;
-    color: var(--error);
-    font-size: 12px;
   }
 </style>

@@ -348,13 +348,6 @@
 {#if textureRequest}<TextureEditor request={textureRequest} {pick} />{/if}
 
 <style>
-  .form-tools {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    justify-content: flex-end;
-    margin-bottom: 6px;
-  }
   .texture {
     display: flex;
     align-items: center;
@@ -421,9 +414,6 @@
   .rows .add {
     align-self: flex-start;
   }
-  .small {
-    padding: 2px 8px;
-  }
   .param-name {
     display: block;
     font-size: 11px;
@@ -441,19 +431,6 @@
     gap: 2px;
     color: var(--text-muted);
     font-size: 12px;
-  }
-  .grow {
-    flex: 1;
-    min-width: 160px;
-  }
-  select,
-  input:not([type='checkbox']) {
-    font: inherit;
-    color: var(--text);
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 4px 6px;
   }
   .grow input,
   .filter {
@@ -479,25 +456,6 @@
   .head-help:empty {
     display: none;
   }
-  .field {
-    display: grid;
-    grid-template-columns: 150px 1fr;
-    align-items: center;
-    gap: 8px;
-  }
-  .label {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 12px;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .field input[type='checkbox'] {
-    justify-self: start;
-  }
   .params {
     display: flex;
     gap: 4px;
@@ -512,31 +470,5 @@
   .more {
     align-self: flex-start;
     padding: 2px 8px;
-  }
-  .muted {
-    color: var(--text-muted);
-    margin: 0;
-  }
-  .extra {
-    color: var(--text-muted);
-    word-break: break-all;
-  }
-  .preview {
-    margin: 0;
-    padding: 8px;
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 12px;
-    white-space: pre-wrap;
-    word-break: break-all;
-    max-height: 140px;
-    overflow: auto;
-  }
-  .warn {
-    margin: 0;
-    color: var(--error);
-    font-size: 12px;
   }
 </style>

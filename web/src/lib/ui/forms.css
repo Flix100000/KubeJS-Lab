@@ -1,0 +1,212 @@
+/*
+ * The inside of every form (FormShell's `.form`): one layout for fields, lists, notes and code,
+ * so all forms read the same. Forms keep only what is really their own.
+ */
+
+/* On a wide page the fields do not stretch across the whole screen. */
+.form.page .body > * {
+  max-width: 880px;
+}
+
+.form .form-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+/* Section headings: a small label with a line, like the main menu's groups. */
+.form h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 22px 0 6px;
+  font: 500 11px/1.4 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-faint);
+}
+
+.form h3::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+/* A field: name on the left, the input on the right, its help under the input. */
+.form .field {
+  display: grid;
+  grid-template-columns: minmax(130px, 190px) minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 16px;
+  padding: 7px 0;
+}
+
+.form .field.top {
+  align-items: start;
+}
+
+.form .field.top > .label {
+  padding-top: 6px;
+}
+
+.form .field > :not(.label):not(:first-child) {
+  grid-column: 2;
+}
+
+.form .field > input[type='checkbox'] {
+  justify-self: start;
+  width: 16px;
+  height: 16px;
+}
+
+.form .field > input:not([type='checkbox']):not([type='color']),
+.form .field > select,
+.form .field > textarea {
+  width: 100%;
+  max-width: 520px;
+  box-sizing: border-box;
+}
+
+.form .label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.form .label .muted {
+  font-weight: 400;
+}
+
+/* Lists inside a field: one row per entry on a calm background, "+ add" as a dashed row. */
+.form .column {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.form .row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.form .column > .row {
+  padding: 4px 4px 4px 6px;
+  background: var(--surface);
+  animation: rise-in var(--dur) var(--ease);
+}
+
+.form .column > .row:hover {
+  background: var(--surface-2);
+}
+
+.form .row > input:not([type='checkbox']):not(.num),
+.form .row > select {
+  min-width: 0;
+}
+
+.form .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.form .num {
+  width: 76px;
+  flex: none;
+}
+
+.form .mono {
+  font-family: var(--font-mono);
+}
+
+.form .small {
+  padding: 2px 8px;
+}
+
+.form button.add {
+  align-self: flex-start;
+  padding: 5px 12px;
+  background: none;
+  color: var(--text-muted);
+  border: 1px dashed var(--line-strong);
+  box-shadow: none;
+  font-weight: 500;
+  transition:
+    color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
+}
+
+.form button.add:hover:not(:disabled) {
+  background: none;
+  color: var(--brand);
+  border-color: var(--brand);
+}
+
+/* Small notes. */
+.form .muted {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.form .hint {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  margin: 0;
+}
+
+.form .extra {
+  white-space: pre-wrap;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* What is still missing: a clear note, not just red text. */
+.form .warn {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  background: var(--error-tint);
+  color: var(--error);
+  font-size: 12.5px;
+  border-left: 3px solid var(--error);
+}
+
+.form .warn::before {
+  content: '!';
+  font-weight: 700;
+}
+
+/* The code a form will write. */
+.form .preview {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  background: var(--bg-sunken);
+  color: var(--code-string);
+  font: 12px/1.6 var(--font-mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 320px;
+  overflow: auto;
+  border: none;
+}
+
+@media (max-width: 700px) {
+  .form .field {
+    grid-template-columns: 1fr;
+  }
+
+  .form .field > :not(.label):not(:first-child) {
+    grid-column: 1;
+  }
+}

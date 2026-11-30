@@ -263,13 +263,6 @@
 </FormShell>
 
 <style>
-  .form-tools {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    justify-content: flex-end;
-    margin-bottom: 6px;
-  }
   section {
     display: flex;
     flex-direction: column;
@@ -278,19 +271,6 @@
     border: 1px solid var(--line);
     border-left: 3px solid var(--brand);
     border-radius: var(--radius);
-  }
-  h3 {
-    margin: 0;
-    font-size: 13px;
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
-  .row {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    flex-wrap: wrap;
   }
   .row > :global(.id) {
     flex: 1 1 220px;
@@ -303,60 +283,5 @@
     min-width: 130px;
     font-size: 12px;
     color: var(--text-muted);
-  }
-  .grow {
-    flex: 1;
-    min-width: 160px;
-  }
-  .mono {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-  }
-  input,
-  select {
-    font: inherit;
-    color: var(--text);
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 4px 6px;
-    min-width: 0;
-  }
-  .num {
-    width: 64px;
-  }
-  .muted {
-    color: var(--text-muted);
-    font-size: 12px;
-  }
-  .small {
-    padding: 2px 8px;
-  }
-  .add {
-    align-self: flex-start;
-    font-size: 12px;
-    color: var(--brand);
-    border-style: dashed;
-  }
-  .extra {
-    white-space: pre-wrap;
-    color: var(--text-muted);
-    font-size: 12px;
-  }
-  .preview {
-    margin: 0;
-    padding: 8px;
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 12px;
-    white-space: pre-wrap;
-    max-height: 180px;
-    overflow: auto;
-  }
-  .warn {
-    margin: 0;
-    color: var(--error);
-    font-size: 12px;
   }
 </style>

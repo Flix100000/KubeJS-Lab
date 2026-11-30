@@ -483,25 +483,10 @@
   .type-row code {
     font-family: var(--font-mono);
   }
-  .muted {
-    color: var(--text-muted);
-    font-size: 12px;
-  }
   .fields {
     display: flex;
     flex-direction: column;
     gap: 14px;
-  }
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-  .label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 600;
   }
   .label select {
     font-weight: normal;
@@ -560,31 +545,5 @@
     font: 9px/1.1 var(--font-mono);
     word-break: break-all;
     color: var(--slot-dark);
-  }
-  .hint {
-    color: var(--text-muted);
-    font-size: 12px;
-  }
-  .extra {
-    color: var(--text-muted);
-  }
-  .preview {
-    margin: 8px 0 0;
-    padding: 10px;
-    background: var(--bg-sunken);
-    color: var(--code-string);
-    font: 12px/1.55 var(--font-mono);
-    white-space: pre-wrap;
-    word-break: break-all;
-    max-height: 260px;
-    overflow: auto;
-  }
-  .warn {
-    margin: 6px 0 0;
-    color: var(--error);
-    font-size: 12px;
-  }
-  .small {
-    padding: 2px 8px;
   }
 </style>

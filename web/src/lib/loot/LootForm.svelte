@@ -206,13 +206,6 @@
 </FormShell>
 
 <style>
-  .form-tools {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    justify-content: flex-end;
-    margin-bottom: 6px;
-  }
   .with-help {
     display: flex;
     align-items: center;
@@ -221,9 +214,6 @@
   /* Title and buttons keep their words together; a narrow form moves whole buttons down. */
   .id {
     color: var(--brand);
-  }
-  .grow {
-    flex: 1;
   }
   .body {
     display: flex;
@@ -243,18 +233,6 @@
     gap: 2px;
     color: var(--text-muted);
     font-size: 12px;
-  }
-  input,
-  select {
-    font: inherit;
-    color: var(--text);
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 4px 6px;
-  }
-  input[type='number'] {
-    width: 64px;
   }
   .pool {
     display: flex;
@@ -278,10 +256,6 @@
     font-size: 12px;
     color: var(--text-muted);
   }
-  .label {
-    color: var(--text-muted);
-    font-size: 12px;
-  }
   .entries {
     display: flex;
     flex-direction: column;
@@ -295,17 +269,6 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-  }
-  .small {
-    padding: 2px 8px;
-  }
-  .add {
-    align-self: flex-start;
-  }
-  .warn {
-    margin: 0;
-    color: var(--error);
-    font-size: 12px;
   }
   .simulate {
     border-top: 1px solid var(--line);

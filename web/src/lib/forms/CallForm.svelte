@@ -195,50 +195,8 @@
 </FormShell>
 
 <style>
-  .form-tools {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    justify-content: flex-end;
-    margin-bottom: 6px;
-  }
   .preview-box {
     display: block;
-  }
-  .field {
-    display: grid;
-    grid-template-columns: 130px 1fr;
-    align-items: start;
-    gap: 8px;
-  }
-  .label {
-    padding-top: 5px;
-    font-weight: 600;
-  }
-  .row {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    min-width: 0;
-  }
-  .column {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-  }
-  .grow {
-    flex: 1;
-    min-width: 0;
-  }
-  input,
-  select {
-    font: inherit;
-    color: var(--text);
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 4px 6px;
   }
   .mono,
   :global(.call-form .id input) {
@@ -258,27 +216,5 @@
   .pick {
     padding: 2px 8px;
     font-size: 14px;
-  }
-  .small {
-    padding: 2px 8px;
-  }
-  .add {
-    align-self: flex-start;
-  }
-  .preview {
-    margin: 0;
-    padding: 8px;
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 12px;
-    white-space: pre-wrap;
-    word-break: break-all;
-  }
-  .warn {
-    margin: 0;
-    color: var(--error);
-    font-size: 12px;
   }
 </style>

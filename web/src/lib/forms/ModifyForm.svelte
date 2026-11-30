@@ -212,13 +212,6 @@
 </FormShell>
 
 <style>
-  .form-tools {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    justify-content: flex-end;
-    margin-bottom: 6px;
-  }
   .components {
     font-size: 11px;
     color: var(--text-muted);
@@ -234,15 +227,6 @@
     color: var(--text-muted);
     padding-left: 2px;
   }
-  select,
-  input:not([type='checkbox']) {
-    font: inherit;
-    color: var(--text);
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 4px 6px;
-  }
   .filter,
   :global(.modify-form .id input) {
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
@@ -254,43 +238,15 @@
     overflow: auto;
     padding-right: 4px;
   }
-  .field {
-    display: grid;
-    grid-template-columns: 170px 1fr;
-    align-items: center;
-    gap: 8px;
-  }
-  .field.top {
-    align-items: start;
-  }
   .field select {
     justify-self: start;
-  }
-  .label {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 12px;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .field.top .label {
     padding-top: 5px;
   }
-  .field input[type='checkbox'] {
-    justify-self: start;
-  }
   .targets {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-  }
-  .row {
-    display: flex;
-    align-items: center;
     gap: 4px;
     min-width: 0;
   }
@@ -305,43 +261,9 @@
     flex: 1;
     min-width: 0;
   }
-  .small {
-    padding: 2px 8px;
-  }
   .add,
   .more {
     align-self: flex-start;
     padding: 2px 8px;
-  }
-  .muted,
-  .hint {
-    color: var(--text-muted);
-    margin: 0;
-  }
-  .hint {
-    font-size: 12px;
-  }
-  .extra {
-    color: var(--text-muted);
-    white-space: pre-wrap;
-    word-break: break-all;
-  }
-  .preview {
-    margin: 0;
-    padding: 8px;
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 12px;
-    white-space: pre-wrap;
-    word-break: break-all;
-    max-height: 160px;
-    overflow: auto;
-  }
-  .warn {
-    margin: 0;
-    color: var(--error);
-    font-size: 12px;
   }
 </style>

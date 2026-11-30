@@ -161,41 +161,6 @@
 {#if textureRequest}<TextureEditor request={textureRequest} {pick} />{/if}
 
 <style>
-  .form-tools {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    justify-content: flex-end;
-    margin-bottom: 6px;
-  }
-  .field {
-    display: grid;
-    grid-template-columns: 150px 1fr;
-    align-items: center;
-    gap: 4px 8px;
-  }
-  .field.top {
-    align-items: start;
-  }
-  .label {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-    font-weight: 600;
-  }
-  .row {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    min-width: 0;
-  }
-  .column {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    align-items: flex-start;
-    min-width: 0;
-  }
   .frame {
     width: 96px;
     max-height: 96px;
@@ -210,36 +175,7 @@
     height: 100%;
     image-rendering: pixelated;
   }
-  .mono {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-  }
-  input:not([type='checkbox']) {
-    font: inherit;
-    color: var(--text);
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 4px 6px;
-    min-width: 0;
-  }
   input[type='checkbox'] {
     justify-self: start;
-  }
-  .num {
-    width: 64px;
-  }
-  .muted,
-  .hint {
-    color: var(--text-muted);
-    font-size: 12px;
-  }
-  .hint {
-    margin: 0;
-    word-break: break-all;
-  }
-  .warn {
-    margin: 0;
-    color: var(--error);
-    font-size: 12px;
   }
 </style>
