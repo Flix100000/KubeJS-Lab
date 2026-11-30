@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { itemIcon } from '../api';
+  import { blockIcon, entityIcon, itemIcon, spawnEggIcon } from '../icons';
+  import Icon from '../ui/Icon.svelte';
+  import { pictFor, type PictKind } from '../ui/Pictogram.svelte';
   import { t } from '../i18n.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
 
@@ -12,22 +14,19 @@
 
   let { value = $bindable(), kind, pick, placeholder = '' }: Props = $props();
 
-  let broken = $state(false);
-  /** The picture in the slot: the item itself, a block's item, a mob's spawn egg. */
-  const icon = $derived.by(() => {
+  /** The pictures to try in the slot: blocks as drawn by the game, mobs in 3D, then their egg. */
+  const pictures = $derived.by((): string[] => {
     const id = value?.trim() ?? '';
-    if (!id || /^[#@]/.test(id)) return null;
-    if (kind === 'item' || kind === 'block') return itemIcon(id);
-    if (kind === 'entity') return itemIcon(`${id.includes(':') ? id : `minecraft:${id}`}_spawn_egg`);
-    return null;
+    if (!id || /^[#@]/.test(id)) return [];
+    if (kind === 'item') return [itemIcon(id)];
+    if (kind === 'block') return [blockIcon(id)];
+    if (kind === 'entity') return [entityIcon(id), spawnEggIcon(id)];
+    if (kind === 'fluid') return [itemIcon(`${id}_bucket`)];
+    return [];
   });
+  const pict = $derived<PictKind>(kind === 'other' ? pictFor('') : (kind as PictKind));
   /** A tag or a whole mod has no single picture: its sign stands in the slot. */
   const sign = $derived(/^[#@]/.test(value?.trim() ?? '') ? value.trim()[0] : '');
-  $effect(() => {
-    // A new id gets a new chance to show its picture.
-    void icon;
-    broken = false;
-  });
 
   async function choose() {
     const chosen = await pick(kind);
@@ -37,8 +36,8 @@
 
 <span class="id">
   <!-- The item's slot: shows what the id is, and picks one on click like the search button. -->
-  <button type="button" class="icon" class:empty={(!icon || broken) && !sign} onclick={choose} tabindex="-1" aria-hidden="true">
-    {#if icon && !broken}<img src={icon} alt="" onerror={() => (broken = true)} />{:else if sign}<span class="sign">{sign}</span>{/if}
+  <button type="button" class="icon" class:empty={!value?.trim()} onclick={choose} tabindex="-1" aria-hidden="true">
+    {#if sign}<span class="sign">{sign}</span>{:else if value?.trim()}<Icon srcs={pictures} kind={pict} size={20} />{/if}
   </button>
   <input bind:value spellcheck="false" autocomplete="off" {placeholder} />
   <button type="button" class="pick" onclick={choose} title={t('blocks.id.pick')} aria-label={t('blocks.id.pick')}>⌕</button>
@@ -72,7 +71,7 @@
   .icon:active:not(:disabled) {
     transform: none;
   }
-  .icon img {
+  .icon :global(img) {
     width: 20px;
     height: 20px;
     image-rendering: pixelated;

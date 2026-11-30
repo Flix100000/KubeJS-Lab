@@ -27,6 +27,9 @@
 </script>
 
 <script lang="ts">
+  import Icon from './ui/Icon.svelte';
+  import { pictFor, type PictKind } from './ui/Pictogram.svelte';
+  import { blockIcon, entityIcon } from './icons';
   import Loading from './ui/Loading.svelte';
   import { itemIcon } from './api';
   import { t } from './i18n.svelte';
@@ -73,10 +76,20 @@
   // The dialog is mounted fresh each time, so the starting tab is read once on purpose.
   // svelte-ignore state_referenced_locally
   let kind = $state<PickKind>(initial);
+
+  /** What a row shows: blocks as the game draws them, mobs as 3D models, else the row's item. */
+  function rowPictures(row: { id: string; icon?: string }): (string | undefined)[] {
+    const item = row.icon ? itemIcon(row.icon) : undefined;
+    if (kind === 'block') return [blockIcon(row.id), item];
+    if (kind === 'entity') return [entityIcon(row.id), item];
+    return [item];
+  }
   // svelte-ignore state_referenced_locally
   let tagRegistry = $state(registry ?? 'minecraft:item');
   // svelte-ignore state_referenced_locally
   let otherRegistry = $state(registry ?? 'minecraft:mob_effect');
+  /** The pictogram of the open tab, for rows the game has no picture for. */
+  const rowPict = $derived<PictKind>(kind === 'other' ? pictFor(otherRegistry) : kind === 'tag' ? 'tag' : kind);
   let registries = $state<RegistryInfo[]>([]);
   let query = $state('');
   let rows = $state<Row[]>([]);
@@ -354,9 +367,7 @@
           <li role="option" aria-selected={i === active} class="option">
             <button class="row" class:active={i === active} onclick={() => choose(row)} onmousemove={() => (active = i)}>
               <span class="item-slot">
-                {#if row.icon}
-                  <img src={itemIcon(row.icon)} alt="" width="24" height="24" loading="lazy" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />
-                {/if}
+                <Icon srcs={rowPictures(row)} kind={rowPict} size={24} lazy />
               </span>
               <span class="id">{prefix}{row.id}</span>
               {#if row.name}<span class="name">{row.name}</span>{/if}
@@ -397,13 +408,13 @@
       inset 2px 2px 0 var(--slot-dark),
       inset -2px -2px 0 var(--slot-light);
   }
-  .item-slot img {
+  .item-slot :global(img) {
     width: 24px;
     height: 24px;
     image-rendering: pixelated;
     transition: transform var(--dur-fast) var(--ease);
   }
-  .row.active .item-slot img {
+  .row.active .item-slot :global(img) {
     transform: translateY(-2px);
   }
 

@@ -294,7 +294,7 @@ export async function writeAsset(path: string, png: Blob): Promise<void> {
   await call('PUT', `/api/asset?${query({ path })}`, png);
 }
 
-export { textureUrl, itemIcon } from './icons';
+export { textureUrl, itemIcon, blockIcon, entityIcon, spawnEggIcon } from './icons';
 
 /** Reloads data and server scripts like /reload, waits for it, and returns what KubeJS found. */
 export async function reload(): Promise<ScriptProblem[]> {

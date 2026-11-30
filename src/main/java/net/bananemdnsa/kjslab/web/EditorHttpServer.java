@@ -59,11 +59,21 @@ public final class EditorHttpServer {
         default CompletableFuture<byte[]> texture(String namespace, String path) {
             return CompletableFuture.completedFuture(null);
         }
+
+        /** A block as the game shows it: its item, or the block model itself when it has none. */
+        default CompletableFuture<byte[]> block(String namespace, String path) {
+            return item(namespace, path);
+        }
+
+        /** An entity drawn as a 3D model. Null where nothing can render (a dedicated server). */
+        default CompletableFuture<byte[]> entity(String namespace, String path) {
+            return CompletableFuture.completedFuture(null);
+        }
     }
 
     /** An item id as it may appear in an icon URL: lower case, no way out of the folder. */
     private static final Pattern ICON = Pattern.compile(
-            "/icons/(item|texture)/([a-z0-9_.-]+)/([a-z0-9_./-]+)\\.png");
+            "/icons/(item|texture|block|entity)/([a-z0-9_.-]+)/([a-z0-9_./-]+)\\.png");
     private static final long ICON_TIMEOUT_SECONDS = 20;
 
     private final HttpServer http;
@@ -202,9 +212,14 @@ public final class EditorHttpServer {
                 if (!match.matches() || match.group(3).contains("..") || icons == null) {
                     throw new HttpError(404, "No such icon");
                 }
-                boolean texture = match.group(1).equals("texture");
-                byte[] png = (texture ? icons.texture(match.group(2), match.group(3)) : icons.item(match.group(2), match.group(3)))
-                        .get(ICON_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                String kind = match.group(1);
+                boolean texture = kind.equals("texture");
+                byte[] png = (switch (kind) {
+                    case "texture" -> icons.texture(match.group(2), match.group(3));
+                    case "block" -> icons.block(match.group(2), match.group(3));
+                    case "entity" -> icons.entity(match.group(2), match.group(3));
+                    default -> icons.item(match.group(2), match.group(3));
+                }).get(ICON_TIMEOUT_SECONDS, TimeUnit.SECONDS);
                 if (png == null) {
                     throw new HttpError(404, "No such icon");
                 }

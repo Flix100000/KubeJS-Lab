@@ -4,17 +4,31 @@ import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexSorting;
+import com.mojang.math.Axis;
 import net.bananemdnsa.kjslab.KjsLab;
 import net.bananemdnsa.kjslab.web.EditorHttpServer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.ClientHooks;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
@@ -25,39 +39,86 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 /**
- * Renders item icons the way the inventory shows them, 3D blocks included, into an off-screen
- * buffer and keeps each as PNG. Falls back to the flat texture if rendering gives nothing.
+ * Renders pictures for the editor into an off-screen buffer and keeps each as PNG: items the way
+ * the inventory shows them (3D blocks included), blocks without an item as their block model, and
+ * entities as a 3D model. Falls back to the flat texture where rendering gives nothing.
  */
 final class IconRenderer implements EditorHttpServer.IconSource {
     /** Pixels per side: four times the 16 of a GUI slot, so icons stay sharp at larger sizes. */
     private static final int SIZE = 64;
+    /** Entities have more detail than an item; they get a bigger picture. */
+    private static final int ENTITY_SIZE = 128;
     private static final byte[] NONE = new byte[0];
 
     private final Map<String, CompletableFuture<byte[]>> cache = new ConcurrentHashMap<>();
-    private TextureTarget target;
+    private final Map<Integer, TextureTarget> targets = new ConcurrentHashMap<>();
 
     @Override
     public CompletableFuture<byte[]> item(String namespace, String path) {
-        ResourceLocation id = ResourceLocation.tryBuild(namespace, path);
-        if (id == null) {
-            return CompletableFuture.completedFuture(null);
-        }
-        return cache.computeIfAbsent(id.toString(), key -> {
-            CompletableFuture<byte[]> png = new CompletableFuture<>();
-            // Rendering belongs on the render thread; this runs at the start of the next frame.
-            Minecraft.getInstance().execute(() -> {
-                try {
-                    byte[] rendered = render(id);
-                    png.complete(rendered != null ? rendered : texture(id));
-                } catch (Throwable e) {
-                    KjsLab.LOGGER.debug("Could not render the icon of {}", id, e);
-                    png.complete(texture(id));
+        return cached("item", namespace, path, id -> {
+            Optional<Item> item = BuiltInRegistries.ITEM.getOptional(id);
+            if (item.isEmpty() || item.get() == Items.AIR) {
+                return null;
+            }
+            byte[] rendered = renderItem(new ItemStack(item.get()));
+            return rendered != null ? rendered : texture(id);
+        });
+    }
+
+    @Override
+    public CompletableFuture<byte[]> block(String namespace, String path) {
+        return cached("block", namespace, path, id -> {
+            Optional<Block> found = BuiltInRegistries.BLOCK.getOptional(id);
+            if (found.isEmpty() || found.get() == Blocks.AIR) {
+                return null;
+            }
+            Block block = found.get();
+            // Water and lava draw nothing as a block model; their bucket says what they are.
+            if (block instanceof LiquidBlock liquid) {
+                return renderItem(new ItemStack(liquid.fluid.getBucket()));
+            }
+            // Most blocks have an item that looks right (wall torch → torch, potatoes → potato).
+            Item item = block.asItem();
+            if (item != Items.AIR) {
+                byte[] rendered = renderItem(new ItemStack(item));
+                if (rendered != null) {
+                    return rendered;
                 }
-            });
-            return png;
-        }).thenApply(png -> png == null || png.length == 0 ? null : png);
+            }
+            // Fire, portals, crops without an item of their own: the block model itself.
+            BlockState state = block.defaultBlockState();
+            if (state.getRenderShape() == RenderShape.MODEL) {
+                byte[] rendered = renderBlock(state);
+                if (rendered != null) {
+                    return rendered;
+                }
+            }
+            return texture(id);
+        });
+    }
+
+    @Override
+    public CompletableFuture<byte[]> entity(String namespace, String path) {
+        return cached("entity", namespace, path, id -> {
+            Optional<EntityType<?>> type = BuiltInRegistries.ENTITY_TYPE.getOptional(id);
+            Minecraft minecraft = Minecraft.getInstance();
+            // An entity needs a world to exist in; in the main menu there is none (the egg stands in).
+            if (type.isEmpty() || minecraft.level == null) {
+                return null;
+            }
+            Entity entity = type.get().create(minecraft.level);
+            if (entity == null) {
+                return null;
+            }
+            try {
+                return renderEntity(entity);
+            } finally {
+                entity.discard();
+            }
+        });
     }
 
     @Override
@@ -80,16 +141,95 @@ final class IconRenderer implements EditorHttpServer.IconSource {
         }, Minecraft.getInstance());
     }
 
-    /** Render thread. Null if the item is unknown or draws nothing. */
-    private byte[] render(ResourceLocation id) throws IOException {
-        Optional<Item> item = BuiltInRegistries.ITEM.getOptional(id);
-        if (item.isEmpty() || item.get() == Items.AIR) {
-            return NONE;
+    /** One picture per kind and id, made once on the render thread. */
+    private CompletableFuture<byte[]> cached(String kind, String namespace, String path, java.util.function.Function<ResourceLocation, byte[]> make) {
+        ResourceLocation id = ResourceLocation.tryBuild(namespace, path);
+        if (id == null) {
+            return CompletableFuture.completedFuture(null);
         }
+        return cache.computeIfAbsent(kind + ":" + id, key -> {
+            CompletableFuture<byte[]> png = new CompletableFuture<>();
+            // Rendering belongs on the render thread; this runs at the start of the next frame.
+            Minecraft.getInstance().execute(() -> {
+                try {
+                    byte[] made = make.apply(id);
+                    png.complete(made == null ? NONE : made);
+                } catch (Throwable e) {
+                    KjsLab.LOGGER.debug("Could not draw the {} picture of {}", kind, id, e);
+                    png.complete(kind.equals("entity") ? NONE : texture(id));
+                }
+            });
+            return png;
+        }).thenApply(png -> png == null || png.length == 0 ? null : png);
+    }
+
+    private byte[] renderItem(ItemStack stack) {
+        return draw(SIZE, graphics -> graphics.renderItem(stack, 0, 0));
+    }
+
+    /** A block model in the same angle and size the inventory gives block items. */
+    private byte[] renderBlock(BlockState state) {
+        return draw(SIZE, graphics -> {
+            PoseStack pose = graphics.pose();
+            pose.pushPose();
+            pose.translate(8, 8, 150);
+            pose.scale(10, -10, 10);
+            pose.mulPose(Axis.XP.rotationDegrees(30));
+            pose.mulPose(Axis.YP.rotationDegrees(225));
+            pose.translate(-0.5, -0.5, -0.5);
+            Lighting.setupFor3DItems();
+            MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+            Minecraft.getInstance().getBlockRenderer().renderSingleBlock(state, pose, buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+            buffers.endBatch();
+            pose.popPose();
+        });
+    }
+
+    /** An entity seen from the front-left, a little from above, filling the picture. */
+    private byte[] renderEntity(Entity entity) {
+        return draw(ENTITY_SIZE, graphics -> {
+            float height = Math.max(entity.getBbHeight(), 0.3f);
+            float width = Math.max(entity.getBbWidth(), 0.3f);
+            // Fit the larger side into 13 of the 16 units, so there is a little air around it.
+            float scale = 13f / Math.max(height, width * 1.2f);
+            entity.setYRot(0);
+            entity.setXRot(0);
+            if (entity instanceof LivingEntity living) {
+                living.yBodyRot = 0;
+                living.yHeadRot = 0;
+                living.yBodyRotO = 0;
+                living.yHeadRotO = 0;
+            }
+            PoseStack pose = graphics.pose();
+            pose.pushPose();
+            pose.translate(8, 8, 150);
+            pose.scale(scale, scale, -scale);
+            pose.mulPose(Axis.ZP.rotationDegrees(180));
+            pose.mulPose(Axis.XP.rotationDegrees(-12));
+            pose.mulPose(Axis.YP.rotationDegrees(210));
+            pose.translate(0, -height / 2, 0);
+            Lighting.setupForEntityInInventory();
+            EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
+            dispatcher.setRenderShadow(false);
+            MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+            try {
+                RenderSystem.runAsFancy(() -> dispatcher.render(entity, 0, 0, 0, 0, 1, pose, buffers, LightTexture.FULL_BRIGHT));
+                buffers.endBatch();
+            } finally {
+                dispatcher.setRenderShadow(true);
+                pose.popPose();
+                Lighting.setupFor3DItems();
+            }
+        });
+    }
+
+    /**
+     * Render thread. Draws into an off-screen buffer of {@code size} pixels whose coordinates are
+     * one 16-unit GUI slot, and returns it as PNG; null if nothing was drawn.
+     */
+    private byte[] draw(int size, Consumer<GuiGraphics> paint) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (target == null) {
-            target = new TextureTarget(SIZE, SIZE, true, Minecraft.ON_OSX);
-        }
+        TextureTarget target = targets.computeIfAbsent(size, s -> new TextureTarget(s, s, true, Minecraft.ON_OSX));
         Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
         VertexSorting sorting = RenderSystem.getVertexSorting();
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
@@ -106,14 +246,16 @@ final class IconRenderer implements EditorHttpServer.IconSource {
             Lighting.setupFor3DItems();
 
             GuiGraphics graphics = new GuiGraphics(minecraft, minecraft.renderBuffers().bufferSource());
-            graphics.renderItem(new ItemStack(item.get()), 0, 0);
+            paint.accept(graphics);
             graphics.flush();
 
-            try (NativeImage image = new NativeImage(SIZE, SIZE, false)) {
+            try (NativeImage image = new NativeImage(size, size, false)) {
                 RenderSystem.bindTexture(target.getColorTextureId());
                 image.downloadTexture(0, false);
                 image.flipY();
                 return isEmpty(image) ? null : image.asByteArray();
+            } catch (IOException e) {
+                return null;
             }
         } finally {
             modelView.popMatrix();
