@@ -45,8 +45,7 @@
     </div>
   </Overlay>
 {:else}
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="form page" use:portal={'#form-page'} role="region" aria-label={title} onkeydown={(event) => event.key === 'Escape' && onclose()}>
+  <div class="form page" use:portal={'#form-page'} role="region" aria-label={title}>
     <div class="main">
       {@render head()}
       <div class="body">{@render children()}</div>

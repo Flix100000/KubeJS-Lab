@@ -1,5 +1,5 @@
 // Everything a player can start from the main menu, the "Build new" page and the Ctrl K search.
-import { t } from '../i18n.svelte';
+import { hasKey, t } from '../i18n.svelte';
 
 /** One thing a player of the editor may want to do; the app knows how to start it. */
 export interface StartTask {
@@ -81,8 +81,15 @@ export const START_GROUPS: { id: string; tasks: StartTask[] }[] = [
 ];
 
 /** A task's name and one-line hint, translated. */
-export const taskTitle = (id: string) => t(`start.task.${id}` as 'start.task.item');
-export const taskHint = (id: string) => t(`start.hint.${id}` as 'start.hint.item');
+/** Unknown ids (an old link, a stale "Continue" entry) come back as they are instead of failing. */
+export const taskTitle = (id: string) => {
+  const key = `start.task.${id}`;
+  return hasKey(key) ? t(key) : id;
+};
+export const taskHint = (id: string) => {
+  const key = `start.hint.${id}`;
+  return hasKey(key) ? t(key) : '';
+};
 
 /** Every task whose name or hint contains all the words, in menu order. */
 export function searchTasks(query: string): StartTask[] {

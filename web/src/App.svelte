@@ -679,7 +679,7 @@
     if (onForm) arrivedAt = task;
     if (onForm || leaving || arrivedAt !== task) return;
     if (formMode.done || !anyFormOpen) {
-      if (formMode.done || formMode.opened) endPageTask();
+      endPageTask();
       return;
     }
     const target = location.hash;
@@ -771,6 +771,7 @@
     if (!(await previewChange(changes[0].path, changes[0].before, changes[0].after, changes.slice(1), true))) return false;
     const pageTask = formMode.current === 'page' ? formMode.task : null;
     if (pageTask) formMode.saving = true;
+    try {
     for (const [i, f] of files.entries()) {
       const before = befores[i];
       if (before && before.content === f.content) continue;
@@ -790,6 +791,13 @@
       remember({ kind: 'form', path: files[0].path, task: pageTask });
     }
     return true;
+    } catch (error) {
+      // The form stays open with what was typed; the player sees why and can try again or cancel.
+      showError(error);
+      return false;
+    } finally {
+      if (pageTask && formMode.task === pageTask && !formMode.done) formMode.saving = false;
+    }
   }
 
   /** From the tag browser: the changes as a `ServerEvents.tags` block at the end of a server script. */
@@ -1027,6 +1035,7 @@
     if (!path || !task) return;
     formMode.saving = true;
     if (await save()) {
+      if (formMode.task !== task) return;
       formMode.done = { paths: [path] };
       remember({ kind: 'form', path, task });
     } else {
@@ -1535,7 +1544,17 @@
       if (id === 'translations') return openObjects();
       if (id === 'wiki') return openWiki();
       if (id === 'pack') return openPack();
+      // A task id from an old link or a stale "Continue" entry: the task list instead of an empty page.
+      const known = START_GROUPS.flatMap((g) => g.tasks).find((x) => x.id === id);
+      if (!known || (known.writes !== null && !canWrite(me, known.writes))) {
+        if (formMode.task) endPageTask();
+        if (!known) status = { error: true, text: t('nav.unknownTask', { task: id }) };
+        else status = { error: true, text: t('start.noPermission') };
+        location.hash = buildHref();
+        return;
+      }
       // Forms started here are pages of their own; the code editor stays hidden behind them.
+      arrivedAt = null;
       if (formMode.task !== task || formMode.done) {
         const from = route.mode === 'build' && route.id === task ? '#/build' : location.hash || '#/start';
         beginPageTask(task, from);
@@ -1602,6 +1621,12 @@
       }
     } catch (error) {
       showError(error);
+      // The form never opened: no empty page left behind.
+      if (formMode.task === task && !formMode.opened) {
+        const back = formMode.from;
+        endPageTask();
+        location.hash = back;
+      }
     }
   }
 
@@ -2559,7 +2584,11 @@
           openEditor();
           void jumpTo(problem);
         }}
-      />
+      >
+        {#snippet menu()}
+          <AppMenu user={me?.name ?? null} {consoleOpen} onconsole={() => (consoleOpen = !consoleOpen)} onlang={toggleLang} onsettings={() => (settingsOpen = true)} />
+        {/snippet}
+      </HubPage>
     </section>
   {/if}
   {#if inBuild && route.id}

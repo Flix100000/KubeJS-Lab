@@ -13,7 +13,7 @@
 </script>
 
 <div class="empty">
-  {#if icon}<img class="px" src={itemIcon(icon)} alt="" />{/if}
+  {#if icon}<img class="px" src={itemIcon(icon)} alt="" onerror={(ev) => ((ev.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />{/if}
   <p class="title">{title}</p>
   {#if text}<p class="text">{text}</p>{/if}
   {#if children}<div class="actions">{@render children()}</div>{/if}

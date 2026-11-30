@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { t } from '../i18n.svelte';
   import { itemIcon } from '../icons';
   import { settings } from '../settings.svelte';
@@ -28,9 +29,11 @@
     onreload: () => void;
     onopenrecent: (entry: RecentEntry) => void;
     onopenproblem: (problem: HubProblem) => void;
+    /** Console, language and settings (the ⋯ menu other pages have in their top bar). */
+    menu?: Snippet;
   }
 
-  let { meta, recipeCount, problems, reloading, canReload, canWrite, wikiAllowed, onstart, onsearch, onreload, onopenrecent, onopenproblem }: Props = $props();
+  let { meta, recipeCount, problems, reloading, canReload, canWrite, wikiAllowed, onstart, onsearch, onreload, onopenrecent, onopenproblem, menu }: Props = $props();
 
   const allTasks = START_GROUPS.flatMap((g) => g.tasks);
   const QUICK = ['item', 'block', 'recipe', 'rule', 'ore'];
@@ -60,6 +63,7 @@
           {problems.length === 0 ? t('hub.statusOk') : t('hub.statusProblems', { errors: String(errors), warnings: String(warnings) })}
         </span>
         <button class="secondary" onclick={onreload} disabled={reloading || !canReload}>⟳ {reloading ? t('action.reloading') : t('hub.reload')}</button>
+        {#if menu}<span class="menu">{@render menu()}</span>{/if}
       </div>
     </div>
   </GeodeBand>
@@ -197,6 +201,12 @@
     display: flex;
     gap: 8px;
     align-items: center;
+  }
+
+  .menu :global(button.icon) {
+    background: var(--surface-2);
+    color: var(--text);
+    padding: 5px 10px;
   }
 
   .columns {
