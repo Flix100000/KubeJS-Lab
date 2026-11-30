@@ -654,17 +654,20 @@
 
   async function cancelPageForm() {
     const created = formMode.created;
-    const back = formMode.from;
-    location.hash = back;
+    location.hash = formMode.from;
     endPageTask();
-    if (created && openFiles.get(created)?.model.getValue().trim() === '' && !dirty.has(created)) {
-      try {
-        closeFile(created);
-        await deleteEntry(created);
-        await refreshFiles();
-      } catch {
-        // It stays as an empty file; nothing is lost.
-      }
+    await removeIfStillEmpty(created);
+  }
+
+  /** A file made only for a form page that was left without saving: it goes again while still empty. */
+  async function removeIfStillEmpty(created: string | null) {
+    if (!created || openFiles.get(created)?.model.getValue().trim() !== '' || dirty.has(created)) return;
+    try {
+      closeFile(created);
+      await deleteEntry(created);
+      await refreshFiles();
+    } catch {
+      // It stays as an empty file; nothing is lost.
     }
   }
 
@@ -683,9 +686,11 @@
       return;
     }
     const target = location.hash;
+    const created = formMode.created;
     if (!formMode.touched) {
       endPageTask();
       closeOpenForms();
+      void removeIfStillEmpty(created);
       return;
     }
     leaving = true;
@@ -695,6 +700,7 @@
       if (answer === null) return;
       endPageTask();
       closeOpenForms();
+      void removeIfStillEmpty(created);
       location.hash = target;
     });
   });

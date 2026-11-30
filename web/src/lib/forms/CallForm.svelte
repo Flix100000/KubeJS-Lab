@@ -190,7 +190,7 @@
 
   {#snippet footer()}
     <button type="button" class="secondary" onclick={cancel}>{t('dialog.cancel')}</button>
-    <button type="button" onclick={apply} disabled={written.missing || applying}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
+    <button type="button" onclick={apply} disabled={written.missing || applying}>{formMode.current === 'page' ? t('form.save') : editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
   {/snippet}
 </FormShell>
 

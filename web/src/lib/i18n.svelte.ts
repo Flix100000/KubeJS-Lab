@@ -2567,6 +2567,7 @@ const en = {
   'form.leave.message': 'What you entered is not saved and will be lost.',
   'form.leave.confirm': 'Leave',
   'nav.unknownTask': 'There is no task "{task}". Pick one from the list.',
+  'form.save': 'Save',
 };
 
 export type Key = keyof typeof en;
@@ -5138,6 +5139,7 @@ const de: Record<Key, string> = {
   'form.leave.message': 'Was du eingegeben hast, ist nicht gespeichert und geht verloren.',
   'form.leave.confirm': 'Verlassen',
   'nav.unknownTask': 'Die Aufgabe „{task}“ gibt es nicht. Wähl eine aus der Liste.',
+  'form.save': 'Speichern',
 };
 
 const LANG_KEY = 'kjslab.lang';

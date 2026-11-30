@@ -105,8 +105,11 @@
   <span class="label">{label(key)} <HelpButton entry={helpFor([help])} /></span>
 {/snippet}
 
+<!-- Escape closes it even before anything inside has the focus. -->
+<svelte:window onkeydown={(e) => e.key === 'Escape' && !recording && onclose()} />
+
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="backdrop" onmousedown={onclose} onkeydown={(e) => e.key === 'Escape' && !recording && onclose()}>
+<div class="backdrop" onmousedown={onclose}>
   <div class="dialog" role="dialog" aria-modal="true" aria-label={t('settings.title')} tabindex="-1" onmousedown={(e) => e.stopPropagation()}>
     <header>
       <h2>{t('settings.title')}</h2>

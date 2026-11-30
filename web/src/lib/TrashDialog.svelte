@@ -25,8 +25,11 @@
   });
 </script>
 
+<!-- Escape closes it even before anything inside has the focus. -->
+<svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
+
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="backdrop" onmousedown={onclose} onkeydown={(event) => event.key === 'Escape' && onclose()}>
+<div class="backdrop" onmousedown={onclose}>
   <div
     class="dialog"
     role="dialog"
