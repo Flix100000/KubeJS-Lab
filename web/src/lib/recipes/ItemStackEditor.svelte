@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FormShell from '../ui/FormShell.svelte';
   // The data of one item stack: enchantments, name, lore, attributes … written as the component
   // list after its id (`minecraft:diamond_sword[enchantments=...]`). Components the form does not
   // know stay as written.
@@ -80,17 +81,11 @@
   </span>
 {/snippet}
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="backdrop" onmousedown={oncancel} onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), oncancel())}>
-  <div class="dialog" role="dialog" aria-modal="true" aria-label={t('item.title')} tabindex="-1" onmousedown={(e) => e.stopPropagation()}>
-    <header>
-      <h2>{t('item.title')}</h2>
-      <code>{id || '?'}</code>
-      <HelpToggle />
-    </header>
+<!-- Always a window: it opens from a field inside another form. -->
+<FormShell mode="overlay" icon={id || undefined} title={t('item.title')} text={id || '?'} onclose={oncancel}>
+    <div class="form-tools"><HelpToggle /></div>
 
     {#if model}
-      <div class="body">
         <div class="fields">
           <div class="field top">
             <span class="label">{t('item.enchantments')} <HelpButton entry={h('enchantments')} /></span>
@@ -190,66 +185,24 @@
             </div>
           {/if}
         </div>
-
-        <div class="side">
-          <TextPreview lines={preview} />
-        </div>
-      </div>
     {:else}
       <p class="warn">{t('item.unreadable')}</p>
       <textarea bind:value={rawText} rows="4" spellcheck="false"></textarea>
     {/if}
 
-    <pre class="code">{id}{written}</pre>
-    <div class="buttons">
-      <button type="button" class="quiet" onclick={oncancel}>{t('dialog.cancel')}</button>
-      <button type="button" onclick={() => onsave(written)}>{t('recipe.form.apply')}</button>
-    </div>
-  </div>
-</div>
+
+  {#snippet side()}
+    {#if model}<TextPreview lines={preview} />{/if}
+    <pre class="preview">{id}{written}</pre>
+  {/snippet}
+
+  {#snippet footer()}
+    <button type="button" class="secondary" onclick={oncancel}>{t('dialog.cancel')}</button>
+    <button type="button" onclick={() => onsave(written)}>{t('recipe.form.apply')}</button>
+  {/snippet}
+</FormShell>
 
 <style>
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(8, 6, 12, 0.62);
-    display: grid;
-    place-items: start center;
-    padding-top: 5vh;
-    z-index: 30;
-  }
-  .dialog {
-    width: min(820px, calc(100vw - 24px));
-    max-height: 88vh;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    background: var(--bar);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 14px;
-    box-shadow:
-      0 -3px 0 var(--brand-strong),
-      var(--shadow-pop);
-  }
-  header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  h2 {
-    margin: 0;
-    font-size: 15px;
-  }
-  header code {
-    color: var(--brand);
-  }
-  .body {
-    display: flex;
-    gap: 12px;
-    min-height: 0;
-    overflow: auto;
-  }
   .fields {
     flex: 1;
     display: flex;
@@ -257,57 +210,10 @@
     gap: 10px;
     min-width: 0;
   }
-  .side {
-    flex: none;
-  }
-  .field {
-    display: grid;
-    grid-template-columns: 130px 1fr;
-    align-items: center;
-    gap: 4px 8px;
-  }
-  .field.top {
-    align-items: start;
-  }
-  .label {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-weight: 600;
-    font-size: 13px;
-  }
-  .row {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    flex-wrap: wrap;
-    min-width: 0;
-  }
-  .column {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-  }
-  .grow {
-    flex: 1;
-    min-width: 100px;
-  }
   /* Id fields keep room for a whole id next to the other inputs. */
   .row > :global(.id) {
     flex: 1 1 200px;
     min-width: 160px;
-  }
-  input,
-  select,
-  textarea {
-    font: inherit;
-    color: var(--text);
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 3px 6px;
-    min-width: 0;
   }
   .small-num {
     width: 70px;
@@ -315,44 +221,16 @@
   .check {
     display: flex;
     align-items: center;
-    gap: 3px;
-    font-size: 12px;
-  }
-  .muted {
+    gap: 5px;
+    font-size: 12.5px;
     color: var(--text-muted);
-    font-size: 12px;
   }
-  .small {
-    padding: 0 6px;
-  }
-  .add {
-    align-self: flex-start;
-  }
-  .other,
-  .code {
+  .other {
     margin: 0;
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 12px;
     white-space: pre-wrap;
     word-break: break-all;
     color: var(--text-muted);
-  }
-  .code {
-    padding: 6px 8px;
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    max-height: 90px;
-    overflow: auto;
-  }
-  .warn {
-    margin: 0;
-    color: var(--error);
-    font-size: 12px;
-  }
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
   }
 </style>
