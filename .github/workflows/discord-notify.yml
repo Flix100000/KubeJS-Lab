@@ -1,0 +1,95 @@
+name: Discord Notify
+
+# Reusable workflow: builds and sends the release embed to Discord.
+# Called by publish.yml (automatic, gated on a successful publish) and by
+# discord-release.yml (manual test / re-post of an existing release).
+# Does nothing while the DISCORD_WEBHOOK secret is not set.
+on:
+  workflow_call:
+    inputs:
+      release_name:
+        required: true
+        type: string
+      release_body:
+        required: true
+        type: string
+      release_url:
+        required: true
+        type: string
+      published_at:
+        required: true
+        type: string
+      ref:
+        description: 'Branch/ref the Minecraft version is read from'
+        required: true
+        type: string
+    secrets:
+      webhook:
+        required: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post release to Discord
+        env:
+          WEBHOOK: ${{ secrets.webhook }}
+          RELEASE_NAME: ${{ inputs.release_name }}
+          RELEASE_BODY: ${{ inputs.release_body }}
+          RELEASE_URL: ${{ inputs.release_url }}
+          PUBLISHED_AT: ${{ inputs.published_at }}
+          REF: ${{ inputs.ref }}
+          REPO: ${{ github.repository }}
+          # Optional repository variable: the Discord role that gets pinged for a release.
+          ROLE_ID: ${{ vars.DISCORD_ROLE_ID }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$WEBHOOK" ]; then
+            echo "::notice::DISCORD_WEBHOOK is not set, skipping the Discord post."
+            exit 0
+          fi
+
+          RELEASE_NAME="${RELEASE_NAME:-New release}"
+          RELEASE_BODY="${RELEASE_BODY:-No changelog provided.}"
+          # Discord embed description caps at 4096 characters
+          RELEASE_BODY=$(printf '%s' "$RELEASE_BODY" | head -c 4000)
+
+          # The Minecraft version comes from gradle.properties at the release ref.
+          MC=$(curl -sSf "https://raw.githubusercontent.com/$REPO/$REF/gradle.properties" 2>/dev/null \
+            | grep -E '^minecraft_version=' | cut -d= -f2 | tr -d '\r' || true)
+          MC="${MC:-—}"
+
+          ROLES=$(printf '%s\n' "${ROLE_ID:-}" | jq -R . | jq -sc 'map(select(. != ""))')
+          MENTIONS=$(jq -r 'map("<@&" + . + ">") | join(" ")' <<< "$ROLES")
+
+          payload=$(jq -n \
+            --arg content "$MENTIONS"$'\n🧪 **A new version of KubeJS Lab is available!**' \
+            --arg title "🧪 $RELEASE_NAME" \
+            --arg url "$RELEASE_URL" \
+            --arg desc "$RELEASE_BODY" \
+            --arg mc "$MC" \
+            --arg footer "KubeJS Lab • NeoForge $MC" \
+            --arg ts "$PUBLISHED_AT" \
+            --argjson roles "$ROLES" \
+            '{
+              username: "KubeJS Lab",
+              content: $content,
+              allowed_mentions: { parse: [], roles: $roles },
+              embeds: [{
+                author: { name: "KubeJS Lab" },
+                title: $title,
+                url: $url,
+                description: $desc,
+                color: 5793266,
+                fields: [
+                  { name: "🧩 Loader", value: "NeoForge", inline: true },
+                  { name: "🎯 Minecraft", value: $mc, inline: true },
+                  { name: "📥 Download", value: ("[GitHub](" + $url + ")"), inline: false }
+                ],
+                footer: { text: $footer },
+                timestamp: $ts
+              }]
+            }')
+
+          curl -sSf -H "Content-Type: application/json" -d "$payload" "$WEBHOOK"

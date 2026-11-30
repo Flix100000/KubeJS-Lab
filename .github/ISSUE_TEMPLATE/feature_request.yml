@@ -1,0 +1,79 @@
+name: Feature Request / Idea
+description: Suggest a new feature or improvement for KubeJS Lab
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Before you submit
+        > Please take a moment to check the following before opening a feature request:
+        - Search [existing issues](https://github.com/Flix100000/KubeJS-Lab/issues) to see if this has already been suggested.
+        - KubeJS Lab is meant for people who don't know JavaScript. Ideas that make something doable **without writing code** are the most welcome.
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Pre-flight Checklist
+      description: Please confirm all of the following before submitting.
+      options:
+        - label: I have searched existing issues and this feature has not been requested before.
+          required: true
+        - label: This is a feature request, not a bug report or support question.
+          required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Feature Description
+      description: What should KubeJS Lab do that it currently does not?
+      placeholder: "It would be useful to have a form for custom fluids, with a colour picker for the fluid colour."
+    validations:
+      required: true
+
+  - type: textarea
+    id: usecase
+    attributes:
+      label: Use Case
+      description: What are you trying to build in your modpack? Why is it valuable?
+      placeholder: "I want to add a few custom fluids to my pack without learning the fluid builder methods."
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Do you currently write this by hand, or is there no way to do it at all?
+    validations:
+      required: false
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Scope
+      description: Which area of KubeJS Lab does this feature affect?
+      options:
+        - Files / history / trash
+        - Code editor
+        - Visual / block editor
+        - Recipes
+        - Loot tables
+        - Other forms (items, blocks, tags, events, …)
+        - Data files (biomes, enchantments, advancements, …)
+        - Wiki / item and class browser
+        - KubeJS addon support
+        - Permissions / server / web port
+        - Look and feel
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: example
+    attributes:
+      label: Example
+      description: If applicable, the KubeJS script the feature should produce, or a sketch of how it could look.
+      render: javascript
+    validations:
+      required: false

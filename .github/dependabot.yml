@@ -1,0 +1,21 @@
+# Monthly and grouped, so updates arrive as a few pull requests instead of a steady trickle.
+# Gradle (NeoForge, KubeJS, Rhino) is left out on purpose: those versions must match each
+# other and the Minecraft version, and are bumped by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      web-minor:
+        update-types: [minor, patch]
