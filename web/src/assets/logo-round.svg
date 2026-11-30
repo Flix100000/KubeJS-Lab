@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<defs>
+  <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#52267b"/><stop offset="1" stop-color="#0d0515"/></linearGradient>
+  <mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><g transform="translate(32 32) scale(.84) translate(-32 -31)"><g fill="#fff"><path d="M25 9H39V13H37V25L51 47Q55 54 48 54H16Q9 54 13 47L27 25V13H25Z"/></g><g fill="#000"><path d="M27 13H37" stroke="#000" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"/>
+  <path d="M28 37Q25.5 37 25.5 39.5V41.8Q25.5 44 23.5 44Q25.5 44 25.5 46.2V48.5Q25.5 51 28 51 M36 37Q38.5 37 38.5 39.5V41.8Q38.5 44 40.5 44Q38.5 44 38.5 46.2V48.5Q38.5 51 36 51" stroke="#000" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2"/>
+  <circle cx="32" cy="29.5" r="1.5"/><circle cx="32" cy="19.5" r="1.1"/></g></g></mask>
+</defs>
+<circle cx="32" cy="32" r="32" fill="url(#g)"/><circle cx="32" cy="32" r="30.6" fill="none" stroke="#d69bfe" stroke-width="1.4" stroke-opacity=".55"/>
+<rect width="64" height="64" fill="#d69bfe" mask="url(#m)"/>
+</svg>

@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte';
   import { t } from '../i18n.svelte';
   import GeodeBand from '../ui/GeodeBand.svelte';
+  import Logo from '../ui/Logo.svelte';
 
   export interface Crumb {
     label: string;
@@ -34,6 +35,7 @@
       </button>
     </span>
     <a class="home" href="#/start" title={t('nav.mainMenu')}>
+      <Logo size={20} />
       <span class="name pixel">KubeJS <b>Lab</b></span>
       <span class="sep">·</span>
       <span class="menu-word">{t('nav.mainMenu')}</span>

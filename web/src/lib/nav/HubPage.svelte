@@ -5,6 +5,8 @@
   import { settings } from '../settings.svelte';
   import type { Meta } from '../wiki/data';
   import GeodeBand from '../ui/GeodeBand.svelte';
+  import Logo from '../ui/Logo.svelte';
+  import Pictogram from '../ui/Pictogram.svelte';
   import MenuRow from '../ui/MenuRow.svelte';
   import { recent, type RecentEntry } from './recent.svelte';
   import { pageText, pageTitle, START_GROUPS, taskTitle, type StartTask } from './tasks';
@@ -69,6 +71,7 @@
 <div class="hub">
   <GeodeBand variant="hub">
     <div class="pack">
+      <Logo size={64} alive />
       <div>
         {#if settings.packName.trim()}<div class="kicker pixel">KubeJS <b>Lab</b></div>{/if}
         <h1 class="pixel">{title}</h1>
@@ -138,7 +141,7 @@
           {#each recent.list as entry (`${entry.kind}:${entry.path}:${entry.task ?? ''}`)}
             {@const task = entry.task ? allTasks.find((x) => x.id === entry.task?.split(":")[0]) : undefined}
             <button type="button" class="line" onclick={() => onopenrecent(entry)}>
-              {#if task}<img class="px" src={itemIcon(task.icon)} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />{:else}<span class="file-icon"></span>{/if}
+              {#if task}<img class="px" src={itemIcon(task.icon)} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />{:else}<span class="file-icon"><Pictogram kind="code" size={20} /></span>{/if}
               <span class="what">{task ? `${taskTitle(task.id)} · ${fileName(entry.path)}` : entry.path}</span>
               <em>{entry.kind === 'form' ? t('hub.continue.form') : t('hub.continue.file')}</em>
             </button>
@@ -380,8 +383,8 @@
   }
 
   .file-icon {
-    background: var(--surface-2);
-    clip-path: polygon(0 0, 70% 0, 100% 30%, 100% 100%, 0 100%);
+    display: grid;
+    place-items: center;
   }
 
   .what {
