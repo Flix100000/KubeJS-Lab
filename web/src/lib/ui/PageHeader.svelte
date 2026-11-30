@@ -15,7 +15,7 @@
 </script>
 
 <header class="page-header">
-  {#if icon}<img class="px icon" src={itemIcon(icon)} alt="" />{/if}
+  {#if icon}<img class="px icon" src={itemIcon(icon)} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />{/if}
   <div class="words">
     <h1 class="pixel">{title}</h1>
     <p>{text}</p>

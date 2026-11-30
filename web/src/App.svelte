@@ -53,6 +53,11 @@
   import PackPage from './lib/pack/PackPage.svelte';
   import type { PackCard } from './lib/pack/scan';
   import StartPage from './lib/start/StartPage.svelte';
+  import TopBar, { type Crumb } from './lib/nav/TopBar.svelte';
+  import AppMenu from './lib/nav/AppMenu.svelte';
+  import TaskSearch from './lib/nav/TaskSearch.svelte';
+  import { pageTitle, taskTitle } from './lib/nav/tasks';
+  import { remember } from './lib/nav/recent.svelte';
   import ObjectsPage from './lib/objects/ObjectsPage.svelte';
   import TagBrowser from './lib/tags/TagBrowser.svelte';
   import SettingsDialog from './lib/SettingsDialog.svelte';
@@ -452,8 +457,6 @@
     placeCode(model, replace, line, indent, code);
   }
 
-  /** The header's ⋯ menu on narrow windows. */
-  let moreOpen = $state(false);
   /** A picture from the file tree in the texture editor. */
   let textureEdit = $state<TextureRequest | null>(null);
   let settingsOpen = $state(false);
@@ -544,9 +547,61 @@
   const inTags = $derived(route.mode === 'tags' && wikiAllowed);
   const inObjects = $derived(route.mode === 'objects' && wikiAllowed);
   const inStart = $derived(route.mode === 'start');
+  const inBuild = $derived(route.mode === 'build');
   const inPack = $derived(route.mode === 'pack');
   /** The editor's own views are hidden (but kept) while the wiki or the recipe browser is open. */
-  const away = $derived(inStart || inPack || inWiki || inRecipes || inTags || inObjects);
+  const away = $derived(inStart || inBuild || inPack || inWiki || inRecipes || inTags || inObjects);
+
+  let searchOpen = $state(false);
+  /** The reload as the strip on top shows it; ok/error stay for a moment, then fade back. */
+  let reloadProgress = $state<'idle' | 'running' | 'ok' | 'error'>('idle');
+  let progressTimer: ReturnType<typeof setTimeout> | undefined;
+  function showReloadResult(result: 'ok' | 'error') {
+    reloadProgress = result;
+    clearTimeout(progressTimer);
+    progressTimer = setTimeout(() => (reloadProgress = 'idle'), 1400);
+  }
+
+  /** Where the player is, for the top bar: the main menu, then the area, then what is open in it. */
+  const crumbs = $derived.by((): Crumb[] => {
+    if (inBuild) return route.id ? [{ label: pageTitle('build'), href: '#/build' }, { label: taskTitle(route.id.split(':')[0]) }] : [{ label: pageTitle('build') }];
+    if (inPack) return [{ label: pageTitle('pack') }];
+    if (inRecipes) return [{ label: pageTitle('recipes') }];
+    if (inTags) return [{ label: pageTitle('tags') }];
+    if (inObjects) return [{ label: pageTitle('objects') }];
+    if (inWiki) return [{ label: pageTitle('wiki'), href: '#/wiki' }];
+    const file = current ? `${current}${dirty.has(current) ? ` (${t('status.unsaved')})` : ''}${readOnly ? ` (${t('status.readOnly')})` : ''}` : null;
+    return file ? [{ label: pageTitle('editor'), href: '#/' }, { label: file }] : [{ label: pageTitle('editor') }];
+  });
+
+  // Files worked on in the code editor go to "Continue" on the main menu, with the cursor line.
+  $effect(() => {
+    if (away || !current) return;
+    const path = current;
+    remember({ kind: 'file', path, line: editor?.getPosition()?.lineNumber });
+    const sub = editor?.onDidChangeCursorPosition((e) => {
+      if (current === path) rememberLine(path, e.position.lineNumber);
+    });
+    return () => sub?.dispose();
+  });
+  let lineTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The cursor line, written a moment after it stops moving. */
+  function rememberLine(path: string, line: number) {
+    clearTimeout(lineTimer);
+    lineTimer = setTimeout(() => remember({ kind: 'file', path, line }), 800);
+  }
+
+  // Ctrl K opens the task search anywhere, except inside the code editor, where Monaco uses Ctrl K chords.
+  $effect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return;
+      if ((event.target as HTMLElement | null)?.closest?.('.monaco-editor')) return;
+      event.preventDefault();
+      searchOpen = true;
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
   /** Where the recipe browser writes removals by default. */
   // Default target files, from the settings.
   const REMOVALS = $derived(settings.removalsFile);
@@ -2126,9 +2181,12 @@
   async function reloadScripts() {
     if (reloading) return;
     reloading = true;
+    reloadProgress = 'running';
     status = { error: false, text: t('status.reloading') };
+    let failed = true;
     try {
       problems = await reload();
+      failed = false;
       // Recipes, tags and data may have changed: the browser and the pickers fetch them again.
       forgetReloadable();
       forgetChecks();
@@ -2144,6 +2202,7 @@
       showError(error);
     } finally {
       reloading = false;
+      showReloadResult(failed || errorCount > 0 ? 'error' : 'ok');
     }
   }
 
@@ -2277,67 +2336,50 @@
 </script>
 
 <div class="app">
-  <header>
-    <span class="brand">KubeJS Lab</span>
-    <span class="tabs" role="tablist">
-      <button role="tab" class="tab" aria-selected={inStart} class:active={inStart} onclick={openStart}>{t('tab.start')}</button>
-      <button role="tab" class="tab" aria-selected={inPack} class:active={inPack} onclick={openPack}>{t('tab.pack')}</button>
-      <button role="tab" class="tab" aria-selected={!away} class:active={!away} onclick={openEditor}>{t('tab.editor')}</button>
-      <button role="tab" class="tab" aria-selected={inWiki} class:active={inWiki} disabled={!wikiAllowed} onclick={() => openWiki()}>{t('tab.wiki')}</button>
-      <button role="tab" class="tab" aria-selected={inRecipes} class:active={inRecipes} disabled={!wikiAllowed} onclick={openRecipes}>{t('tab.recipes')}</button>
-      <button role="tab" class="tab" aria-selected={inTags} class:active={inTags} disabled={!wikiAllowed} onclick={openTags}>{t('tab.tags')}</button>
-      <button role="tab" class="tab" aria-selected={inObjects} class:active={inObjects} disabled={!wikiAllowed} onclick={openObjects}>{t('tab.objects')}</button>
-    </span>
-    <span class="path" class:hidden={away}>
-      {current ?? ''}
-      {#if current && dirty.has(current)}<span class="unsaved">({t('status.unsaved')})</span>{/if}
-      {#if readOnly}<span class="read-only">({t('status.readOnly')})</span>{/if}
-    </span>
-    {#if me}<span class="user" title={t('user.title', { name: me.name })}>{me.name}</span>{/if}
-    {#if !away}
-      <button class="quiet" class:active={showBlocks} onclick={toggleBlocks} disabled={!canShowBlocks(current) || readOnly} title={t('action.blocks.title')}>
-        {showBlocks ? t('action.code') : t('action.blocks')}
-      </button>
-      <button class="quiet" onclick={formAtCursor} disabled={formKind === null || showBlocks} title={t('action.form.title')}>{t('action.form')}</button>
-      <button class="quiet" onclick={openPicker} disabled={!current || readOnly} title="Ctrl+Alt+I">{t('action.insertId')}</button>
-      <button onclick={save} disabled={!current || busy || readOnly || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
-    {/if}
-    {#if !away && reloadable(current)}
-      <button onclick={saveAndReload} disabled={reloading || busy} title={settings.keySaveReload}>{t('action.saveReload')}</button>
-    {/if}
-    <button onclick={reloadScripts} disabled={reloading || !me?.reload}>{reloading ? t('action.reloading') : t('action.reload')}</button>
-    <button
-      class="quiet"
-      class:has-errors={panelErrors > 0}
-      class:active={problemsOpen}
-      onclick={() => (problemsOpen = !problemsOpen)}
-    >
-      {t('action.problems', { count: String(panelProblems.length) })}
-    </button>
-    {#snippet secondary(inMenu: boolean)}
-      {#if !away}
-        <button class:active={historyOpen} onclick={() => ((historyOpen = !historyOpen), (moreOpen = false))} disabled={!current}>{t('action.history')}</button>
-      {/if}
-      <button class="quiet" class:active={consoleOpen} onclick={() => ((consoleOpen = !consoleOpen), (moreOpen = false))} title={t('console.title')}>{t('console.button')}</button>
-      <button class="quiet" onclick={() => (toggleLang(), (moreOpen = false))}>{t('lang.switch')}</button>
-      <button class="quiet" onclick={() => ((settingsOpen = true), (moreOpen = false))} title={t('settings.title')} aria-label={t('settings.title')}>{inMenu ? `⚙ ${t('settings.title')}` : '⚙'}</button>
-    {/snippet}
-    <!-- Wide windows show these in the row; narrow ones fold them into the ⋯ menu. -->
-    <span class="secondary">{@render secondary(false)}</span>
-    <span class="more-wrap">
-      <button class="quiet" class:active={moreOpen} onclick={() => (moreOpen = !moreOpen)} aria-expanded={moreOpen} aria-haspopup="menu" title={t('header.more')} aria-label={t('header.more')}>⋯</button>
-      {#if moreOpen}
-        <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-        <div class="more-backdrop" onclick={() => (moreOpen = false)}></div>
-        <div class="more-menu" role="menu">
-          {#if me}<span class="more-user">{me.name}</span>{/if}
-          {@render secondary(true)}
-        </div>
-      {/if}
-    </span>
-  </header>
+  {#if !inStart}
+    <TopBar crumbs={crumbs} progress={reloadProgress} onsearch={() => (searchOpen = true)}>
+      {#snippet actions()}
+        {#if !away}
+          <button class="quiet fold" class:active={showBlocks} onclick={toggleBlocks} disabled={!canShowBlocks(current) || readOnly} title={t('action.blocks.title')}>
+            {showBlocks ? t('action.code') : t('action.blocks')}
+          </button>
+          <button class="quiet fold" onclick={formAtCursor} disabled={formKind === null || showBlocks} title={t('action.form.title')}>{t('action.form')}</button>
+          <button class="quiet fold" onclick={openPicker} disabled={!current || readOnly} title="Ctrl+Alt+I">{t('action.insertId')}</button>
+          <button class="quiet fold" class:active={historyOpen} onclick={() => (historyOpen = !historyOpen)} disabled={!current}>{t('action.history')}</button>
+          <button class="secondary" onclick={save} disabled={!current || busy || readOnly || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
+          {#if reloadable(current)}
+            <button onclick={saveAndReload} disabled={reloading || busy} title={settings.keySaveReload}>{t('action.saveReload')}</button>
+          {/if}
+        {/if}
+        {#if away || !reloadable(current)}
+          <button onclick={reloadScripts} disabled={reloading || !me?.reload}>{reloading ? t('action.reloading') : t('action.reload')}</button>
+        {/if}
+        <button class="quiet" class:has-errors={panelErrors > 0} class:active={problemsOpen} onclick={() => (problemsOpen = !problemsOpen)}>
+          {t('action.problems', { count: String(panelProblems.length) })}
+        </button>
+      {/snippet}
+      {#snippet menu()}
+        <AppMenu
+          user={me?.name ?? null}
+          {consoleOpen}
+          onconsole={() => (consoleOpen = !consoleOpen)}
+          onlang={toggleLang}
+          onsettings={() => (settingsOpen = true)}
+        >
+          {#snippet narrow(close)}
+            {#if !away}
+              <button class="quiet" class:active={showBlocks} onclick={() => (toggleBlocks(), close())} disabled={!canShowBlocks(current) || readOnly}>{showBlocks ? t('action.code') : t('action.blocks')}</button>
+              <button class="quiet" onclick={() => (close(), formAtCursor())} disabled={formKind === null || showBlocks}>{t('action.form')}</button>
+              <button class="quiet" onclick={() => (close(), openPicker())} disabled={!current || readOnly}>{t('action.insertId')}</button>
+              <button class="quiet" class:active={historyOpen} onclick={() => ((historyOpen = !historyOpen), close())} disabled={!current}>{t('action.history')}</button>
+            {/if}
+          {/snippet}
+        </AppMenu>
+      {/snippet}
+    </TopBar>
+  {/if}
 
-  {#if inStart}
+  {#if inStart || inBuild}
     <section class="wiki-area">
       <StartPage onstart={(id) => void startTask(id)} canWrite={(path) => canWrite(me, path)} />
     </section>
@@ -2590,6 +2632,9 @@
     }}
   />
 {/if}
+{#if searchOpen}
+  <TaskSearch onclose={() => (searchOpen = false)} onstart={(id) => void startTask(id)} canWrite={(path) => canWrite(me, path)} {wikiAllowed} />
+{/if}
 {#if trashOpen}
   <TrashDialog onrestore={restoreTrashEntry} onclose={() => (trashOpen = false)} onerror={showError} />
 {/if}
@@ -2612,107 +2657,14 @@
       'footer footer';
     height: 100vh;
   }
-  header {
-    grid-area: header;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 8px;
-    padding: 8px 12px;
-    background: var(--panel);
-    border-bottom: 1px solid var(--border);
+  .has-errors {
+    color: var(--error) !important;
   }
-  .brand {
-    font-weight: 600;
-    margin-right: 12px;
-    white-space: nowrap;
-  }
-  /* Labels stay on one line; what does not fit goes into the ⋯ menu below 1400 px. */
-  header button {
-    white-space: nowrap;
-    flex: none;
-  }
-  .secondary {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-  .more-wrap {
-    display: none;
-    position: relative;
-    /* Always at the right end of its row, so the menu opens inside the window. */
-    margin-left: auto;
-  }
-  .more-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 19;
-  }
-  .more-menu {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 6px);
-    z-index: 20;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 4px;
-    min-width: 180px;
-    padding: 8px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-  }
-  .more-menu button {
-    text-align: left;
-  }
-  .more-user {
-    color: var(--muted);
-    font-size: 12px;
-    padding: 0 4px 4px;
-    border-bottom: 1px solid var(--border);
-  }
-  @media (max-width: 1400px) {
-    .secondary,
-    .user {
+  /* Editor tools fold into the ⋯ menu on narrow windows (AppMenu shows them there). */
+  @media (max-width: 1250px) {
+    .fold {
       display: none;
     }
-    .more-wrap {
-      display: inline-block;
-    }
-  }
-  .path {
-    flex: 1;
-    color: var(--muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  header button.has-errors {
-    color: var(--error);
-  }
-  header button.active {
-    background: #1177bb;
-    outline: 1px solid var(--accent);
-  }
-  .tabs {
-    display: flex;
-    gap: 2px;
-    margin-right: 8px;
-  }
-  .tab {
-    background: none;
-    color: var(--muted);
-    border-radius: 4px;
-  }
-  .tab:hover:not(:disabled) {
-    background: var(--hover);
-    color: var(--text);
-  }
-  .tab.active {
-    background: var(--selected);
-    color: var(--text);
   }
   .wiki-area {
     grid-area: 2 / 1 / 3 / 3;
@@ -2722,18 +2674,6 @@
   /* Kept in the page while the wiki is open, so open files and their undo history stay. */
   .hidden {
     display: none !important;
-  }
-  .read-only {
-    margin-left: 6px;
-  }
-  .user {
-    color: var(--muted);
-    font-size: 12px;
-    white-space: nowrap;
-  }
-  .unsaved {
-    margin-left: 6px;
-    color: var(--accent);
   }
   aside {
     grid-area: aside;

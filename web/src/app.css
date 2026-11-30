@@ -77,6 +77,14 @@
   --dur-slow: 250ms;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
+  /* Old names, still read by components not yet moved to the tokens above. Removed once none are left. */
+  --panel: var(--bar);
+  --border: var(--line);
+  --muted: var(--text-muted);
+  --hover: var(--surface-2);
+  --selected: var(--brand-tint);
+  --accent: var(--brand);
+
   --radius: 2px;
   --focus: 0 0 0 2px var(--brand);
   --shadow-pop: 0 10px 30px rgba(0, 0, 0, 0.45);
@@ -130,7 +138,6 @@ button {
   border-radius: var(--radius);
   padding: 5px 13px 7px;
   cursor: pointer;
-  box-shadow: inset 0 -3px 0 var(--brand-deep), inset 0 1px 0 var(--brand-light);
   transition: background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
 }
 
@@ -138,9 +145,18 @@ button:hover:not(:disabled) {
   background: var(--brand-hover);
 }
 
-button:active:not(:disabled) {
+/* The Minecraft-like edge only on buttons that look like buttons: plain ones and the variants.
+ * Components with their own button classes (tree rows, tiles, tabs) draw themselves. */
+button:not([class]),
+button.primary {
+  box-shadow: inset 0 -3px 0 var(--brand-deep), inset 0 1px 0 var(--brand-light);
+}
+
+button:not([class]):active:not(:disabled),
+button.primary:active:not(:disabled),
+button.secondary:active:not(:disabled),
+button.danger:active:not(:disabled) {
   transform: translateY(1px);
-  box-shadow: inset 0 -1px 0 var(--brand-deep), inset 0 1px 0 var(--brand-light);
 }
 
 button:disabled {

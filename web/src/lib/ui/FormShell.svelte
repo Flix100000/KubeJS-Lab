@@ -24,7 +24,7 @@
 
 {#snippet head()}
   <div class="head">
-    {#if icon}<img class="px icon" src={itemIcon(icon)} alt="" />{/if}
+    {#if icon}<img class="px icon" src={itemIcon(icon)} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />{/if}
     <div class="words">
       <h2 class="pixel">{title}</h2>
       {#if text}<p>{text}</p>{/if}

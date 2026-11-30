@@ -24,7 +24,7 @@
 </script>
 
 {#snippet body()}
-  {#if icon}<img class="px icon" src={itemIcon(icon)} alt="" />{/if}
+  {#if icon}<img class="px icon" src={itemIcon(icon)} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />{/if}
   <span class="words">
     <span class="title">{title}</span>
     {#if text}<span class="text">{text}</span>{/if}
