@@ -342,8 +342,11 @@ After the redesign changed the look, everything gets a second pass for feel and 
 - [x] **14.10 Finish** – styled dropdowns (open list too, where the browser allows), Geode
       checkboxes, thin scrollbars, sliding status messages, counting numbers, a shard burst on
       save; centred form pages and main menu.
-- [ ] **14.7 Details** – help toggle placement, small "×" remove buttons as icon buttons,
-      focus rings, keyboard flow through forms, German texts that wrap. *Remove buttons done.*
+- [x] **14.7 Details** – help toggle beside the page title, square "×" remove buttons, clearer
+      focus (glow on fields, ring with offset elsewhere), Ctrl+Enter presses a form's main button and
+      form pages start in their first field, every page and all 26 forms checked for overflowing
+      German text at 1280 and 820 px (top bar shortened below 1000 px); entity pictures framed by
+      what was drawn, so large models like the ender dragon fit.
 
 ## Ideas, not planned yet
 
@@ -450,3 +453,4 @@ Kubeworks, ScriptBench. The mod id is `kjslab` since 2026-11-28 (was `kjseditor`
 | 2026-11-30 | 13 | Geode redesign on branch `redesign`: tokens and bundled fonts, UI kit, top bar with Ctrl K search, main menu hub, "Build new" page, forms as pages that save directly, all 22 forms on one form shell, Monaco/Blockly themes, wiki and browsers restyled, motion. Tested in the browser against the dedicated test server (direct web port); in-game client (`/kjslab`) not opened yet. |
 | 2026-11-30 | 14.1–14.4 | Polish program started: one shared form layout (`ui/forms.css`, 288 duplicated rules removed), item inputs as slot + field + search (block items, spawn eggs, `#`/`@` signs), picker with slots and a field hint, one list-row feel in panels and browsers, shared loading look, square remove buttons. Checked in the browser against the test server. Open: item stack editor, empty states, remaining details. |
 | 2026-11-30 | 14.5–14.10 | Item stack editor on the form shell; empty states; block models and 3D entity pictures rendered by the client (checked in the dev client: zombie, horse, fire, the entity picker), pictograms as fallback; resizable editor panels; top bar rework with back/forward; styled dropdowns and checkboxes; micro-animations; centred form pages and main menu. Fixed on the way: an effect loop in the Continue list, the main menu clipping its menu, a broken build. |
+| 2026-11-30 | 14.7, logo | Details of 14.7 done (focus, Ctrl+Enter, first-field focus, overflow checks, narrow top bar); entity pictures cut to their drawn pixels (checked in the dev client: ender dragon, zombie, ghast, item frame). Official logo used as favicon, in the top bar and floating on the main menu. |

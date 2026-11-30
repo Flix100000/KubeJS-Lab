@@ -51,6 +51,11 @@ final class IconRenderer implements EditorHttpServer.IconSource {
     private static final int SIZE = 64;
     /** Entities have more detail than an item; they get a bigger picture. */
     private static final int ENTITY_SIZE = 128;
+    /**
+     * Entities are drawn small into a canvas twice that size, then cut to what was really drawn:
+     * many models reach far past their hitbox (the ender dragon), so the hitbox alone frames badly.
+     */
+    private static final int ENTITY_CANVAS = ENTITY_SIZE * 2;
     private static final byte[] NONE = new byte[0];
 
     private final Map<String, CompletableFuture<byte[]>> cache = new ConcurrentHashMap<>();
@@ -164,12 +169,12 @@ final class IconRenderer implements EditorHttpServer.IconSource {
     }
 
     private byte[] renderItem(ItemStack stack) {
-        return draw(SIZE, graphics -> graphics.renderItem(stack, 0, 0));
+        return draw(SIZE, false, graphics -> graphics.renderItem(stack, 0, 0));
     }
 
     /** A block model in the same angle and size the inventory gives block items. */
     private byte[] renderBlock(BlockState state) {
-        return draw(SIZE, graphics -> {
+        return draw(SIZE, false, graphics -> {
             PoseStack pose = graphics.pose();
             pose.pushPose();
             pose.translate(8, 8, 150);
@@ -187,11 +192,11 @@ final class IconRenderer implements EditorHttpServer.IconSource {
 
     /** An entity seen from the front-left, a little from above, filling the picture. */
     private byte[] renderEntity(Entity entity) {
-        return draw(ENTITY_SIZE, graphics -> {
+        return draw(ENTITY_CANVAS, true, graphics -> {
             float height = Math.max(entity.getBbHeight(), 0.3f);
             float width = Math.max(entity.getBbWidth(), 0.3f);
-            // Fit the larger side into 13 of the 16 units, so there is a little air around it.
-            float scale = 13f / Math.max(height, width * 1.2f);
+            // Fit the hitbox into a third of the canvas: room for models larger than it; cut later.
+            float scale = 5.5f / Math.max(height, width * 1.2f);
             entity.setYRot(0);
             entity.setXRot(0);
             if (entity instanceof LivingEntity living) {
@@ -227,7 +232,7 @@ final class IconRenderer implements EditorHttpServer.IconSource {
      * Render thread. Draws into an off-screen buffer of {@code size} pixels whose coordinates are
      * one 16-unit GUI slot, and returns it as PNG; null if nothing was drawn.
      */
-    private byte[] draw(int size, Consumer<GuiGraphics> paint) {
+    private byte[] draw(int size, boolean crop, Consumer<GuiGraphics> paint) {
         Minecraft minecraft = Minecraft.getInstance();
         TextureTarget target = targets.computeIfAbsent(size, s -> new TextureTarget(s, s, true, Minecraft.ON_OSX));
         Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
@@ -253,7 +258,15 @@ final class IconRenderer implements EditorHttpServer.IconSource {
                 RenderSystem.bindTexture(target.getColorTextureId());
                 image.downloadTexture(0, false);
                 image.flipY();
-                return isEmpty(image) ? null : image.asByteArray();
+                if (isEmpty(image)) {
+                    return null;
+                }
+                if (!crop) {
+                    return image.asByteArray();
+                }
+                try (NativeImage framed = frame(image, ENTITY_SIZE)) {
+                    return framed.asByteArray();
+                }
             } catch (IOException e) {
                 return null;
             }
@@ -263,6 +276,33 @@ final class IconRenderer implements EditorHttpServer.IconSource {
             RenderSystem.setProjectionMatrix(projection, sorting);
             minecraft.getMainRenderTarget().bindWrite(true);
         }
+    }
+
+    /**
+     * The drawn part of {@code image} as a square picture of {@code out} pixels: cut to the
+     * opaque pixels with a little air, centred, never stretched.
+     */
+    private static NativeImage frame(NativeImage image, int out) {
+        int minX = image.getWidth(), minY = image.getHeight(), maxX = -1, maxY = -1;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                if ((image.getPixelRGBA(x, y) >>> 24) > 8) {
+                    minX = Math.min(minX, x);
+                    maxX = Math.max(maxX, x);
+                    minY = Math.min(minY, y);
+                    maxY = Math.max(maxY, y);
+                }
+            }
+        }
+        int side = Math.max(maxX - minX, maxY - minY) + 1;
+        side = Math.min(image.getWidth(), Math.max(16, Math.round(side * 1.08f)));
+        int centreX = (minX + maxX) / 2;
+        int centreY = (minY + maxY) / 2;
+        int x = Math.max(0, Math.min(image.getWidth() - side, centreX - side / 2));
+        int y = Math.max(0, Math.min(image.getHeight() - side, centreY - side / 2));
+        NativeImage framed = new NativeImage(out, out, true);
+        image.resizeSubRectTo(x, y, side, side, framed);
+        return framed;
     }
 
     private static boolean isEmpty(NativeImage image) {
