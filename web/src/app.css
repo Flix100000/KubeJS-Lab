@@ -227,7 +227,9 @@ textarea {
   background: var(--bg-sunken);
   border: 2px solid var(--line);
   border-radius: var(--radius);
-  padding: 4px 8px;
+  padding: 6px 10px;
+  min-height: 34px;
+  box-sizing: border-box;
   transition:
     border-color var(--dur-fast) var(--ease),
     box-shadow var(--dur-fast) var(--ease);
@@ -278,6 +280,10 @@ option {
     transition: rotate var(--dur) var(--ease);
   }
 
+  select:disabled::picker-icon {
+    display: none;
+  }
+
   select:open::picker-icon {
     rotate: 180deg;
     color: var(--brand);
@@ -324,6 +330,22 @@ option {
   option:disabled {
     color: var(--text-faint);
   }
+}
+
+/* Locked fields say so: dimmer, no arrow, a "not allowed" pointer. */
+input:not([type='checkbox']):not([type='radio']):disabled,
+select:disabled,
+textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background-image: none;
+  border-style: dashed;
+}
+
+input:not([type='checkbox']):not([type='radio']):disabled:hover,
+select:disabled:hover,
+textarea:disabled:hover {
+  border-color: var(--line);
 }
 
 input::placeholder,

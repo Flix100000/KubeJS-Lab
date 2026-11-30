@@ -38,10 +38,10 @@
 /* A field: name on the left, the input on the right, its help under the input. */
 .form .field {
   display: grid;
-  grid-template-columns: minmax(130px, 190px) minmax(0, 1fr);
+  grid-template-columns: minmax(150px, 210px) minmax(0, 1fr);
   align-items: center;
-  gap: 6px 16px;
-  padding: 7px 0;
+  gap: 8px 20px;
+  padding: 10px 0;
 }
 
 .form .field.top {
@@ -49,7 +49,7 @@
 }
 
 .form .field.top > .label {
-  padding-top: 6px;
+  padding-top: 8px;
 }
 
 .form .field > :not(.label):not(:first-child) {
@@ -80,7 +80,7 @@
   flex-wrap: wrap;
   gap: 4px 6px;
   font-weight: 600;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--text);
 }
 

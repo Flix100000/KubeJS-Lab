@@ -261,17 +261,24 @@
   {/if}
 {/snippet}
 
-<FormShell mode={formMode.current} icon="minecraft:emerald" title={editing ? t('builder.form.edit') : t('builder.form.title')} onclose={cancel}>
+<FormShell mode={formMode.current} icon="minecraft:emerald" title={editing ? t('builder.form.edit') : request.registry === 'item' ? t('start.task.item') : request.registry === 'block' ? t('start.task.block') : t('builder.form.title')} onclose={cancel}>
     <div class="form-tools">
         <HelpToggle />
     </div>
     <div class="head">
       <label>
         <span class="head-label">{t('builder.form.registry')} <HelpButton entry={helpFor(['help.builder.registry'])} /></span>
-        <select bind:value={registry} disabled={editing || request.registry !== null}>
-          {#each catalog.registries as r (r.registry)}<option value={registryName(r.registry)}>{registryName(r.registry)}</option>{/each}
-          {#if !catalog.registries.some((r) => registryName(r.registry) === registry)}<option value={registry}>{registry}</option>{/if}
-        </select>
+        {#if editing || request.registry !== null}
+          <span class="fixed" title={t('builder.form.registryFixed')} aria-label={`${registry} – ${t('builder.form.registryFixedShort')}`}>
+            {registry}
+            <svg class="lock" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="8" fill="currentColor" /><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2" /></svg>
+          </span>
+        {:else}
+          <select bind:value={registry}>
+            {#each catalog.registries as r (r.registry)}<option value={registryName(r.registry)}>{registryName(r.registry)}</option>{/each}
+            {#if !catalog.registries.some((r) => registryName(r.registry) === registry)}<option value={registry}>{registry}</option>{/if}
+          </select>
+        {/if}
       </label>
       <label>
         <span class="head-label">{t('builder.form.type')} <HelpButton entry={helpFor(['help.builder.type'])} /></span>
@@ -351,14 +358,15 @@
   .texture {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 6px 8px;
-    border: 1px solid var(--line);
+    gap: 14px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    background: var(--surface);
     border-radius: var(--radius);
   }
   .thumb {
-    width: 36px;
-    height: 36px;
+    width: 48px;
+    height: 48px;
     display: grid;
     place-items: center;
     flex: none;
@@ -377,7 +385,7 @@
     gap: 2px;
     flex: 1;
     min-width: 0;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-muted);
   }
   .texture-text code {
@@ -385,7 +393,7 @@
     word-break: break-all;
   }
   .small-text {
-    font-size: 11px;
+    font-size: 12.5px;
   }
   .group {
     border: 1px solid var(--line);
@@ -421,16 +429,51 @@
     padding-left: 2px;
   }
   .head {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(150px, 210px) minmax(160px, 220px) minmax(0, 1fr);
+    gap: 16px 20px;
+    margin: 4px 0 12px;
   }
   .head label {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    color: var(--text-muted);
-    font-size: 12px;
+    gap: 6px;
+    min-width: 0;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .head select,
+  .head input {
+    width: 100%;
+    font-weight: 400;
+  }
+  /* A registry the task set: shown as a sign, not as a dropdown that does nothing. */
+  .fixed {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 12px;
+    background: var(--brand-tint);
+    color: var(--text);
+    font: 500 14px var(--font-mono);
+    border-left: 3px solid var(--brand);
+  }
+  .fixed {
+    justify-content: space-between;
+    cursor: help;
+  }
+  .lock {
+    color: var(--text-faint);
+  }
+  @media (max-width: 800px) {
+    .head {
+      grid-template-columns: 1fr 1fr;
+    }
+    .head .grow {
+      grid-column: 1 / -1;
+    }
   }
   .grow input,
   .filter {

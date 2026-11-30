@@ -2573,6 +2573,8 @@ const en = {
   'nav.back': 'Back',
   'nav.forward': 'Forward',
   'nav.searchShort': 'Search or do …',
+  'builder.form.registryFixed': 'Set by the task you started (New item / New block). Other kinds of objects: start from the code editor.',
+  'builder.form.registryFixedShort': 'set by the task',
 };
 
 export type Key = keyof typeof en;
@@ -5150,6 +5152,8 @@ const de: Record<Key, string> = {
   'nav.back': 'Zurück',
   'nav.forward': 'Vor',
   'nav.searchShort': 'Suchen oder tun …',
+  'builder.form.registryFixed': 'Durch die gestartete Aufgabe festgelegt (Neues Item / Neuer Block). Andere Arten von Objekten: aus dem Code-Editor starten.',
+  'builder.form.registryFixedShort': 'durch die Aufgabe festgelegt',
 };
 
 const LANG_KEY = 'kjslab.lang';
