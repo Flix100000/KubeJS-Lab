@@ -6,6 +6,7 @@
     loadEvents,
     loadMeta,
     loadRecipes,
+    loadRecipeIds,
     loadRegistries,
     shortName,
     type BuilderRegistry,
@@ -40,6 +41,8 @@
   let namespaces = $state<RecipeNamespace[]>([]);
   let registries = $state<RegistryInfo[]>([]);
   let builders = $state<BuilderRegistry[]>([]);
+  /** Namespaces of recipe types the pack uses, so mods without KubeJS support show up too. */
+  let recipeMods = $state<string[]>([]);
   let failed = $state<string[]>([]);
 
   // Each part on its own: one that fails (e.g. no permission) leaves the others usable.
@@ -52,6 +55,7 @@
   take('recipes', loadRecipes(), (v) => (namespaces = v));
   take('registries', loadRegistries(), (v) => (registries = v));
   take('builders', loadBuilders(), (v) => (builders = v));
+  take('recipe ids', loadRecipeIds(), (list) => (recipeMods = [...new Set(list.map((r) => r.serializer?.split(':')[0]).filter((ns): ns is string => !!ns))]));
 
   interface Hit {
     label: string;
@@ -136,6 +140,7 @@
     const withContent = new Set<string>();
     for (const group of groups) if (group.mod) withContent.add(group.mod);
     for (const ns of namespaces) withContent.add(ns.name);
+    for (const ns of recipeMods) withContent.add(ns);
     for (const plugin of meta?.plugins ?? []) if (plugin.mod) withContent.add(plugin.mod);
     return (meta?.mods ?? []).filter((mod) => withContent.has(mod.id));
   });

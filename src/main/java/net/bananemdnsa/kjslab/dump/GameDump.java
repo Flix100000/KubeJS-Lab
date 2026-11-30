@@ -29,7 +29,8 @@ public final class GameDump {
     private GameDump() {
     }
 
-    public record ModEntry(String id, String name, String version) {
+    /** @param description the mod's own description from its mods.toml, on one line, or empty */
+    public record ModEntry(String id, String name, String version, String description) {
     }
 
     /** @param mod the mod the plugin ships in, or null if it could not be told */
@@ -63,7 +64,8 @@ public final class GameDump {
     public static Meta meta() {
         List<ModEntry> mods = new ArrayList<>();
         for (IModInfo mod : ModList.get().getMods()) {
-            mods.add(new ModEntry(mod.getModId(), mod.getDisplayName(), mod.getVersion().toString()));
+            String description = mod.getDescription() == null ? "" : mod.getDescription().strip().replaceAll("\\s+", " ");
+            mods.add(new ModEntry(mod.getModId(), mod.getDisplayName(), mod.getVersion().toString(), description));
         }
         mods.sort(Comparator.comparing(ModEntry::id));
 

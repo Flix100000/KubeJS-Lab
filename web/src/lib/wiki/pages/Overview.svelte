@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '../../i18n.svelte';
-  import type { BuilderRegistry, ClassIndex, EventGroup, Meta, RecipeNamespace, RecipeType } from '../data';
-  import { wikiHref } from '../route.svelte';
+  import { loadRecipeIds, type BuilderRegistry, type ClassIndex, type EventGroup, type Meta, type RecipeEntry, type RecipeNamespace, type RecipeType } from '../data';
+  import { recipesHref, wikiHref } from '../route.svelte';
 
   interface Props {
     kind: 'home' | 'addon';
@@ -52,6 +52,30 @@
   const empty = $derived(
     !parts.groups.length && !parts.bindings.length && !parts.ownRecipes.length && !parts.addedRecipes.length && !parts.builderTypes.length && !parts.plugins.length,
   );
+  let packRecipes = $state<RecipeEntry[]>([]);
+  $effect(() => {
+    if (kind === 'addon') loadRecipeIds().then((list) => (packRecipes = list)).catch(() => {});
+  });
+  const namespaceOf = (id: string) => (id.includes(':') ? id.split(':')[0] : 'minecraft');
+  /** Recipes in the pack whose type belongs to this mod. */
+  const modRecipes = $derived(packRecipes.filter((r) => r.serializer && namespaceOf(r.serializer) === id));
+  /** This mod's recipe types the pack uses but KubeJS has no fields for: still editable as JSON. */
+  const withoutSchema = $derived.by(() => {
+    const known = new Set(allTypes.map((tp) => tp.id));
+    const counts = new Map<string, number>();
+    for (const r of modRecipes) if (!known.has(r.serializer!)) counts.set(r.serializer!, (counts.get(r.serializer!) ?? 0) + 1);
+    return [...counts].sort(([a], [b]) => a.localeCompare(b));
+  });
+  const tiles = $derived(
+    [
+      { n: parts.groups.reduce((sum, g) => sum + g.events.length, 0), label: t('wiki.tile.events') },
+      { n: parts.ownRecipes.length + parts.addedRecipes.length, label: t('wiki.tile.recipeTypes') },
+      { n: parts.builderTypes.length, label: t('wiki.tile.objectTypes') },
+      { n: parts.bindings.length, label: t('wiki.tile.bindings') },
+      { n: modRecipes.length, label: t('wiki.tile.packRecipes') },
+    ].filter((tile) => tile.n > 0),
+  );
+
   /** Recipe types grouped by the mod whose namespace they are in. */
   const byNamespace = (types: RecipeType[]) => {
     const map = new Map<string, RecipeType[]>();
@@ -112,6 +136,26 @@
   {:else if mod}
     <h1>{mod.name} {#if parts.plugins.length && mod.id !== 'kubejs'}<span class="badge">{t('wiki.kubejsAddon')}</span>{/if}</h1>
     <p class="subtitle">{mod.id} · {mod.version}</p>
+    {#if mod.description}<p class="lead">{mod.description}</p>{/if}
+
+    {#if tiles.length}
+      <div class="tiles">
+        {#each tiles as tile (tile.label)}
+          <div class="tile"><span class="n">{tile.n}</span><span>{tile.label}</span></div>
+        {/each}
+      </div>
+    {/if}
+
+    {#if withoutSchema.length}
+      <div class="note">
+        <p>{t('wiki.noSchema', { count: String(withoutSchema.length) })}</p>
+        <ul class="columns">
+          {#each withoutSchema as [type, n] (type)}
+            <li><a href={recipesHref(type)}>{type}</a> <span class="muted">{n}</span></li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
 
     {#if parts.helpedBy.length}
       <p class="note">
@@ -180,7 +224,7 @@
       </ul>
     {/if}
 
-    {#if empty}
+    {#if empty && !withoutSchema.length}
       <p class="muted">{t('wiki.addonEmpty')}</p>
     {/if}
   {:else}
@@ -222,6 +266,34 @@
     padding: 6px 10px;
     border-left: 3px solid var(--accent);
     background: var(--panel);
+  }
+  .lead {
+    font-size: 14px;
+    margin: 6px 0 12px;
+  }
+  .tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 12px 0;
+  }
+  .tile {
+    display: flex;
+    flex-direction: column;
+    min-width: 110px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--panel);
+    font-size: 12px;
+  }
+  .tile .n {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .note p {
+    margin: 0 0 6px;
   }
   h3 {
     font-size: 13px;

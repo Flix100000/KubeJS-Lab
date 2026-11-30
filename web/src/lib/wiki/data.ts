@@ -9,7 +9,7 @@ export interface Meta {
   neoforge: string;
   kubejs: string;
   editor: string;
-  mods: { id: string; name: string; version: string }[];
+  mods: { id: string; name: string; version: string; description?: string }[];
   plugins: { className: string; mod?: string }[];
 }
 
