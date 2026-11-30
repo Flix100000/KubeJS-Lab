@@ -16,6 +16,7 @@
     type RegistryInfo,
     type ScriptType,
   } from './data';
+  import { eventDescription } from './examples';
   import { shown, toggle, visible } from './filter.svelte';
   import { route, wikiHref, type WikiKind } from './route.svelte';
   import ClassPages from './pages/ClassPages.svelte';
@@ -58,6 +59,8 @@
     kind: WikiKind;
     id: string;
     types?: ScriptType[];
+    /** What it is for, in words: searched too, after the names. */
+    text?: string;
   }
 
   /** Everything the search can find. Class members need their package loaded, so only class names. */
@@ -67,7 +70,14 @@
     for (const group of groups) {
       hits.push({ label: group.name, detail: t('wiki.kind.group'), kind: 'group', id: group.name });
       for (const event of group.events) {
-        hits.push({ label: `${group.name}.${event.name}`, detail: t('wiki.kind.event'), kind: 'event', id: `${group.name}.${event.name}`, types: event.scriptTypes });
+        hits.push({
+          label: `${group.name}.${event.name}`,
+          detail: t('wiki.kind.event'),
+          kind: 'event',
+          id: `${group.name}.${event.name}`,
+          types: event.scriptTypes,
+          text: eventDescription(group.name, event.name)?.toLowerCase(),
+        });
       }
     }
     for (const binding of classIndex?.bindings ?? []) {
@@ -86,6 +96,16 @@
   });
 
   let query = $state('');
+  /** The words of the query without common endings, so "Truhe öffnen" finds "öffnet eine Truhe". */
+  const stems = $derived(
+    query
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((word) => (word.length > 4 ? word.replace(/(en|e|n|s|ed|ing)$/, '') : word)),
+  );
+
   const results = $derived.by(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
@@ -94,7 +114,11 @@
       if (hit.types && !visible(hit.types)) continue;
       const label = hit.label.toLowerCase();
       const at = label.indexOf(q);
-      if (at < 0) continue;
+      if (at < 0) {
+        // Not in the name, but in what it does: after every name match.
+        if (hit.text && stems.every((stem) => hit.text!.includes(stem))) scored.push({ hit: { ...hit, detail: `${hit.detail} · ${t('wiki.searchByMeaning')}` }, score: 2500 + label.length });
+        continue;
+      }
       // Exact first, then names starting with it, then the rest; shorter names before longer.
       // Java classes come after script vocabulary: there are thousands, and most people look for events.
       const match = label === q ? 0 : at === 0 || label[at - 1] === '.' || label[at - 1] === ':' ? 1 : 2;

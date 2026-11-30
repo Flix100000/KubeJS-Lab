@@ -3,7 +3,7 @@
   import ClassMembers from '../ClassMembers.svelte';
   import CodeExample from '../CodeExample.svelte';
   import { loadClass, shortName, type ClassEntry, type EventGroup } from '../data';
-  import { eventExample, eventTargetExample, targetKind } from '../examples';
+  import { eventDescription, eventExample, eventTargetExample, targetKind } from '../examples';
   import { visible } from '../filter.svelte';
   import { wikiHref } from '../route.svelte';
   import TypeRef from '../TypeRef.svelte';
@@ -39,11 +39,12 @@
       {t('wiki.kind.group')}{#if group.mod} · <a href={wikiHref('addon', group.mod)}>{group.mod}</a>{/if}
     </p>
     <table>
-      <thead><tr><th>{t('wiki.event')}</th><th>{t('wiki.scripts')}</th><th>{t('wiki.target')}</th></tr></thead>
+      <thead><tr><th>{t('wiki.event')}</th><th>{t('wiki.whatItDoes')}</th><th>{t('wiki.scripts')}</th><th>{t('wiki.target')}</th></tr></thead>
       <tbody>
         {#each group.events.filter((e) => visible(e.scriptTypes)) as e (e.name)}
           <tr>
             <td><a href={wikiHref('event', `${group.name}.${e.name}`)}><code>{group.name}.{e.name}</code></a></td>
+            <td class="what">{eventDescription(group.name, e.name) ?? ''}</td>
             <td>{#each e.scriptTypes as type (type)}<span class="badge {type}">{type}</span>{/each}</td>
             <td class="muted">
               {#if e.target}{targetText(e.target)}{e.targetRequired ? '' : ` (${t('wiki.optional')})`}{/if}
@@ -60,6 +61,9 @@
       {#if event.mod} · <a href={wikiHref('addon', event.mod)}>{event.mod}</a>{/if}
     </p>
 
+    {#if eventDescription(group.name, event.name)}
+      <p class="lead">{eventDescription(group.name, event.name)}</p>
+    {/if}
     <CodeExample code={eventExample(group.name, event)} />
     {#if eventTargetExample(group.name, event)}
       <p class="muted">{t('wiki.optionalTarget', { kind: targetText(event.target ?? '') })}</p>
@@ -95,6 +99,13 @@
 <style>
   .muted {
     color: var(--muted);
+    font-size: 12px;
+  }
+  .lead {
+    font-size: 15px;
+    margin: 8px 0 12px;
+  }
+  .what {
     font-size: 12px;
   }
   .facts {

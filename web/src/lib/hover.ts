@@ -5,7 +5,7 @@ import { itemIcon } from './api';
 import { t } from './i18n.svelte';
 import { stringAt } from './ids';
 import { monaco } from './monaco';
-import { eventExample, recipeSignatures, targetKind } from './wiki/examples';
+import { eventDescription, eventExample, recipeSignatures, targetKind } from './wiki/examples';
 import { loadClassIndex, loadEvents, loadRecipes, loadRegistry, shortName } from './wiki/data';
 import { wikiHref, type WikiKind } from './wiki/route.svelte';
 
@@ -54,6 +54,7 @@ async function eventHover(group: string, name: string | null): Promise<string[] 
   if (!event) return null;
   const lines = [
     `**${group}.${name}** · ${event.scriptTypes.map((type) => `${type}_scripts`).join(', ')}`,
+    ...(eventDescription(group, name) ? [eventDescription(group, name)!] : []),
     code(eventExample(group, event)),
   ];
   if (event.target) {

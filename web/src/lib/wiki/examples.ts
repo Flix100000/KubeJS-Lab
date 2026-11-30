@@ -1,5 +1,6 @@
 // Builds the call examples the wiki shows, from the dump alone.
 
+import { hasKey, t } from '../i18n.svelte';
 import { shortType, type EventEntry, type RecipeKey, type RecipeType } from './data';
 
 /** What a target is, in words: `ResourceKey<…Block>` → `block`, `String` → `text`. */
@@ -24,17 +25,63 @@ const SAMPLE_TARGET: Record<ReturnType<typeof targetKind>, string> = {
   other: "'example'",
 };
 
+/**
+ * What the common events look like in use, so the example does something. `{name}` becomes the
+ * quoted text `wiki.ex.<name>`, `//{name}` a comment with it. A target replaces the sample one.
+ */
+const BODIES: Record<string, { body: string[]; target?: string }> = {
+  'BlockEvents.broken': { body: ["if (event.block.id == 'minecraft:diamond_ore') {", '  event.player.tell({diamondFound})', '}'] },
+  'BlockEvents.placed': { body: ['//{noTnt}', "if (event.block.id == 'minecraft:tnt') {", '  event.cancel()', '}'] },
+  'BlockEvents.rightClicked': { body: ["if (event.block.id == 'minecraft:bell') {", '  event.player.tell({bell})', '}'] },
+  'BlockEvents.drops': { body: ["event.addItem('minecraft:diamond')"] },
+  'EntityEvents.death': { body: ["if (event.entity.type == 'minecraft:zombie') {", '  event.entity.server.tell({zombieDied})', '}'] },
+  'EntityEvents.drops': { body: ["if (event.entity.type == 'minecraft:zombie') {", "  event.addDrop('minecraft:diamond')", '}'] },
+  'EntityEvents.spawned': { body: ['//{noPhantoms}', "if (event.entity.type == 'minecraft:phantom') {", '  event.cancel()', '}'] },
+  'PlayerEvents.loggedIn': { body: ['event.player.tell({welcome})'] },
+  'PlayerEvents.respawned': { body: ["event.player.give('minecraft:bread')"] },
+  'PlayerEvents.chat': { body: ['if (event.message.includes({badWord})) {', '  event.cancel()', '}'] },
+  'ItemEvents.rightClicked': { body: ["if (event.item.id == 'minecraft:stick') {", '  event.player.tell({stick})', '}'] },
+  'ItemEvents.foodEaten': { body: ["if (event.item.id == 'minecraft:apple') {", '  event.player.heal(4)', '}'] },
+  'ItemEvents.pickedUp': { body: ["if (event.item.id == 'minecraft:diamond') {", '  event.player.tell({shiny})', '}'] },
+  'ItemEvents.crafted': { body: ["if (event.item.id == 'minecraft:crafting_table') {", '  event.player.tell({crafted})', '}'] },
+  'ItemEvents.modifyTooltips': { body: ["event.add('minecraft:diamond', {tooltip})"] },
+  'LevelEvents.beforeExplosion': { body: ['//{noExplosions}', 'event.cancel()'] },
+  'ServerEvents.loaded': { body: ['event.server.tell({serverReady})'] },
+  'ServerEvents.recipes': { body: ["event.smelting('minecraft:diamond', 'minecraft:coal_block')"] },
+  'ServerEvents.tags': { target: "'item'", body: ["event.add('c:gems', 'minecraft:coal')"] },
+  'StartupEvents.registry': { target: "'item'", body: ["event.create('example_item').displayName({itemName})"] },
+};
+
+const quote = (text: string) => `'${text.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+const exampleText = (name: string) => {
+  const key = `wiki.ex.${name}`;
+  return hasKey(key) ? t(key) : name;
+};
+
 /** `ServerEvents.recipes(event => { ... })`, with a sample target where the event takes one. */
 export function eventExample(group: string, event: EventEntry): string {
-  const target = event.target && event.targetRequired ? `${SAMPLE_TARGET[targetKind(event.target)]}, ` : '';
-  const result = event.hasResult ? '\n  // event.cancel() stops what would happen next' : '';
-  return `${group}.${event.name}(${target}event => {\n  // ...${result}\n})`;
+  const known = BODIES[`${group}.${event.name}`];
+  const sample = event.target && event.targetRequired ? SAMPLE_TARGET[targetKind(event.target)] : '';
+  const target = known?.target ?? sample;
+  const lines = known
+    ? known.body.map((line) =>
+        line.replace(/^(\s*)\/\/\{(\w+)\}$/, (_, indent: string, name: string) => `${indent}// ${exampleText(name)}`).replace(/\{(\w+)\}/g, (_, name: string) => quote(exampleText(name))),
+      )
+    : [`// ${t('wiki.ex.yourCode')}`];
+  if (event.hasResult && !lines.some((line) => line.includes('event.cancel()'))) lines.push(`// ${t('wiki.ex.cancel')}`);
+  return `${group}.${event.name}(${target ? `${target}, ` : ''}event => {\n${lines.map((line) => `  ${line}`).join('\n')}\n})`;
+}
+
+/** The text that says what an event is for, if there is one. */
+export function eventDescription(group: string, name: string): string | undefined {
+  const key = `wiki.ev.${group}.${name}`;
+  return hasKey(key) ? t(key) : undefined;
 }
 
 /** The variant with an optional target, for events that may but need not be narrowed down. */
 export function eventTargetExample(group: string, event: EventEntry): string | undefined {
   if (!event.target || event.targetRequired) return undefined;
-  return `${group}.${event.name}(${SAMPLE_TARGET[targetKind(event.target)]}, event => {\n  // ...\n})`;
+  return `${group}.${event.name}(${SAMPLE_TARGET[targetKind(event.target)]}, event => {\n  // ${t('wiki.ex.yourCode')}\n})`;
 }
 
 /** A value a script could pass for this key, so the example reads like real code. */
