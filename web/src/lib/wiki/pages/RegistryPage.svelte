@@ -2,6 +2,8 @@
   import { itemIcon } from '../../api';
   import { t } from '../../i18n.svelte';
   import { loadRegistry, type RegistryContents } from '../data';
+  import TaskButton from '../TaskButton.svelte';
+  import { registryTask } from '../tasks';
 
   interface Props {
     id: string;
@@ -47,6 +49,7 @@
   <h1>{id}</h1>
   {#if contents}
     <p class="subtitle">{t('wiki.registryCounts', { entries: String(contents.entries.length), tags: String(contents.tags.length) })}</p>
+    <TaskButton task={registryTask(id)} />
     <input class="filter" type="search" bind:value={filter} placeholder={t('wiki.filterEntries')} aria-label={t('wiki.filterEntries')} />
     <p class="muted">{t('wiki.clickToCopy')}</p>
 

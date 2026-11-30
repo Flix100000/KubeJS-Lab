@@ -31,7 +31,7 @@
   import BlockView from './lib/BlockView.svelte';
   import RecipeForm, { type RecipeFormRequest } from './lib/recipes/RecipeForm.svelte';
   import { loadCatalog, type RecipeCatalog } from './lib/recipes/catalog';
-  import { findAt, type RecipeCall } from './lib/recipes/model';
+  import { findAt, newCall, type RecipeCall } from './lib/recipes/model';
   import { callFromJson, customCall } from './lib/recipes/fromJson';
   import BuilderForm, { type BuilderFormRequest } from './lib/builders/BuilderForm.svelte';
   import TextureEditor, { type TextureRequest } from './lib/texture/TextureEditor.svelte';
@@ -95,6 +95,7 @@
   import { matchesChord, parseChord, settings, type Chord } from './lib/settings.svelte';
   import { setTypeChecks } from './lib/typings';
   import RecipeBrowser from './lib/recipes/RecipeBrowser.svelte';
+  import { taskRunner } from './lib/wiki/TaskButton.svelte';
   import Wiki from './lib/wiki/Wiki.svelte';
   import { forgetReloadable } from './lib/wiki/data';
   import HistoryPanel from './lib/HistoryPanel.svelte';
@@ -1312,7 +1313,11 @@
   }
 
   /** A tile of the start page: the page, or the file and form for it, without knowing folders. */
-  async function startTask(id: string) {
+  async function startTask(task: string) {
+    // `rule:blockBroken` or `recipe:minecraft:smelting`: the task and what to preset in its form.
+    const split = task.indexOf(':');
+    const id = split < 0 ? task : task.slice(0, split);
+    const preset = split < 0 ? '' : task.slice(split + 1);
     try {
       if (id === 'recipeBrowser') return openRecipes();
       if (id === 'tagBrowser') return openTags();
@@ -1337,8 +1342,11 @@
           return await creativeFormAtCursor({ event: null, call: null });
         case 'keybind':
           return openKeyBindForm(null, null);
-        case 'recipe':
-          return await recipeFormAtCursor();
+        case 'recipe': {
+          const catalog = await loadCatalog();
+          const type = preset ? catalog.types.find((tp) => tp.id === preset) : undefined;
+          return await recipeFormAtCursor(type ? newCall(type, 'event', catalog.keyWidget) : null);
+        }
         case 'replace':
         case 'compost':
           return await smallFormAtCursor(id, { event: null, call: null });
@@ -1349,7 +1357,7 @@
         case 'viewer':
           return await viewerFormAtCursor({ event: null, call: null });
         case 'rule':
-          return await ruleForm(null);
+          return await ruleForm(null, (preset || undefined) as TriggerId | undefined);
         case 'command':
           return await ruleForm(null, 'publicCommand');
         case 'blockDrops':
@@ -1380,6 +1388,13 @@
       showError(error);
     }
   }
+
+  // Wiki pages start the same tasks; their button shows only where the player may write the file.
+  taskRunner.start = (task) => void startTask(task);
+  taskRunner.canStart = (task) => {
+    const file = TASK_FILES[task.split(':')[0]];
+    return !!file && canWrite(me, file);
+  };
 
   /** Cards that only open their file: there is no form for them. */
   const FORMLESS = new Set(['event', 'broken', 'data', 'tagFile', 'texture']);

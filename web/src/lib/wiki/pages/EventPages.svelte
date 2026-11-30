@@ -2,6 +2,8 @@
   import { t } from '../../i18n.svelte';
   import CodeExample from '../CodeExample.svelte';
   import EventObject from '../EventObject.svelte';
+  import TaskButton from '../TaskButton.svelte';
+  import { eventTask } from '../tasks';
   import { loadClass, shortName, type ClassEntry, type EventGroup } from '../data';
   import { eventDescription, eventExample, eventTargetExample, targetKind } from '../examples';
   import { visible } from '../filter.svelte';
@@ -64,6 +66,7 @@
     {#if eventDescription(group.name, event.name)}
       <p class="lead">{eventDescription(group.name, event.name)}</p>
     {/if}
+    <TaskButton task={eventTask(`${group.name}.${event.name}`)} />
     <CodeExample code={eventExample(group.name, event)} />
     {#if eventTargetExample(group.name, event)}
       <p class="muted">{t('wiki.optionalTarget', { kind: targetText(event.target ?? '') })}</p>

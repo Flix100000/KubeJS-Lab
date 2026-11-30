@@ -5,6 +5,8 @@
   import { recipeExamples, recipeSignatures } from '../examples';
   import { wikiHref } from '../route.svelte';
   import PackRecipes from '../PackRecipes.svelte';
+  import TaskButton from '../TaskButton.svelte';
+  import { recipeTask } from '../tasks';
   import TypeRef from '../TypeRef.svelte';
 
   interface Props {
@@ -46,6 +48,7 @@
       {#if type.parent} · {t('wiki.basedOn')} <a href={wikiHref('recipe', type.parent)}>{type.parent}</a>{/if}
     </p>
 
+    <TaskButton task={recipeTask(type.id)} />
     <PackRecipes type={type.id} {canEdit} {onedit} />
 
     <h2>{t('wiki.inCode')}</h2>
