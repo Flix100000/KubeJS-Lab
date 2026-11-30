@@ -32,6 +32,8 @@
   import { customCall } from './fromJson';
   import { getRecipeJson } from '../api';
   import { loadRecipeIds } from '../wiki/data';
+  import GuessField from './GuessField.svelte';
+  import { emptyFor, emptyIds, fieldsFor, guessFields, type Field } from './guess';
 
   interface Props {
     request: RecipeFormRequest;
@@ -107,17 +109,53 @@
   }
 
   // ---- types without fields: the recipe as JSON, written as `event.custom(...)`
+  // The form's fields are guessed from recipes of the type the game has (see guess.ts); the
+  // JSON text is the way out for anything the guess does not cover.
+  /** How many of the game's recipes the guess looks at. */
+  const SAMPLES = 24;
   let customJson = $state('');
-  /** Starts from a recipe of this type the game already has, else from just its type. */
-  async function loadExample(typeId: string) {
-    customJson = JSON.stringify({ type: typeId }, null, 2);
+  /** The recipe JSON the guessed form edits. */
+  let customValue = $state<Record<string, unknown>>({});
+  let guessed = $state<Field[]>([]);
+  /** Whether the guess is still loading. */
+  let guessing = $state(false);
+  /** Edit the JSON text instead of the guessed fields. */
+  let asJson = $state(false);
+  /**
+   * Guesses the fields from recipes of this type the game already has, and starts from the first
+   * of them (or from `start`, a recipe the script already has), else from just its type.
+   */
+  async function loadExample(typeId: string, start?: Record<string, unknown>) {
+    customValue = start ?? { type: typeId };
+    guessed = [];
+    asJson = false;
+    guessing = true;
     try {
-      const example = (await loadRecipeIds()).find((r) => r.serializer === typeId || r.type === typeId);
-      if (example && call?.type.id === typeId) customJson = JSON.stringify(JSON.parse(await getRecipeJson(example.id)), null, 2);
+      const examples = (await loadRecipeIds()).filter((r) => r.serializer === typeId || r.type === typeId).slice(0, SAMPLES);
+      const recipes = (await Promise.all(examples.map((r) => getRecipeJson(r.id).then((text) => JSON.parse(text), () => null)))).filter(Boolean);
+      if (call?.type.id !== typeId) return;
+      guessed = guessFields(recipes);
+      // The type first, so the written recipe says what it is at the top.
+      if (!start && recipes.length) customValue = { type: typeId, ...recipes[0] };
     } catch {
-      // No example: the bare type stays.
+      // No examples: the bare type stays, edited as JSON.
+    } finally {
+      guessing = false;
+      if (!guessed.length) asJson = true;
+      customJson = JSON.stringify($state.snapshot(customValue), null, 2);
     }
   }
+  /** Switches between the fields and the JSON text, carrying the recipe over. */
+  function toggleJson() {
+    if (asJson) {
+      if (!customParsed) return;
+      customValue = customParsed;
+    } else {
+      customJson = JSON.stringify($state.snapshot(customValue), null, 2);
+    }
+    asJson = !asJson;
+  }
+  const customFields = $derived(fieldsFor(guessed, customValue, ['type']));
   const customParsed = $derived.by(() => {
     try {
       const v = JSON.parse(customJson);
@@ -126,6 +164,11 @@
       return null;
     }
   });
+  /** The recipe as it is written: from the fields or from the JSON text. */
+  const customRecipe = $derived(asJson ? customParsed : ($state.snapshot(customValue) as Record<string, unknown>));
+  // A recipe from the script (`event.custom({...})`) opens with its own JSON.
+  // svelte-ignore state_referenced_locally
+  if (call?.json) void loadExample(call.type.id, call.json);
 
   /** The call with the grid written into pattern and key. */
   /** With a namespace in the settings, a recipe without an id gets `<namespace>:<result>`. */
@@ -146,9 +189,10 @@
     if (!effective) return null;
     if (!noFields(effective.type)) return writeCall(effective, request.indent);
     // Without fields the JSON is the recipe; a broken one counts as missing.
-    return customParsed
-      ? { code: customCall(customParsed, effective.receiver, effective.id, request.indent), missing: [], dropped: [] }
-      : { code: '', missing: ['json'], dropped: [] };
+    // In the fields, an item still empty counts as missing too.
+    if (!customRecipe) return { code: '', missing: ['json'], dropped: [] };
+    const code = customCall(customRecipe, effective.receiver, effective.id, request.indent) + effective.extra.join('');
+    return { code, missing: asJson ? [] : emptyIds(guessed, customRecipe), dropped: [] };
   });
   const keys = $derived(call ? call.type.keys.filter((k) => !k.excluded && !(grid && (k.names[0] === 'pattern' || k.names[0] === 'key'))) : []);
 
@@ -242,12 +286,50 @@
     {:else}
       <div class="fields">
         {#if noFields(call.type)}
-          <div class="field">
-            <span class="label">{t('recipe.form.json')} <HelpButton entry={helpFor(['help.recipe.json'])} /></span>
-            <textarea class="json" bind:value={customJson} spellcheck="false" rows="12"></textarea>
-            <HelpText entry={helpFor(['help.recipe.json'])} />
-            {#if !customParsed}<span class="warn">{t('recipe.form.jsonBroken')}</span>{/if}
+          <div class="guess-head">
+            {#if guessing}
+              <span class="muted">{t('recipe.guess.loading')}</span>
+            {:else if guessed.length}
+              <span class="muted">{t('recipe.guess.note')} <HelpButton entry={helpFor(['help.recipe.guess'])} /></span>
+              <button type="button" class="quiet small" onclick={toggleJson} disabled={asJson && !customParsed}>{asJson ? t('recipe.guess.asForm') : t('recipe.guess.asJson')}</button>
+            {/if}
           </div>
+          {#if !asJson && guessed.length}
+            <HelpText entry={helpFor(['help.recipe.guess'])} />
+            {#each customFields.filter((f) => customValue[f.name] !== undefined) as field (field.name)}
+              {@const fieldHelp = helpFor([`help.recipe.key.${field.name}`])}
+              <div class="field">
+                <span class="label">
+                  <FieldName friendly={labelFor([`label.recipe.key.${field.name}`])} code={field.name} />
+                  {#if field.optional}<span class="muted">{t('recipe.form.optional')}</span>{/if}
+                  <HelpButton entry={fieldHelp} />
+                  {#if field.optional}
+                    <button type="button" class="quiet small" onclick={() => delete customValue[field.name]} title={t('recipe.form.remove')} aria-label={t('recipe.form.remove')}>×</button>
+                  {/if}
+                </span>
+                <GuessField shape={field.shape} bind:value={customValue[field.name]} name={field.name} {pick} />
+                <HelpText entry={fieldHelp} />
+              </div>
+            {/each}
+            {@const absent = customFields.filter((f) => customValue[f.name] === undefined)}
+            {#if absent.length}
+              <div class="field">
+                <span class="label">{t('recipe.guess.more')}</span>
+                <span class="adds">
+                  {#each absent as field (field.name)}
+                    <button type="button" class="quiet small" onclick={() => (customValue[field.name] = emptyFor(field.shape))}>+ {labelFor([`label.recipe.key.${field.name}`]) ?? field.name}</button>
+                  {/each}
+                </span>
+              </div>
+            {/if}
+          {:else if !guessing}
+            <div class="field">
+              <span class="label">{t('recipe.form.json')} <HelpButton entry={helpFor(['help.recipe.json'])} /></span>
+              <textarea class="json" bind:value={customJson} spellcheck="false" rows="12"></textarea>
+              <HelpText entry={helpFor(['help.recipe.json'])} />
+              {#if !customParsed}<span class="warn">{t('recipe.form.jsonBroken')}</span>{/if}
+            </div>
+          {/if}
         {/if}
         {#if grid}
           <div class="field">
@@ -373,6 +455,17 @@
     border: 1px solid var(--border);
     border-radius: 8px;
     white-space: nowrap;
+  }
+  .guess-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .adds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
   }
   .json {
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;

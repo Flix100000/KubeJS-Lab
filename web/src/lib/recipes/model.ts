@@ -228,6 +228,41 @@ export interface RecipeCall {
   id: string;
   /** Chained calls the form does not know, kept as written: `.stage('x')`. */
   extra: string[];
+  /** For `event.custom({...})` of a type without fields: the recipe JSON the form edits. */
+  json?: Record<string, unknown>;
+}
+
+/** A literal object, array or value as JSON; undefined for anything else (a variable, a call). */
+function literalJson(node: AnyNode): unknown {
+  switch (node.type) {
+    case 'Literal':
+      return typeof node.value === 'string' || typeof node.value === 'number' || typeof node.value === 'boolean' || node.value === null ? node.value : undefined;
+    case 'UnaryExpression':
+      if (node.operator === '-' && node.argument.type === 'Literal' && typeof node.argument.value === 'number') return -node.argument.value;
+      return undefined;
+    case 'ArrayExpression': {
+      const out: unknown[] = [];
+      for (const el of node.elements) {
+        const v = el && el.type !== 'SpreadElement' ? literalJson(el) : undefined;
+        if (v === undefined) return undefined;
+        out.push(v);
+      }
+      return out;
+    }
+    case 'ObjectExpression': {
+      const out: Record<string, unknown> = {};
+      for (const prop of node.properties) {
+        if (prop.type !== 'Property' || prop.computed || prop.kind !== 'init') return undefined;
+        const key = prop.key.type === 'Identifier' ? prop.key.name : prop.key.type === 'Literal' ? String(prop.key.value) : undefined;
+        const v = literalJson(prop.value);
+        if (key === undefined || v === undefined) return undefined;
+        out[key] = v;
+      }
+      return out;
+    }
+    default:
+      return undefined;
+  }
 }
 
 /** The recipe type behind `event.<short>(...)`: KubeJS' shortcuts for vanilla types, camelCase. */
@@ -284,6 +319,20 @@ export function readCall(expression: Node, source: string, types: RecipeType[], 
     // event.recipes.<mod>.<type>(...)
     type = types.find((t) => t.id === `${(object.property as { name: string }).name}:${method}`);
     receiver = object.object.object.name;
+  }
+  if (method === 'custom' && object.type === 'Identifier' && node.arguments.length === 1) {
+    // event.custom({...}) of a type no schema describes: the guessed form edits its JSON.
+    const json = literalJson(node.arguments[0] as AnyNode);
+    const typeId = json && typeof json === 'object' && !Array.isArray(json) ? (json as Record<string, unknown>).type : undefined;
+    const custom = typeof typeId === 'string' ? types.find((tp) => tp.id === typeId) : undefined;
+    if (!custom || !custom.keys.every((k) => k.excluded)) return null;
+    const call: RecipeCall = { type: custom, receiver: object.name, values: {}, id: '', extra: [], json: json as Record<string, unknown> };
+    for (const link of chain) {
+      const idArg = link.args[0] as AnyNode | undefined;
+      if (link.name === 'id' && link.args.length === 1 && idArg?.type === 'Literal' && typeof idArg.value === 'string' && !call.id) call.id = idArg.value;
+      else call.extra.push(link.text);
+    }
+    return call;
   }
   if (!type || !receiver) return null;
   const constructor = type.constructors.find((c) => c.length === node.arguments.length);
