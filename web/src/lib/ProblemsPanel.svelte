@@ -95,6 +95,7 @@
     background: none;
     border-radius: 0;
     text-align: left;
+      transition: background var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
   }
   .problem.stale {
     opacity: 0.55;

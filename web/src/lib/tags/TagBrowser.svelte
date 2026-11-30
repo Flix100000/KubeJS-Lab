@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loading from '../ui/Loading.svelte';
   // Every tag the game has loaded, per registry: its members with icons, and changes to them shown
   // against the loaded state (added green, removed struck through) before they are written into a
   // server script as `ServerEvents.tags(...)`.
@@ -127,7 +128,7 @@
 
   <div class="split">
     <ul class="tag-list">
-      {#if !contents}<li class="muted">{t('blocks.loading')}</li>{/if}
+      {#if !contents}<li><Loading inline text={t('blocks.loading')} /></li>{/if}
       {#each shownTags as id (id)}
         <li>
           <button type="button" class:on={selected === id} class:changed={!!changes[id]} onclick={() => (selected = id)}>
@@ -245,12 +246,15 @@
     background: none;
     padding: 3px 6px;
     border-radius: var(--radius);
+      transition: background var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
   }
   .tag-list button:hover {
     background: var(--surface-2);
   }
   .tag-list button.on {
     background: var(--brand-tint);
+    box-shadow: inset 3px 0 0 var(--brand);
+    color: var(--text);
   }
   .tag-list button.changed code::after {
     content: ' •';

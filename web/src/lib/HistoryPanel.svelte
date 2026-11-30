@@ -108,12 +108,15 @@
     background: none;
     border-radius: 0;
     text-align: left;
+      transition: background var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
   }
   .version:hover:not(:disabled) {
     background: var(--surface-2);
   }
   .version.selected {
     background: var(--brand-tint);
+    box-shadow: inset 3px 0 0 var(--brand);
+    color: var(--text);
   }
   .size {
     color: var(--text-muted);

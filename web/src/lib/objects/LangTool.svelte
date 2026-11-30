@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loading from '../ui/Loading.svelte';
   // Names that are missing: objects the pack creates, and anything the game shows as a raw key
   // ("item.kubejs.ruby"). Both languages side by side; saving writes the pack's lang files.
   import { t } from '../i18n.svelte';
@@ -151,7 +152,7 @@
     <span class="grow"></span>
     <button type="button" onclick={save} disabled={saving || changed.length === 0}>{t('langtool.save', { count: String(changed.length) })}</button>
   </div>
-  {#if loading}<p class="muted">{t('blocks.loading')}</p>{/if}
+  {#if loading}<Loading text={t('blocks.loading')} />{/if}
   {#if !loading && rows.length === 0}<p class="muted">{t('langtool.none')}</p>{/if}
   <table>
     {#if shown.length}

@@ -15,6 +15,7 @@
 </script>
 
 <script lang="ts">
+  import Loading from '../ui/Loading.svelte';
   import { itemIcon } from '../api';
   import { t } from '../i18n.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
@@ -288,7 +289,7 @@
         {#if noFields(call.type)}
           <div class="guess-head">
             {#if guessing}
-              <span class="muted">{t('recipe.guess.loading')}</span>
+              <Loading inline text={t('recipe.guess.loading')} />
             {:else if guessed.length}
               <span class="muted">{t('recipe.guess.note')} <HelpButton entry={helpFor(['help.recipe.guess'])} /></span>
               <button type="button" class="quiet small" onclick={toggleJson} disabled={asJson && !customParsed}>{asJson ? t('recipe.guess.asForm') : t('recipe.guess.asJson')}</button>

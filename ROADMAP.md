@@ -323,16 +323,17 @@ After the redesign changed the look, everything gets a second pass for feel and 
       missing" boxes, code previews, a max width on wide pages; 288 duplicated rules removed.
 - [x] **14.2 Item inputs** – every id input is slot + field + search: the slot shows the item,
       a block's item, a mob's spawn egg, `#` for tags and `@` for mods, and picks on click.
-- [ ] **14.3 Picker** – results as slots with Minecraft tooltips, wording that fits forms
+- [x] **14.3 Picker** – results as slots with Minecraft tooltips, wording that fits forms
       ("puts it into the field") as well as code ("inserts at the cursor").
-- [ ] **14.4 Lists** – recipe browser rows, tag list, objects, My pack cards, problems, search
+- [x] **14.4 Lists** – recipe browser rows, tag list, objects, My pack cards, problems, search
       results, history and trash: same row height, hover, selection bar, item slots.
 - [ ] **14.5 Recipe fields** – value fields and the item stack editor (count, NBT/components)
       on the shared layout, result as a big slot.
 - [ ] **14.6 Empty and loading states** – one empty state and one loading look everywhere,
-      instead of single grey lines.
+      instead of single grey lines. *Loading done (`ui/Loading.svelte`, three bobbing
+      amethyst blocks, shown after 150 ms); empty states still single lines.*
 - [ ] **14.7 Details** – help toggle placement, small "×" remove buttons as icon buttons,
-      focus rings, keyboard flow through forms, German texts that wrap.
+      focus rings, keyboard flow through forms, German texts that wrap. *Remove buttons done.*
 
 ## Ideas, not planned yet
 
@@ -437,3 +438,4 @@ Kubeworks, ScriptBench. The mod id is `kjslab` since 2026-11-28 (was `kjseditor`
 | 2026-11-30 | 12.6 | Wiki page "Basics" (`#/wiki/basics/<section>`, link under Overview in the sidebar): scripts and folders, startup / server / client, reload or restart, event, id, tag, ingredient and result, what to do when something does not work; short examples, texts EN/DE (`basics.*`). Every startup/server/client badge in the wiki is now a link to its section (scrolls there and marks it). Checked in the browser: badge on PlayerEvents.loggedIn → section server. |
 | 2026-11-30 | Guessed recipe forms | Recipe types no script schema describes (15 here, e.g. `ae2:charger`, `ae2:inscriber`, `ae2:entropy`) get a form instead of bare JSON: the fields are guessed from up to 24 recipes of the type the game has: what each value looks like (`{item}`/`{tag}` → ingredient picker, `{id, count}` → item with count, `{id, amount}` → fluid, numbers, yes/no, ids, text with the values seen as suggestions, lists, nested objects) and which keys only some recipes have (optional, added with "+ name"). The form edits the recipe JSON in place, so keys it does not know stay as raw fields; "Edit as JSON" switches to the text and back. An existing `event.custom({...})` of such a type in a script now opens in this form too (its JSON read from the object literal, `.id(...)` and other chained calls kept). Checked on the server: an inscriber recipe edited in the form (top ingredient added as a tag) and a new entropy recipe both load in the game with the JSON as written. |
 | 2026-11-30 | 13 | Geode redesign on branch `redesign`: tokens and bundled fonts, UI kit, top bar with Ctrl K search, main menu hub, "Build new" page, forms as pages that save directly, all 22 forms on one form shell, Monaco/Blockly themes, wiki and browsers restyled, motion. Tested in the browser against the dedicated test server (direct web port); in-game client (`/kjslab`) not opened yet. |
+| 2026-11-30 | 14.1–14.4 | Polish program started: one shared form layout (`ui/forms.css`, 288 duplicated rules removed), item inputs as slot + field + search (block items, spawn eggs, `#`/`@` signs), picker with slots and a field hint, one list-row feel in panels and browsers, shared loading look, square remove buttons. Checked in the browser against the test server. Open: item stack editor, empty states, remaining details. |

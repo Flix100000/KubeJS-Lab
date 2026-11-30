@@ -248,6 +248,7 @@
     border-radius: 0;
     text-align: left;
     font-size: 12px;
+      transition: background var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
   }
   .file:hover,
   .hit:hover {

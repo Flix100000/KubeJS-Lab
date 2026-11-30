@@ -27,6 +27,7 @@
 </script>
 
 <script lang="ts">
+  import Loading from './ui/Loading.svelte';
   import { itemIcon } from './api';
   import { t } from './i18n.svelte';
   import { matches as matchesQuery, parseQuery, type Searchable } from './pickerSearch';
@@ -344,7 +345,7 @@
       </div>
       <p class="hint">{t('picker.state.hint')}</p>
     {:else if loading && rows.length === 0}
-      <p class="muted">{t('picker.loading')}</p>
+      <Loading text={t('picker.loading')} />
     {:else if failed}
       <p class="muted">{t('picker.failed')}</p>
     {:else}

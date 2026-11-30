@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+  import Loading from './ui/Loading.svelte';
   import { onDestroy, onMount } from 'svelte';
   import type { monaco } from './monaco';
   import type { Ask, BlockEditor } from './blocks/editor';
@@ -114,7 +115,7 @@
 </script>
 
 <div class="blocks" bind:this={host} {onkeydown} role="presentation">
-  {#if loading}<p class="loading">{t('blocks.loading')}</p>{/if}
+  {#if loading}<Loading text={t('blocks.loading')} />{/if}
 </div>
 
 <style>
@@ -124,11 +125,6 @@
     /* Blockly's toolbox has a high z-index; keep it below the app's dialogs and the picker. */
     isolation: isolate;
     z-index: 0;
-  }
-  .loading {
-    margin: 0;
-    padding: 16px;
-    color: var(--text-muted);
   }
   /* Notes are yellow paper; the app's light text colour would vanish on them. */
   :global(.blocklyCommentText) {

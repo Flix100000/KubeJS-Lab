@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loading from '../ui/Loading.svelte';
   // Everything this pack changes as cards, grouped by what it is. A click opens its form.
   import { itemIcon } from '../api';
   import { t } from '../i18n.svelte';
@@ -57,7 +58,7 @@
   </header>
 
   {#if scanning}
-    <p class="intro">{t('pack.scanning')}</p>
+    <Loading text={t('pack.scanning')} />
   {:else if cards.length === 0}
     <div class="empty">
       <p>{t('pack.empty')}</p>
@@ -158,10 +159,12 @@
     color: var(--text);
     cursor: pointer;
     min-width: 0;
+      transition: background var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
   }
   .card:hover {
-    border-color: var(--brand);
     background: var(--surface-2);
+    border-color: var(--brand);
+    transform: translateY(-2px);
   }
   .icon {
     width: 24px;

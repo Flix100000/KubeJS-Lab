@@ -11,6 +11,7 @@
 </script>
 
 <script lang="ts">
+  import Loading from '../ui/Loading.svelte';
   import { onMount } from 'svelte';
   import { readAsset, textureUrl, writeAsset } from '../api';
   import { t } from '../i18n.svelte';
@@ -313,7 +314,7 @@
 
       <div class="canvas-wrap">
         {#if loading}
-          <p class="muted">{t('blocks.loading')}</p>
+          <Loading text={t('blocks.loading')} />
         {:else}
           <canvas bind:this={canvas} class="canvas" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} oncontextmenu={(e) => e.preventDefault()}></canvas>
         {/if}
@@ -422,11 +423,6 @@
     word-break: break-all;
   }
   .hint,
-  .muted {
-    margin: 0;
-    color: var(--text-muted);
-    font-size: 12px;
-  }
   .toolbar {
     display: flex;
     gap: 12px;
