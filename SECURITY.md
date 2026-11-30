@@ -28,10 +28,8 @@ as usual.
 **Please don't open a public issue for these.** A working exploit description is usable on every server running
 the mod until the fix has reached them, which takes a lot longer than the fix itself.
 
-Report it privately instead, either way works:
-
-- [Report a vulnerability](https://github.com/Flix100000/KubeJS-Lab/security/advisories/new) on GitHub
-- A direct message to the maintainer on the [Discord server](https://discord.gg/BeZzxyZ9c4)
+Report it privately instead, through
+[Report a vulnerability](https://github.com/Flix100000/KubeJS-Lab/security/advisories/new) on GitHub.
 
 Helpful to include: the mod, KubeJS and Minecraft version, how the editor was opened (singleplayer, dedicated
 server, direct web port), what an attacker can achieve, and how to reproduce it.
