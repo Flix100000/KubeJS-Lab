@@ -234,7 +234,7 @@
 
 <style>
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .stats {
@@ -255,17 +255,17 @@
     display: inline-block;
     margin: 0 6px;
     padding: 0 6px;
-    border-radius: 8px;
+    border-radius: var(--radius);
     font-size: 11px;
     font-weight: 500;
-    color: var(--accent);
-    border: 1px solid var(--accent);
+    color: var(--brand);
+    border: 1px solid var(--brand);
     vertical-align: middle;
   }
   .note {
     padding: 6px 10px;
-    border-left: 3px solid var(--accent);
-    background: var(--panel);
+    border-left: 3px solid var(--brand);
+    background: var(--bar);
   }
   .lead {
     font-size: 14px;
@@ -282,15 +282,15 @@
     flex-direction: column;
     min-width: 110px;
     padding: 8px 12px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bar);
     font-size: 12px;
   }
   .tile .n {
     font-size: 20px;
     font-weight: 600;
-    color: var(--accent);
+    color: var(--brand);
   }
   .note p {
     margin: 0 0 6px;

@@ -221,9 +221,9 @@
     flex-direction: column;
     gap: 8px;
     padding: 8px 10px;
-    border: 1px solid var(--border);
-    border-left: 3px solid var(--accent);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--brand);
+    border-radius: var(--radius);
   }
   .label {
     display: flex;
@@ -256,8 +256,8 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 4px 6px;
     min-width: 0;
   }
@@ -271,7 +271,7 @@
   }
   .muted,
   .hint {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .hint {

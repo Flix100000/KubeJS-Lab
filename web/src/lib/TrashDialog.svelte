@@ -61,7 +61,7 @@
   .backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.45);
+    background: rgba(8, 6, 12, 0.62);
     display: grid;
     place-items: start center;
     padding-top: 10vh;
@@ -72,11 +72,13 @@
     max-height: 70vh;
     display: flex;
     flex-direction: column;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    background: var(--bar);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 16px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    box-shadow:
+      0 -3px 0 var(--brand-strong),
+      var(--shadow-pop);
   }
   .head {
     display: flex;
@@ -91,7 +93,7 @@
   }
   .empty {
     margin: 0;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   ul {
     margin: 0;
@@ -104,7 +106,7 @@
     align-items: center;
     gap: 12px;
     padding: 6px 0;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--line);
   }
   .info {
     flex: 1;
@@ -119,7 +121,7 @@
     white-space: nowrap;
   }
   .time {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
 </style>

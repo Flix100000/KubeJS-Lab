@@ -176,7 +176,7 @@
   h3 {
     margin: 6px 0 0;
     font-size: 12px;
-    color: var(--muted);
+    color: var(--text-muted);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
@@ -222,8 +222,8 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 4px 6px;
     min-width: 0;
   }
@@ -231,7 +231,7 @@
     width: 80px;
   }
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .small {
     padding: 2px 8px;
@@ -241,15 +241,15 @@
   }
   .extra {
     white-space: pre-wrap;
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .preview {
     margin: 0;
     padding: 8px;
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
     font-size: 12px;
     white-space: pre-wrap;

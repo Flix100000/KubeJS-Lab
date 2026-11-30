@@ -209,8 +209,8 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 4px 8px;
   }
   .search {
@@ -234,7 +234,7 @@
     width: 300px;
     flex: none;
     overflow: auto;
-    border-right: 1px solid var(--border);
+    border-right: 1px solid var(--line);
   }
   .tag-list button {
     display: flex;
@@ -244,17 +244,17 @@
     text-align: left;
     background: none;
     padding: 3px 6px;
-    border-radius: 3px;
+    border-radius: var(--radius);
   }
   .tag-list button:hover {
-    background: var(--hover);
+    background: var(--surface-2);
   }
   .tag-list button.on {
-    background: var(--selected);
+    background: var(--brand-tint);
   }
   .tag-list button.changed code::after {
     content: ' •';
-    color: var(--accent);
+    color: var(--brand);
   }
   .tag-list code {
     font-size: 12px;
@@ -292,8 +292,8 @@
     align-items: center;
     gap: 6px;
     padding: 2px 4px;
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     min-width: 0;
   }
   .grid img {
@@ -311,8 +311,8 @@
     font-size: 12px;
   }
   .grid li.added {
-    border-color: #4caf50;
-    background: #4caf5022;
+    border-color: var(--ok);
+    background: var(--ok-tint);
   }
   .grid li.removed {
     border-color: var(--error);
@@ -322,14 +322,14 @@
     text-decoration: line-through;
   }
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .small {
     padding: 2px 8px;
   }
   .pending {
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--line);
     padding-top: 8px;
     display: flex;
     gap: 10px;
@@ -343,8 +343,8 @@
     font-size: 12px;
     padding: 6px 8px;
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
   }
   .buttons {
     display: flex;

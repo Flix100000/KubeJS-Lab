@@ -95,7 +95,7 @@
   }
   .members li {
     padding: 4px 0;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
   }
   .sig {
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
@@ -114,7 +114,7 @@
   }
   .hint,
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .info {

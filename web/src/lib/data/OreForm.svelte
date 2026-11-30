@@ -224,8 +224,8 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 4px 6px;
     min-width: 0;
   }
@@ -241,7 +241,7 @@
   .arrow,
   .muted,
   .hint {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .hint {

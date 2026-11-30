@@ -99,7 +99,7 @@
 
 <style>
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
 </style>

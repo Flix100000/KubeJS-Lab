@@ -19,14 +19,14 @@
     /* Spans the whole row in grid forms and takes a line of its own in wrapping flex rows. */
     grid-column: 1 / -1;
     flex-basis: 100%;
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
     font-weight: normal;
     font-family: system-ui, sans-serif;
     line-height: 1.4;
     white-space: normal;
     padding: 1px 8px;
-    border-left: 2px solid var(--border);
+    border-left: 2px solid var(--line);
   }
   .source {
     font-style: italic;

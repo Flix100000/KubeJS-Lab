@@ -9,12 +9,14 @@
     text: string;
     /** Actions on the right. */
     children?: Snippet;
+    /** A slim bar over a full-height tool page (browsers), instead of a big heading. */
+    compact?: boolean;
   }
 
-  let { icon, title, text, children }: Props = $props();
+  let { icon, title, text, children, compact = false }: Props = $props();
 </script>
 
-<header class="page-header">
+<header class="page-header" class:compact>
   {#if icon}<img class="px icon" src={itemIcon(icon)} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />{/if}
   <div class="words">
     <h1 class="pixel">{title}</h1>
@@ -52,6 +54,27 @@
   p {
     margin: 2px 0 0;
     color: var(--text-muted);
+  }
+
+  .compact {
+    margin: 0;
+    padding: 12px 20px 10px;
+    gap: 12px;
+    background: var(--bar);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .compact .icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .compact h1 {
+    font-size: 19px;
+  }
+
+  .compact p {
+    font-size: 12.5px;
   }
 
   .actions {

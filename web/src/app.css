@@ -36,6 +36,9 @@
   --warn-tint: #33291a;
   --error: #ef6b62;
   --error-tint: #3a1d1d;
+  --danger: #a83a34;
+  --danger-hover: #bd453e;
+  --danger-deep: #6a1f1b;
 
   /* script types */
   --startup: #b07ad8;
@@ -76,14 +79,6 @@
   --dur: 200ms;
   --dur-slow: 250ms;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-
-  /* Old names, still read by components not yet moved to the tokens above. Removed once none are left. */
-  --panel: var(--bar);
-  --border: var(--line);
-  --muted: var(--text-muted);
-  --hover: var(--surface-2);
-  --selected: var(--brand-tint);
-  --accent: var(--brand);
 
   --radius: 2px;
   --focus: 0 0 0 2px var(--brand);
@@ -179,12 +174,12 @@ button.secondary:hover:not(:disabled) {
 }
 
 button.danger {
-  background: #a83a34;
-  box-shadow: inset 0 -3px 0 #6a1f1b, inset 0 1px 0 #d0605a;
+  background: var(--danger);
+  box-shadow: inset 0 -3px 0 var(--danger-deep), inset 0 1px 0 #d0605a;
 }
 
 button.danger:hover:not(:disabled) {
-  background: #bd453e;
+  background: var(--danger-hover);
 }
 
 button.quiet,

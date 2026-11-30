@@ -59,7 +59,8 @@
   import TopBar, { type Crumb } from './lib/nav/TopBar.svelte';
   import AppMenu from './lib/nav/AppMenu.svelte';
   import TaskSearch from './lib/nav/TaskSearch.svelte';
-  import { pageTitle, START_GROUPS, taskTitle } from './lib/nav/tasks';
+  import { pageText, pageTitle, START_GROUPS, taskTitle } from './lib/nav/tasks';
+  import PageHeader from './lib/ui/PageHeader.svelte';
   import { remember, type RecentEntry } from './lib/nav/recent.svelte';
   import ObjectsPage from './lib/objects/ObjectsPage.svelte';
   import TagBrowser from './lib/tags/TagBrowser.svelte';
@@ -2602,7 +2603,8 @@
     </section>
   {/if}
   {#if inRecipes}
-    <section class="wiki-area">
+    <section class="wiki-area tool-page">
+      <PageHeader compact icon="minecraft:knowledge_book" title={pageTitle('recipes')} text={pageText('recipes')} />
       <RecipeBrowser
         canRemove={canWrite(me, 'server_scripts/x.js')}
         onremove={addRemovals}
@@ -2614,7 +2616,8 @@
     </section>
   {/if}
   {#if inObjects}
-    <section class="wiki-area">
+    <section class="wiki-area tool-page">
+      <PageHeader compact icon="minecraft:book" title={pageTitle('objects')} text={pageText('objects')} />
       <ObjectsPage
         paths={entries.filter((e) => !e.dir).map((e) => e.path)}
         read={async (path) => openFiles.get(path)?.model.getValue() ?? (await readFile(path)).content}
@@ -2630,7 +2633,8 @@
     </section>
   {/if}
   {#if inTags}
-    <section class="wiki-area">
+    <section class="wiki-area tool-page">
+      <PageHeader compact icon="minecraft:name_tag" title={pageTitle('tags')} text={pageText('tags')} />
       <TagBrowser canWrite={canWrite(me, 'server_scripts/x.js')} onwrite={addTagChanges} pick={pickFor} onerror={showError} />
     </section>
   {/if}
@@ -2873,6 +2877,16 @@
       display: none;
     }
   }
+  /* Browsers fill the page under a slim header. */
+  .tool-page {
+    display: flex;
+    flex-direction: column;
+    animation: rise-in var(--dur) var(--ease);
+  }
+  .tool-page > :global(:last-child) {
+    flex: 1;
+    min-height: 0;
+  }
   .wiki-area {
     grid-area: 2 / 1 / 3 / 3;
     min-height: 0;
@@ -2885,8 +2899,8 @@
   aside {
     grid-area: aside;
     overflow: auto;
-    background: var(--panel);
-    border-right: 1px solid var(--border);
+    background: var(--bar);
+    border-right: 1px solid var(--line);
   }
   .aside-title {
     flex: 1;
@@ -2896,14 +2910,14 @@
     gap: 2px;
     align-items: center;
     padding: 8px 8px 4px 12px;
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
   .empty {
     padding: 0 12px;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   main {
     grid-area: main;
@@ -2927,13 +2941,13 @@
     padding: 3px 0;
     font-size: 12px;
     background: none;
-    color: var(--muted);
+    color: var(--text-muted);
     border-bottom: 2px solid transparent;
     border-radius: 0;
   }
   .switch.on {
     color: var(--text);
-    border-bottom-color: var(--accent);
+    border-bottom-color: var(--brand);
   }
   .editor {
     position: absolute;
@@ -2941,7 +2955,7 @@
   }
   .editor.beside {
     left: 60%;
-    border-left: 1px solid var(--border);
+    border-left: 1px solid var(--line);
   }
   .placeholder {
     position: absolute;
@@ -2949,7 +2963,7 @@
     display: grid;
     place-items: center;
     margin: 0;
-    color: var(--muted);
+    color: var(--text-muted);
     pointer-events: none;
   }
   footer {
@@ -2957,9 +2971,9 @@
     min-height: 24px;
     padding: 4px 12px;
     font-size: 12px;
-    background: var(--panel);
-    border-top: 1px solid var(--border);
-    color: var(--muted);
+    background: var(--bar);
+    border-top: 1px solid var(--line);
+    color: var(--text-muted);
   }
   footer.error {
     color: var(--error);

@@ -315,16 +315,16 @@
   }
   .section:hover:not(:disabled),
   .home:hover {
-    background: var(--hover);
+    background: var(--surface-2);
   }
   .arrow {
     width: 14px;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .count {
     margin-left: auto;
     padding-left: 8px;
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 11px;
     font-weight: normal;
   }
@@ -367,14 +367,14 @@
     flex: 0 100 auto;
     min-width: 0;
     margin-left: auto;
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 11px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .none {
     padding: 2px 12px;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   article {
     overflow: auto;

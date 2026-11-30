@@ -34,7 +34,7 @@
     margin: 12px 0;
   }
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
 </style>

@@ -233,11 +233,11 @@
   .views button {
     padding: 3px 10px;
     background: none;
-    border: 1px solid var(--border);
-    color: var(--muted);
+    border: 1px solid var(--line);
+    color: var(--text-muted);
   }
   .views button.on {
-    background: var(--selected);
+    background: var(--brand-tint);
     color: var(--text);
   }
   h2 {
@@ -255,8 +255,8 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 4px 8px;
     min-width: 0;
   }
@@ -285,7 +285,7 @@
     align-items: center;
     gap: 8px;
     padding: 3px 4px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
   }
   li img {
     width: 20px;
@@ -305,7 +305,7 @@
     flex-direction: column;
     gap: 8px;
     padding-left: 12px;
-    border-left: 1px solid var(--border);
+    border-left: 1px solid var(--line);
     overflow: auto;
   }
   .panel label {
@@ -313,7 +313,7 @@
     flex-direction: column;
     gap: 3px;
     font-size: 12px;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .panel label span {
     display: flex;
@@ -324,7 +324,7 @@
     font-size: 11px;
   }
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .small {

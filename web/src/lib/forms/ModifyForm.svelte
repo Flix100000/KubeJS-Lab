@@ -221,7 +221,7 @@
   }
   .components {
     font-size: 11px;
-    color: var(--muted);
+    color: var(--text-muted);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -231,7 +231,7 @@
   .param-name {
     display: block;
     font-size: 11px;
-    color: var(--muted);
+    color: var(--text-muted);
     padding-left: 2px;
   }
   select,
@@ -239,8 +239,8 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 4px 6px;
   }
   .filter,
@@ -315,14 +315,14 @@
   }
   .muted,
   .hint {
-    color: var(--muted);
+    color: var(--text-muted);
     margin: 0;
   }
   .hint {
     font-size: 12px;
   }
   .extra {
-    color: var(--muted);
+    color: var(--text-muted);
     white-space: pre-wrap;
     word-break: break-all;
   }
@@ -330,8 +330,8 @@
     margin: 0;
     padding: 8px;
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
     font-size: 12px;
     white-space: pre-wrap;

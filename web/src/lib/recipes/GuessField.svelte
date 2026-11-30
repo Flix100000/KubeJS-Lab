@@ -147,21 +147,21 @@
   }
   .nested {
     padding-left: 8px;
-    border-left: 2px solid var(--border);
+    border-left: 2px solid var(--line);
   }
   input,
   select {
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 4px 6px;
     min-width: 0;
   }
   input:focus,
   select:focus {
-    outline: 1px solid var(--accent);
+    outline: 1px solid var(--brand);
   }
   .raw,
   .key {
@@ -174,7 +174,7 @@
     flex: none;
     min-width: 70px;
     font-size: 12px;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .bad {
     border-color: var(--error);
@@ -190,7 +190,7 @@
     align-self: flex-start;
   }
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 11px;
     white-space: nowrap;
   }

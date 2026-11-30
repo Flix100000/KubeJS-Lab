@@ -154,8 +154,8 @@
     flex-direction: column;
     gap: 4px;
     padding: 6px;
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     background: var(--bg);
   }
   .row {
@@ -166,7 +166,7 @@
   }
   .small-row {
     font-size: 12px;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .small-row label {
     display: flex;
@@ -174,7 +174,7 @@
     gap: 4px;
   }
   .label {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   input[type='number'] {
@@ -184,9 +184,9 @@
   select {
     font: inherit;
     color: var(--text);
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    background: var(--bar);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 3px 5px;
   }
   .json {
@@ -207,6 +207,6 @@
     align-self: flex-start;
   }
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
   }
 </style>

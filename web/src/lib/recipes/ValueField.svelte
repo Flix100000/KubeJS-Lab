@@ -138,14 +138,14 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 4px 6px;
     min-width: 0;
   }
   input:focus,
   select:focus {
-    outline: 1px solid var(--accent);
+    outline: 1px solid var(--brand);
   }
   :global(.recipe-form .id input),
   .code,
@@ -178,7 +178,7 @@
     flex: none;
   }
   .data.set {
-    color: var(--accent);
+    color: var(--brand);
   }
   .dot {
     position: absolute;
@@ -187,6 +187,6 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: var(--accent);
+    background: var(--brand);
   }
 </style>

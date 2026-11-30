@@ -57,8 +57,8 @@
   .tabs {
     display: flex;
     overflow-x: auto;
-    background: var(--panel);
-    border-bottom: 1px solid var(--border);
+    background: var(--bar);
+    border-bottom: 1px solid var(--line);
     min-height: 33px;
     scrollbar-width: thin;
   }
@@ -67,19 +67,19 @@
     align-items: center;
     gap: 6px;
     padding: 0 6px 0 12px;
-    border-right: 1px solid var(--border);
-    color: var(--muted);
+    border-right: 1px solid var(--line);
+    color: var(--text-muted);
     cursor: pointer;
     white-space: nowrap;
     user-select: none;
   }
   .tab:hover {
-    background: var(--hover);
+    background: var(--surface-2);
   }
   .tab.active {
     background: var(--bg);
     color: var(--text);
-    box-shadow: inset 0 2px 0 var(--accent);
+    box-shadow: inset 0 2px 0 var(--brand);
   }
   .name.errors {
     color: var(--error);
@@ -92,12 +92,12 @@
     height: 18px;
     padding: 0;
     background: none;
-    border-radius: 3px;
+    border-radius: var(--radius);
   }
   /* A cross, or a dot while there are unsaved changes (the cross shows on hover). */
   .close::before {
     content: '×';
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 15px;
     line-height: 18px;
     visibility: hidden;
@@ -117,6 +117,6 @@
     font-size: 15px;
   }
   .close:hover {
-    background: var(--hover);
+    background: var(--surface-2);
   }
 </style>

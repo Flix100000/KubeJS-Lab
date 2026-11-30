@@ -73,7 +73,7 @@
 
 <style>
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .recipes {
@@ -89,8 +89,8 @@
     align-items: center;
     gap: 8px;
     padding: 4px 6px;
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
   }
   .inputs {
     display: grid;
@@ -103,8 +103,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: var(--hover);
-    border-radius: 3px;
+    background: var(--surface-2);
+    border-radius: var(--radius);
   }
   .slot img {
     width: 22px;
@@ -129,7 +129,7 @@
     color: #fff;
   }
   .arrow {
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .info {
     display: flex;
@@ -138,7 +138,7 @@
     flex: 1;
   }
   .id {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 11px;
     overflow: hidden;
     text-overflow: ellipsis;

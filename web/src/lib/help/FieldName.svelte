@@ -38,7 +38,7 @@
   .code {
     font-size: 11px;
     font-weight: normal;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .only-code {
     font-size: 12px;

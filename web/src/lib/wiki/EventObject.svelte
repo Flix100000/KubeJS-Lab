@@ -105,14 +105,14 @@
   }
   .members li {
     padding: 5px 0;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
   }
   code {
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
     font-size: 13px;
   }
   .obj {
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .prop {
     color: var(--text);
@@ -128,7 +128,7 @@
     margin-top: 2px;
   }
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
 </style>

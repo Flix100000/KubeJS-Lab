@@ -220,7 +220,7 @@
   }
   /* Title and buttons keep their words together; a narrow form moves whole buttons down. */
   .id {
-    color: var(--accent);
+    color: var(--brand);
   }
   .grow {
     flex: 1;
@@ -241,7 +241,7 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   input,
@@ -249,8 +249,8 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 4px 6px;
   }
   input[type='number'] {
@@ -261,8 +261,8 @@
     flex-direction: column;
     gap: 6px;
     padding: 8px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
   }
   .pool-head,
   .pool-conditions {
@@ -276,10 +276,10 @@
     align-items: center;
     gap: 4px;
     font-size: 12px;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .label {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .entries {
@@ -289,7 +289,7 @@
   }
   details {
     font-size: 12px;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   details[open] {
     display: flex;
@@ -308,7 +308,7 @@
     font-size: 12px;
   }
   .simulate {
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--line);
     padding-top: 8px;
   }
   .simulate summary {

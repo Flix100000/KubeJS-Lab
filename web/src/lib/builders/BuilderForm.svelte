@@ -360,8 +360,8 @@
     align-items: center;
     gap: 10px;
     padding: 6px 8px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
   }
   .thumb {
     width: 36px;
@@ -370,13 +370,13 @@
     place-items: center;
     flex: none;
     background: repeating-conic-gradient(#3a3a3a 0% 25%, #2a2a2a 0% 50%) 0 0 / 8px 8px;
-    border-radius: 4px;
+    border-radius: var(--radius);
   }
   .thumb img {
     image-rendering: pixelated;
   }
   .none {
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .texture-text {
     display: flex;
@@ -385,7 +385,7 @@
     flex: 1;
     min-width: 0;
     font-size: 12px;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .texture-text code {
     color: var(--text);
@@ -395,8 +395,8 @@
     font-size: 11px;
   }
   .group {
-    border: 1px solid var(--border);
-    border-radius: 6px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 4px 8px 6px;
   }
   .group-head {
@@ -427,7 +427,7 @@
   .param-name {
     display: block;
     font-size: 11px;
-    color: var(--muted);
+    color: var(--text-muted);
     padding-left: 2px;
   }
   .head {
@@ -439,7 +439,7 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .grow {
@@ -451,8 +451,8 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 4px 6px;
   }
   .grow input,
@@ -514,19 +514,19 @@
     padding: 2px 8px;
   }
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
     margin: 0;
   }
   .extra {
-    color: var(--muted);
+    color: var(--text-muted);
     word-break: break-all;
   }
   .preview {
     margin: 0;
     padding: 8px;
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
     font-size: 12px;
     white-space: pre-wrap;

@@ -144,7 +144,7 @@
   }
   .palette {
     display: flex;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
   }
   .shade {
     width: 16px;
@@ -160,8 +160,8 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 4px 6px;
     min-width: 0;
   }
@@ -169,12 +169,12 @@
     width: 40px;
     height: 28px;
     padding: 0;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     background: var(--bg);
   }
   .hint {
     margin: 0;
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .warn {

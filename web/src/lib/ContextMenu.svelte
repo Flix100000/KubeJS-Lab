@@ -66,22 +66,22 @@
     margin: 0;
     padding: 4px;
     min-width: 180px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    background: var(--bar);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-pop);
   }
   button {
     display: block;
     width: 100%;
     text-align: left;
     background: none;
-    border-radius: 4px;
+    border-radius: var(--radius);
     padding: 5px 10px;
   }
   button:hover,
   button:focus-visible {
-    background: var(--selected);
+    background: var(--brand-tint);
     outline: none;
   }
   .danger {

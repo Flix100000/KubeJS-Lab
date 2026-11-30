@@ -83,9 +83,9 @@
     flex-direction: column;
     gap: 4px;
     padding: 6px 8px;
-    border: 1px solid var(--border);
-    border-left: 3px solid var(--accent);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--brand);
+    border-radius: var(--radius);
     background: var(--bg);
   }
   .card.bad {
@@ -101,9 +101,9 @@
     font: inherit;
     font-weight: 600;
     color: var(--text);
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    background: var(--bar);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 2px 4px;
   }
   .grow {
@@ -114,7 +114,7 @@
   }
   .muted {
     margin: 0;
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .warn {
@@ -128,6 +128,6 @@
   }
   .nested {
     padding-left: 10px;
-    border-left: 1px dashed var(--border);
+    border-left: 1px dashed var(--line);
   }
 </style>

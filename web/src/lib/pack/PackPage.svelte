@@ -104,20 +104,19 @@
   }
   h1 {
     margin: 0;
-    font-size: 22px;
-    font-weight: 600;
+    font: 600 26px/1.15 var(--font-pixel);
   }
   .intro {
     margin: 0;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .search {
     max-width: 420px;
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 6px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 7px 10px;
   }
   .empty {
@@ -125,7 +124,7 @@
     flex-direction: column;
     gap: 10px;
     align-items: flex-start;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .empty p {
     margin: 0;
@@ -134,7 +133,7 @@
     margin: 0 0 8px;
     font-size: 13px;
     font-weight: 600;
-    color: var(--muted);
+    color: var(--text-muted);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
@@ -153,16 +152,16 @@
     gap: 10px;
     padding: 9px 11px;
     text-align: left;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    background: var(--bar);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     color: var(--text);
     cursor: pointer;
     min-width: 0;
   }
   .card:hover {
-    border-color: var(--accent);
-    background: var(--hover);
+    border-color: var(--brand);
+    background: var(--surface-2);
   }
   .icon {
     width: 24px;
@@ -180,7 +179,7 @@
   }
   .kind {
     font-size: 11px;
-    color: var(--accent);
+    color: var(--brand);
   }
   .name {
     font-weight: 600;
@@ -189,7 +188,7 @@
   .detail,
   .file {
     font-size: 11px;
-    color: var(--muted);
+    color: var(--text-muted);
     word-break: break-all;
   }
 </style>

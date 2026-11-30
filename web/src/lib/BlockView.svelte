@@ -128,7 +128,7 @@
   .loading {
     margin: 0;
     padding: 16px;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   /* Notes are yellow paper; the app's light text colour would vanish on them. */
   :global(.blocklyCommentText) {

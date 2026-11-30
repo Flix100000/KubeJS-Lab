@@ -215,7 +215,7 @@
     align-items: center;
     gap: 4px;
     flex-wrap: wrap;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .optional {
     font-size: 10px;
@@ -250,9 +250,9 @@
   textarea {
     font: inherit;
     color: var(--text);
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    background: var(--bar);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 2px 6px;
     min-width: 0;
   }
@@ -272,7 +272,7 @@
     gap: 3px;
   }
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .small {
     padding: 0 6px;
