@@ -654,6 +654,7 @@
   async function cancelPageForm() {
     const created = formMode.created;
     const back = formMode.from;
+    location.hash = back;
     endPageTask();
     if (created && openFiles.get(created)?.model.getValue().trim() === '' && !dirty.has(created)) {
       try {
@@ -664,16 +665,18 @@
         // It stays as an empty file; nothing is lost.
       }
     }
-    location.hash = back;
   }
 
   // Leaving a form page (main menu, back button …) asks first when something was filled in.
   let leaving = false;
+  /** The task whose page the route has reached; before that, the old route is not a "leave". */
+  let arrivedAt: string | null = null;
   $effect(() => {
     const task = formMode.task;
     if (!task || formMode.current !== 'page') return;
     const onForm = route.mode === 'build' && route.id === task;
-    if (onForm || leaving) return;
+    if (onForm) arrivedAt = task;
+    if (onForm || leaving || arrivedAt !== task) return;
     if (formMode.done || !anyFormOpen) {
       if (formMode.done || formMode.opened) endPageTask();
       return;
@@ -699,6 +702,8 @@
   $effect(() => {
     if (route.mode !== 'build' || !route.id || !me) return;
     if (formMode.task === route.id) return;
+    // The route lags behind a hash change made a moment ago (leaving after cancel): not a new arrival.
+    if (location.hash !== buildHref(route.id)) return;
     void startTask(route.id);
   });
 
@@ -1503,6 +1508,8 @@
 
   /** Opens a task's file (made if missing) with the cursor on a free line at its end. */
   async function openTaskFile(path: string) {
+    // Right after the page loads (a form page opened by its link) the file list may not be there yet.
+    if (!entries.some((e) => e.path === path)) await refreshFiles();
     if (!entries.some((e) => e.path === path)) {
       await createFile(path, '');
       await refreshFiles();
