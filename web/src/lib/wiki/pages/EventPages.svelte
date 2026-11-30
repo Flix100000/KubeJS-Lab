@@ -47,7 +47,7 @@
           <tr>
             <td><a href={wikiHref('event', `${group.name}.${e.name}`)}><code>{group.name}.{e.name}</code></a></td>
             <td class="what">{eventDescription(group.name, e.name) ?? ''}</td>
-            <td>{#each e.scriptTypes as type (type)}<span class="badge {type}">{type}</span>{/each}</td>
+            <td>{#each e.scriptTypes as type (type)}<a class="badge {type}" href={wikiHref('basics', type)} title={t('wiki.badgeHint')}>{type}</a>{/each}</td>
             <td class="muted">
               {#if e.target}{targetText(e.target)}{e.targetRequired ? '' : ` (${t('wiki.optional')})`}{/if}
             </td>
@@ -58,7 +58,7 @@
   {:else if kind === 'event' && group && event}
     <h1><code>{group.name}.{event.name}</code></h1>
     <p class="subtitle">
-      {#each event.scriptTypes as type (type)}<span class="badge {type}">{type}</span>{/each}
+      {#each event.scriptTypes as type (type)}<a class="badge {type}" href={wikiHref('basics', type)} title={t('wiki.badgeHint')}>{type}</a>{/each}
       {t('wiki.inFolders', { folders: event.scriptTypes.map((type) => `${type}_scripts`).join(', ') })}
       {#if event.mod} · <a href={wikiHref('addon', event.mod)}>{event.mod}</a>{/if}
     </p>

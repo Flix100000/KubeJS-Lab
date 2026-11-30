@@ -39,7 +39,7 @@
     {#if binding}
       <h1><code>{binding.name}</code></h1>
       <p class="subtitle">
-        {#each binding.scriptTypes as type (type)}<span class="badge {type}">{type}</span>{/each}
+        {#each binding.scriptTypes as type (type)}<a class="badge {type}" href={wikiHref('basics', type)} title={t('wiki.badgeHint')}>{type}</a>{/each}
         {t(`wiki.bindingKind.${binding.kind}` as const)}
         {#if binding.type} · <TypeRef type={binding.type} />{/if}
       </p>

@@ -1,7 +1,7 @@
 // Where the app is, kept in the URL hash: `#/wiki/event/ServerEvents.recipes`. That way the back
 // button works and a wiki page can be shared as a link (the token never is: it leaves the hash on load).
 
-export type WikiKind = 'home' | 'addon' | 'group' | 'event' | 'binding' | 'recipe' | 'namespace' | 'registry' | 'class' | 'package' | 'search';
+export type WikiKind = 'home' | 'basics' | 'addon' | 'group' | 'event' | 'binding' | 'recipe' | 'namespace' | 'registry' | 'class' | 'package' | 'search';
 
 export interface Route {
   mode: 'start' | 'pack' | 'editor' | 'wiki' | 'recipes' | 'tags' | 'objects';

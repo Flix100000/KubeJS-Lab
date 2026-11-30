@@ -44,7 +44,7 @@
   {:else if kind === 'recipe' && type}
     <h1>{type.id}</h1>
     <p class="subtitle">
-      {t('wiki.recipeType')} · <span class="badge server">server</span>
+      {t('wiki.recipeType')} · <a class="badge server" href={wikiHref('basics', 'server')} title={t('wiki.badgeHint')}>server</a>
       {#if type.parent} · {t('wiki.basedOn')} <a href={wikiHref('recipe', type.parent)}>{type.parent}</a>{/if}
     </p>
 

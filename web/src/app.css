@@ -157,6 +157,15 @@ button.icon {
   color: var(--text);
 }
 
+/* Script-type badges in the wiki are links to their explanation. */
+a.badge {
+  text-decoration: none;
+}
+
+a.badge:hover {
+  filter: brightness(1.25);
+}
+
 .badge.startup {
   background: #6a4c93;
 }

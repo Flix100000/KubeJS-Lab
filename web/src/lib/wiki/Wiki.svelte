@@ -24,6 +24,7 @@
   import EventPages from './pages/EventPages.svelte';
   import Overview from './pages/Overview.svelte';
   import RecipePages from './pages/RecipePages.svelte';
+  import BasicsPage from './pages/BasicsPage.svelte';
   import RegistryPage from './pages/RegistryPage.svelte';
 
   interface Props {
@@ -173,6 +174,7 @@
       </ul>
     {:else}
       <a class="home" href={wikiHref('home')} class:active={route.kind === 'home'}>{t('wiki.home')}</a>
+      <a class="home" href={wikiHref('basics')} class:active={route.kind === 'basics'}>{t('wiki.basics')}</a>
 
       {#snippet section(key: string, title: string, count: number)}
         <button class="section" aria-expanded={!!open[key]} onclick={() => (open[key] = !open[key])}>
@@ -251,6 +253,8 @@
         <ClassPages kind={route.kind} id={route.id} {classIndex} />
       {:else if route.kind === 'registry'}
         <RegistryPage id={route.id} />
+      {:else if route.kind === 'basics'}
+        <BasicsPage id={route.id} />
       {/if}
     {/key}
   </article>
