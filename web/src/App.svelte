@@ -2545,12 +2545,14 @@
     <TopBar crumbs={crumbs} progress={reloadProgress} onsearch={() => (searchOpen = true)}>
       {#snippet actions()}
         {#if !away}
-          <button class="quiet fold" class:active={showBlocks} onclick={toggleBlocks} disabled={!canShowBlocks(current) || readOnly} title={t('action.blocks.title')}>
+          <span class="tool-group fold">
+          <button class="quiet" class:active={showBlocks} onclick={toggleBlocks} disabled={!canShowBlocks(current) || readOnly} title={t('action.blocks.title')}>
             {showBlocks ? t('action.code') : t('action.blocks')}
           </button>
-          <button class="quiet fold" onclick={formAtCursor} disabled={formKind === null || showBlocks} title={t('action.form.title')}>{t('action.form')}</button>
-          <button class="quiet fold" onclick={openPicker} disabled={!current || readOnly} title="Ctrl+Alt+I">{t('action.insertId')}</button>
-          <button class="quiet fold" class:active={historyOpen} onclick={() => (historyOpen = !historyOpen)} disabled={!current}>{t('action.history')}</button>
+          <button class="quiet" onclick={formAtCursor} disabled={formKind === null || showBlocks} title={t('action.form.title')}>{t('action.form')}</button>
+          <button class="quiet" onclick={openPicker} disabled={!current || readOnly} title="Ctrl+Alt+I">{t('action.insertId')}</button>
+          <button class="quiet" class:active={historyOpen} onclick={() => (historyOpen = !historyOpen)} disabled={!current}>{t('action.history')}</button>
+          </span>
           <button class="secondary" onclick={save} disabled={!current || busy || readOnly || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
           {#if reloadable(current)}
             <button onclick={saveAndReload} disabled={reloading || busy} title={settings.keySaveReload}>{t('action.saveReload')}</button>
@@ -2559,8 +2561,9 @@
         {#if away || !reloadable(current)}
           <button onclick={reloadScripts} disabled={reloading || !me?.reload}>{reloading ? t('action.reloading') : t('action.reload')}</button>
         {/if}
-        <button class="quiet" class:has-errors={panelErrors > 0} class:active={problemsOpen} onclick={() => (problemsOpen = !problemsOpen)}>
-          {t('action.problems', { count: String(panelProblems.length) })}
+        <button class="quiet problems-button" class:has-errors={panelErrors > 0} class:active={problemsOpen} onclick={() => (problemsOpen = !problemsOpen)} title={t('action.problems', { count: String(panelProblems.length) })}>
+          {t('problems.title')}
+          <span class="count" class:zero={panelProblems.length === 0}>{panelProblems.length}</span>
         </button>
       {/snippet}
       {#snippet menu()}
@@ -2968,11 +2971,48 @@
     grid-area: console;
     align-self: start;
   }
+  .problems-button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .count {
+    min-width: 18px;
+    padding: 0 5px;
+    box-sizing: border-box;
+    font: 600 11px/18px var(--font-mono);
+    text-align: center;
+    background: var(--warn-tint);
+    color: var(--warn);
+    border-radius: 9px;
+    animation: item-pop var(--dur) var(--ease);
+  }
+  .count.zero {
+    background: var(--surface-2);
+    color: var(--text-faint);
+  }
+  .has-errors .count {
+    background: var(--error-tint);
+    color: var(--error);
+  }
   .has-errors {
     color: var(--error) !important;
   }
+  /* The editor's tools: one quiet group beside Save. */
+  .tool-group {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    padding: 2px;
+    background: var(--bg-sunken);
+    border-radius: var(--radius);
+  }
+  .tool-group :global(button) {
+    padding: 3px 10px;
+    font-size: 13px;
+  }
   /* Editor tools fold into the ⋯ menu on narrow windows (AppMenu shows them there). */
-  @media (max-width: 1250px) {
+  @media (max-width: 1380px) {
     .fold {
       display: none;
     }

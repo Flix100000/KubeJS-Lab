@@ -2570,6 +2570,9 @@ const en = {
   'form.save': 'Save',
   'picker.hintField': 'Enter or click puts it into the field. Esc closes.',
   'layout.resize': 'Drag to resize · double click resets',
+  'nav.back': 'Back',
+  'nav.forward': 'Forward',
+  'nav.searchShort': 'Search or do …',
 };
 
 export type Key = keyof typeof en;
@@ -5144,6 +5147,9 @@ const de: Record<Key, string> = {
   'form.save': 'Speichern',
   'picker.hintField': 'Enter oder Klick setzt es ins Feld. Esc schließt.',
   'layout.resize': 'Ziehen zum Ändern der Größe · Doppelklick setzt zurück',
+  'nav.back': 'Zurück',
+  'nav.forward': 'Vor',
+  'nav.searchShort': 'Suchen oder tun …',
 };
 
 const LANG_KEY = 'kjslab.lang';

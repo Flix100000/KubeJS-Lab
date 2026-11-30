@@ -99,7 +99,7 @@
     text-align: left;
   }
 
-  @media (max-width: 1250px) {
+  @media (max-width: 1380px) {
     .narrow {
       display: flex;
     }
