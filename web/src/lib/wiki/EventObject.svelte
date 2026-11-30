@@ -115,10 +115,10 @@
     color: var(--muted);
   }
   .prop {
-    color: #9cdcfe;
+    color: var(--text);
   }
   .call {
-    color: #dcdcaa;
+    color: var(--code-function);
   }
   .type {
     margin-left: 8px;

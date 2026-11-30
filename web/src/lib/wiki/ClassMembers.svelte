@@ -102,15 +102,15 @@
     font-size: 13px;
   }
   .name {
-    color: #dcdcaa;
+    color: var(--code-function);
   }
   .mod {
-    color: #569cd6;
+    color: var(--code-keyword);
     /* Svelte drops a trailing space inside the span, so the gap comes from here. */
     margin-right: 1ch;
   }
   .param {
-    color: #9cdcfe;
+    color: var(--text);
   }
   .hint,
   .muted {

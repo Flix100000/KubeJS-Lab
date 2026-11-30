@@ -117,8 +117,12 @@ a {
 
 code,
 kbd,
-pre {
+pre,
+.mono {
   font-family: var(--font-mono);
+  /* `=>` stays two characters: people copy what they see. */
+  font-variant-ligatures: none;
+  font-feature-settings: 'liga' 0, 'calt' 0;
 }
 
 :focus-visible {
