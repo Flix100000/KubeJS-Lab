@@ -2891,6 +2891,8 @@
     grid-area: 2 / 1 / 3 / 3;
     min-height: 0;
     min-width: 0;
+    /* Every page rises in when it opens. */
+    animation: rise-in var(--dur) var(--ease);
   }
   /* Kept in the page while the wiki is open, so open files and their undo history stay. */
   .hidden {
