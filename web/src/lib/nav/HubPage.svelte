@@ -70,7 +70,7 @@
   <GeodeBand variant="hub">
     <div class="pack">
       <div>
-        <div class="kicker pixel">KubeJS <b>Lab</b></div>
+        {#if settings.packName.trim()}<div class="kicker pixel">KubeJS <b>Lab</b></div>{/if}
         <h1 class="pixel">{title}</h1>
       </div>
       {#if meta}
@@ -108,9 +108,10 @@
 
       <div class="group-label">{t('hub.groupLookUp')}</div>
       <div class="rows">
-        <MenuRow icon="minecraft:writable_book" title={pageTitle('pack')} text={pageText('pack')} href="#/pack" index={1} />
+        <MenuRow icon="minecraft:writable_book" pict="book" title={pageTitle('pack')} text={pageText('pack')} href="#/pack" index={1} />
         <MenuRow
           icon="minecraft:knowledge_book"
+          pict="recipe"
           title={pageTitle('recipes')}
           text={pageText('recipes')}
           count={shownRecipes === null ? undefined : shownRecipes.toLocaleString()}
@@ -119,14 +120,14 @@
           reason={noWiki}
           index={2}
         />
-        <MenuRow icon="minecraft:name_tag" title={pageTitle('tags')} text={pageText('tags')} href="#/tags" disabled={!wikiAllowed} reason={noWiki} index={3} />
+        <MenuRow icon="minecraft:name_tag" pict="tag" title={pageTitle('tags')} text={pageText('tags')} href="#/tags" disabled={!wikiAllowed} reason={noWiki} index={3} />
         <MenuRow icon="minecraft:book" title={pageTitle('objects')} text={pageText('objects')} href="#/objects" disabled={!wikiAllowed} reason={noWiki} index={4} />
-        <MenuRow icon="minecraft:bookshelf" title={pageTitle('wiki')} text={pageText('wiki')} href="#/wiki" disabled={!wikiAllowed} reason={noWiki} index={5} />
+        <MenuRow icon="minecraft:bookshelf" pict="book" title={pageTitle('wiki')} text={pageText('wiki')} href="#/wiki" disabled={!wikiAllowed} reason={noWiki} index={5} />
       </div>
 
       <div class="group-label">{t('hub.groupPros')}</div>
       <div class="rows">
-        <MenuRow icon="minecraft:command_block" title={pageTitle('editor')} text={pageText('editor')} href="#/" index={6} />
+        <MenuRow icon="minecraft:command_block" pict="code" title={pageTitle('editor')} text={pageText('editor')} href="#/" index={6} />
       </div>
     </div>
 
@@ -230,8 +231,9 @@
   .columns {
     display: grid;
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-    gap: 32px;
-    max-width: 1240px;
+    gap: 40px;
+    max-width: 1320px;
+    margin: 0 auto;
     padding: 18px 28px 40px;
   }
 

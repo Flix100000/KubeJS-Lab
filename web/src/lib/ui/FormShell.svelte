@@ -1,11 +1,15 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { itemIcon } from '../icons';
+  import Icon from './Icon.svelte';
+  import type { PictKind } from './Pictogram.svelte';
   import { t } from '../i18n.svelte';
   import Overlay from './Overlay.svelte';
   import { portal } from '../nav/formMode.svelte';
 
   interface Props {
+    /** The pictogram when the game cannot draw the icon. */
+    pict?: PictKind;
     /** `page`: a whole page (opened from the main menu); `overlay`: a window over the code editor. */
     mode: 'page' | 'overlay';
     icon?: string;
@@ -20,12 +24,12 @@
     size?: 'normal' | 'wide' | 'full';
   }
 
-  let { mode, icon, title, text, onclose, side, footer, children, size = 'wide' }: Props = $props();
+  let { mode, icon, title, text, onclose, side, footer, children, size = 'wide', pict = 'item' }: Props = $props();
 </script>
 
 {#snippet head()}
   <div class="head">
-    {#if icon}<img class="px icon" src={itemIcon(icon)} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />{/if}
+    {#if icon}<span class="icon"><Icon srcs={[itemIcon(icon)]} kind={pict} size={mode === 'page' ? 40 : 36} /></span>{/if}
     <div class="words">
       <h2 class="pixel">{title}</h2>
       {#if text}<p>{text}</p>{/if}
@@ -45,7 +49,7 @@
     </div>
   </Overlay>
 {:else}
-  <div class="form page" use:portal={'#form-page'} role="region" aria-label={title}>
+  <div class="form page" class:has-side={!!side} use:portal={'#form-page'} role="region" aria-label={title}>
     <div class="main">
       {@render head()}
       <div class="body">{@render children()}</div>
@@ -86,8 +90,26 @@
     padding: 18px 22px 12px;
   }
 
+  /* A page without a side column keeps its form in a centred column; one with it starts left. */
+  .page .main {
+    --pad: max(32px, calc((100% - 900px) / 2));
+    position: relative;
+  }
+
+  .page.has-side .main {
+    --pad: 32px;
+  }
+
   .page .head {
-    padding: 24px 32px 14px;
+    padding: 24px var(--pad) 14px;
+  }
+
+  /* The "explanations" switch belongs to the page, so it sits beside the title. */
+  .page .body > :global(.form-tools:first-child) {
+    position: absolute;
+    top: 30px;
+    right: var(--pad);
+    margin: 0;
   }
 
   .icon {
@@ -124,7 +146,7 @@
   }
 
   .page .body {
-    padding: 4px 32px 20px;
+    padding: 4px var(--pad) 20px;
   }
 
   .foot {
@@ -140,7 +162,7 @@
   .page .foot {
     position: sticky;
     bottom: 0;
-    padding: 14px 32px;
+    padding: 14px var(--pad);
   }
 
   .help {

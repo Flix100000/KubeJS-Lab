@@ -1,7 +1,11 @@
 <script lang="ts">
   import { itemIcon } from '../icons';
+  import Icon from './Icon.svelte';
+  import type { PictKind } from './Pictogram.svelte';
 
   interface Props {
+    /** The pictogram when the game cannot draw the icon. */
+    pict?: PictKind;
     /** An item id whose picture stands for the row. */
     icon?: string;
     title: string;
@@ -20,11 +24,11 @@
     index?: number;
   }
 
-  let { icon, title, text, count, featured = false, selected = false, disabled = false, reason, href, onclick, index = 0 }: Props = $props();
+  let { icon, title, text, count, featured = false, selected = false, disabled = false, reason, href, onclick, index = 0, pict = 'item' }: Props = $props();
 </script>
 
 {#snippet body()}
-  {#if icon}<img class="px icon" src={itemIcon(icon)} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />{/if}
+  {#if icon}<span class="icon"><Icon srcs={[itemIcon(icon)]} kind={pict} size={32} /></span>{/if}
   <span class="words">
     <span class="title">{title}</span>
     {#if text}<span class="text">{text}</span>{/if}

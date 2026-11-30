@@ -123,8 +123,8 @@
 
   .content {
     position: absolute;
-    left: 28px;
-    right: 28px;
+    left: max(28px, calc((100% - 1320px) / 2 + 28px));
+    right: max(28px, calc((100% - 1320px) / 2 + 28px));
     bottom: 16px;
     z-index: 3;
   }

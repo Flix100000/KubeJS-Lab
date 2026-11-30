@@ -4,7 +4,7 @@
  */
 
 /* On a wide page the fields do not stretch across the whole screen. */
-.form.page .body > * {
+.form.page.has-side .body > * {
   max-width: 880px;
 }
 
@@ -94,6 +94,7 @@
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+  max-width: 640px;
 }
 
 .form .row {
@@ -130,6 +131,10 @@
 .form .row > button.quiet.small:last-child:hover:not(:disabled) {
   background: var(--error-tint);
   color: var(--error);
+}
+
+.form .column > .row > .id {
+  max-width: none;
 }
 
 .form .grow {

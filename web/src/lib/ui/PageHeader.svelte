@@ -1,8 +1,12 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { itemIcon } from '../icons';
+  import Icon from './Icon.svelte';
+  import type { PictKind } from './Pictogram.svelte';
 
   interface Props {
+    /** The pictogram when the game cannot draw the icon. */
+    pict?: PictKind;
     icon?: string;
     title: string;
     /** One sentence: what this page is for. */
@@ -13,11 +17,11 @@
     compact?: boolean;
   }
 
-  let { icon, title, text, children, compact = false }: Props = $props();
+  let { icon, title, text, children, compact = false, pict = 'item' }: Props = $props();
 </script>
 
 <header class="page-header" class:compact>
-  {#if icon}<img class="px icon" src={itemIcon(icon)} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />{/if}
+  {#if icon}<span class="icon"><Icon srcs={[itemIcon(icon)]} kind={pict} size={compact ? 28 : 40} /></span>{/if}
   <div class="words">
     <h1 class="pixel">{title}</h1>
     <p>{text}</p>
