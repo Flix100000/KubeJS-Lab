@@ -200,6 +200,7 @@
     // Where the spot does not say what it expects, the tab from the settings.
     pickerKind = kind === null && settings.pickerTab !== 'auto' ? settings.pickerTab : pickKindFor(kind);
     pickerRegistry = undefined;
+    pickerForField = false;
     pickerOpen = true;
   }
   /** Set while an id block waits for the picker: the pick goes there instead of into the code. */
@@ -209,6 +210,7 @@
     pickerResolve?.(null);
     pickerKind = kind;
     pickerRegistry = registry;
+    pickerForField = true;
     pickerOpen = true;
     return new Promise((resolve) => {
       pickerResolve = (pick) => {
@@ -218,6 +220,8 @@
       };
     });
   }
+  /** The picker fills a form field (true) or inserts into the code at the cursor (false). */
+  let pickerForField = $state(false);
   let recipeForm = $state<{ request: RecipeFormRequest; catalog: RecipeCatalog } | null>(null);
   /** Opens the recipe form; resolves with the recipe's code, or null if it was closed. */
   async function openRecipeForm(code: string | null, receiver: string, indent: string): Promise<string | null> {
@@ -2862,6 +2866,7 @@
   <Picker
     initial={pickerKind}
     registry={pickerRegistry}
+    forField={pickerForField}
     onpick={(pick) => {
       pickerOpen = false;
       if (pickerResolve) {

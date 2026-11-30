@@ -2568,6 +2568,7 @@ const en = {
   'form.leave.confirm': 'Leave',
   'nav.unknownTask': 'There is no task "{task}". Pick one from the list.',
   'form.save': 'Save',
+  'picker.hintField': 'Enter or click puts it into the field. Esc closes.',
 };
 
 export type Key = keyof typeof en;
@@ -5140,6 +5141,7 @@ const de: Record<Key, string> = {
   'form.leave.confirm': 'Verlassen',
   'nav.unknownTask': 'Die Aufgabe „{task}“ gibt es nicht. Wähl eine aus der Liste.',
   'form.save': 'Speichern',
+  'picker.hintField': 'Enter oder Klick setzt es ins Feld. Esc schließt.',
 };
 
 const LANG_KEY = 'kjslab.lang';

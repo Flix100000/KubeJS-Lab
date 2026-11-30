@@ -38,9 +38,11 @@
     registry?: string;
     onpick: (pick: Pick) => void;
     onclose: () => void;
+    /** Picking fills a form field (not the code at the cursor): the hint says so. */
+    forField?: boolean;
   }
 
-  let { initial = 'item', registry, onpick, onclose }: Props = $props();
+  let { initial = 'item', registry, onpick, onclose, forField = false }: Props = $props();
 
   interface Row extends Searchable {
     id: string;
@@ -350,11 +352,11 @@
         {#each shown as row, i (row.id)}
           <li role="option" aria-selected={i === active} class="option">
             <button class="row" class:active={i === active} onclick={() => choose(row)} onmousemove={() => (active = i)}>
-              {#if row.icon}
-                <img src={itemIcon(row.icon)} alt="" width="32" height="32" loading="lazy" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />
-              {:else}
-                <span class="noicon"></span>
-              {/if}
+              <span class="item-slot">
+                {#if row.icon}
+                  <img src={itemIcon(row.icon)} alt="" width="24" height="24" loading="lazy" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />
+                {/if}
+              </span>
               <span class="id">{prefix}{row.id}</span>
               {#if row.name}<span class="name">{row.name}</span>{/if}
               {#if row.inputs && row.inputs.length > 0}
@@ -377,12 +379,33 @@
       {#if matches.length > LIMIT}
         <p class="muted">{t('picker.more', { count: String(matches.length - LIMIT) })}</p>
       {/if}
-      <p class="hint">{t('picker.hint')}{kind === 'block' ? ` ${t('picker.state.hintList')}` : ''}</p>
+      <p class="hint">{forField ? t('picker.hintField') : t('picker.hint')}{kind === 'block' ? ` ${t('picker.state.hintList')}` : ''}</p>
     {/if}
   </div>
 </div>
 
 <style>
+  .item-slot {
+    width: 32px;
+    height: 32px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    background: var(--slot);
+    box-shadow:
+      inset 2px 2px 0 var(--slot-dark),
+      inset -2px -2px 0 var(--slot-light);
+  }
+  .item-slot img {
+    width: 24px;
+    height: 24px;
+    image-rendering: pixelated;
+    transition: transform var(--dur-fast) var(--ease);
+  }
+  .row.active .item-slot img {
+    transform: translateY(-2px);
+  }
+
   .backdrop {
     position: fixed;
     inset: 0;
@@ -393,33 +416,37 @@
     z-index: 30;
   }
   .picker {
-    width: min(720px, calc(100vw - 32px));
-    max-height: 78vh;
+    width: min(760px, calc(100vw - 32px));
+    max-height: 80vh;
     display: flex;
     flex-direction: column;
-    background: var(--bar);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 12px;
+    background: var(--bg);
+    border: 1px solid var(--line-strong);
+    padding: 14px 16px 10px;
     box-shadow:
       0 -3px 0 var(--brand-strong),
       var(--shadow-pop);
+    animation: pop-in var(--dur) var(--ease);
   }
   .kinds {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
-    margin-bottom: 8px;
+    gap: 2px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--line);
   }
   .kind {
     background: none;
     color: var(--text-muted);
-    border: 1px solid var(--line);
+    font-weight: 500;
+    border-radius: 0;
+    box-shadow: inset 0 -2px 0 transparent;
+    padding: 6px 12px;
   }
   .kind.on {
     color: var(--text);
-    border-color: var(--brand);
     background: var(--brand-tint);
+    box-shadow: inset 0 -2px 0 var(--brand);
   }
   .registry {
     display: flex;
@@ -431,12 +458,6 @@
   }
   select {
     flex: 1;
-    font: inherit;
-    color: var(--text);
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 4px;
   }
   .searchbar {
     display: flex;
@@ -464,16 +485,8 @@
   .search {
     box-sizing: border-box;
     width: 100%;
-    padding: 6px 8px;
-    font: inherit;
-    color: var(--text);
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
+    padding: 8px 10px !important;
     margin-bottom: 8px;
-  }
-  .search:focus {
-    outline: 1px solid var(--brand);
   }
   .rows {
     flex: 1;
@@ -484,13 +497,17 @@
     list-style: none;
   }
   .row {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     width: 100%;
-    padding: 2px 6px;
+    padding: 4px 8px;
     background: none;
-    border-radius: var(--radius);
+    color: var(--text);
+    font-weight: 400;
+    border-radius: 0;
+    box-shadow: none;
     text-align: left;
   }
   .option {
@@ -588,12 +605,7 @@
   }
   .row.active {
     background: var(--brand-tint);
-  }
-  .row img,
-  .noicon {
-    width: 32px;
-    height: 32px;
-    flex: none;
+    box-shadow: inset 3px 0 0 var(--brand);
   }
   .id {
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;

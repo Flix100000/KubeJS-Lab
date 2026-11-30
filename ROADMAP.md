@@ -313,6 +313,27 @@ the maintainer 2026-11-30: style "Geode", KubeJS purple as brand colour, Start a
       type), wiki, recipe/tag browsers, objects, My pack, dialogs; animations (page rise-in,
       staggered menu rows, crystal shimmer, item pop, reload progress on the amethyst strip).
 
+## Phase 14 · Polish program
+
+After the redesign changed the look, everything gets a second pass for feel and finish
+(asked by the maintainer 2026-11-30: forms and lists first, then everything else).
+
+- [x] **14.1 One form layout** – shared `lib/ui/forms.css` for fields (name left, input right,
+      help under it), section headings, list rows with a dashed "+ add", notes and "still
+      missing" boxes, code previews, a max width on wide pages; 288 duplicated rules removed.
+- [x] **14.2 Item inputs** – every id input is slot + field + search: the slot shows the item,
+      a block's item, a mob's spawn egg, `#` for tags and `@` for mods, and picks on click.
+- [ ] **14.3 Picker** – results as slots with Minecraft tooltips, wording that fits forms
+      ("puts it into the field") as well as code ("inserts at the cursor").
+- [ ] **14.4 Lists** – recipe browser rows, tag list, objects, My pack cards, problems, search
+      results, history and trash: same row height, hover, selection bar, item slots.
+- [ ] **14.5 Recipe fields** – value fields and the item stack editor (count, NBT/components)
+      on the shared layout, result as a big slot.
+- [ ] **14.6 Empty and loading states** – one empty state and one loading look everywhere,
+      instead of single grey lines.
+- [ ] **14.7 Details** – help toggle placement, small "×" remove buttons as icon buttons,
+      focus rings, keyboard flow through forms, German texts that wrap.
+
 ## Ideas, not planned yet
 
 Picked up along the way; each may become a milestone later. Release is not planned: it comes when
