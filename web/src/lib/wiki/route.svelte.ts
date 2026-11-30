@@ -4,14 +4,17 @@
 export type WikiKind = 'home' | 'basics' | 'addon' | 'group' | 'event' | 'binding' | 'recipe' | 'namespace' | 'registry' | 'class' | 'package' | 'search';
 
 export interface Route {
-  mode: 'start' | 'pack' | 'editor' | 'wiki' | 'recipes' | 'tags' | 'objects';
+  mode: 'start' | 'build' | 'pack' | 'editor' | 'wiki' | 'recipes' | 'tags' | 'objects';
   kind: WikiKind;
   id: string;
 }
 
-function parse(hash: string): Route {
+export function parseHash(hash: string): Route {
   // No hash at all (a fresh link) lands on the start page; `#/` is the editor.
   if (hash === '' || /^#\/start\/?$/.test(hash)) return { mode: 'start', kind: 'home', id: '' };
+  // `#/build` lists every task; `#/build/<task>` is that task's form as a page.
+  const build = hash.match(/^#\/build(?:\/(.+?))?\/?$/);
+  if (build) return { mode: 'build', kind: 'home', id: build[1] ? decodeURIComponent(build[1]) : '' };
   if (/^#\/pack\/?$/.test(hash)) return { mode: 'pack', kind: 'home', id: '' };
   // `#/recipes/<recipe type>` opens the browser filtered to one type.
   const recipes = hash.match(/^#\/recipes(?:\/(.+))?\/?$/);
@@ -23,9 +26,9 @@ function parse(hash: string): Route {
   return { mode: 'wiki', kind: (match[1] as WikiKind) ?? 'home', id: match[2] ? decodeURIComponent(match[2]) : '' };
 }
 
-export const route = $state<Route>(parse(location.hash));
+export const route = $state<Route>(parseHash(location.hash));
 
-addEventListener('hashchange', () => Object.assign(route, parse(location.hash)));
+addEventListener('hashchange', () => Object.assign(route, parseHash(location.hash)));
 
 /** The link to a wiki page, for href attributes. */
 export function wikiHref(kind: WikiKind, id = ''): string {
@@ -64,4 +67,13 @@ export function openStart(): void {
 export function openEditor(): void {
   // Keeps the history entry, so the back button returns to the wiki page.
   location.hash = '#/';
+}
+
+/** The link to the task list, or to one task's form page (`recipe:minecraft:smelting`). */
+export function buildHref(task = ''): string {
+  return task ? `#/build/${encodeURIComponent(task)}` : '#/build';
+}
+
+export function openBuild(task = ''): void {
+  location.hash = buildHref(task);
 }
