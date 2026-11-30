@@ -294,18 +294,7 @@ export async function writeAsset(path: string, png: Blob): Promise<void> {
   await call('PUT', `/api/asset?${query({ path })}`, png);
 }
 
-/** A texture from the game's loaded resources (`minecraft`, `item/diamond`); works in an img tag. */
-export function textureUrl(namespace: string, path: string): string {
-  return `/icons/texture/${namespace}/${path}.png`;
-}
-
-/** Where the picture of an item is; works in an img tag, no token needed. */
-export function itemIcon(id: string): string {
-  // A block state (`minecraft:oak_log[axis=x]`) shows its block.
-  id = id.replace(/\[.*$/, '');
-  const [namespace, path] = id.includes(':') ? id.split(':', 2) : ['minecraft', id];
-  return `/icons/item/${namespace}/${path}.png`;
-}
+export { textureUrl, itemIcon } from './icons';
 
 /** Reloads data and server scripts like /reload, waits for it, and returns what KubeJS found. */
 export async function reload(): Promise<ScriptProblem[]> {

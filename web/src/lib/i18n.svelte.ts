@@ -2510,6 +2510,8 @@ const en = {
   'label.param.effect.duration': 'ticks (20 = 1 s)',
   'label.param.effect.amplifier': 'level (0 = I)',
   'label.param.effect.probability': 'chance (0–1)',
+  'form.help.title': 'What happens here?',
+  'ui.close': 'Close',
 };
 
 export type Key = keyof typeof en;
@@ -5024,6 +5026,8 @@ const de: Record<Key, string> = {
   'label.param.effect.duration': 'Ticks (20 = 1 s)',
   'label.param.effect.amplifier': 'Stufe (0 = I)',
   'label.param.effect.probability': 'Chance (0–1)',
+  'form.help.title': 'Was passiert hier?',
+  'ui.close': 'Schließen',
 };
 
 const LANG_KEY = 'kjslab.lang';
