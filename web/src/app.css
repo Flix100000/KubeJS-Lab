@@ -127,7 +127,8 @@ pre,
 
 :focus-visible {
   outline: 2px solid var(--brand);
-  outline-offset: 1px;
+  outline-offset: 2px;
+  transition: outline-offset var(--dur-fast) var(--ease);
 }
 
 /* ---------- buttons ----------
@@ -227,7 +228,9 @@ textarea {
   border: 2px solid var(--line);
   border-radius: var(--radius);
   padding: 4px 8px;
-  transition: border-color var(--dur-fast) var(--ease);
+  transition:
+    border-color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
 }
 
 input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):hover,
@@ -241,6 +244,7 @@ select:focus,
 textarea:focus {
   border-color: var(--brand);
   outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent);
 }
 
 /* Dropdowns: our own arrow, and where the browser lets us (Chrome/Edge 135+), the open list too. */

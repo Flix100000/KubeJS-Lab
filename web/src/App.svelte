@@ -2562,7 +2562,7 @@
           <button onclick={reloadScripts} disabled={reloading || !me?.reload}>{reloading ? t('action.reloading') : t('action.reload')}</button>
         {/if}
         <button class="quiet problems-button" class:has-errors={panelErrors > 0} class:active={problemsOpen} onclick={() => (problemsOpen = !problemsOpen)} title={t('action.problems', { count: String(panelProblems.length) })}>
-          {t('problems.title')}
+          <span class="problems-label">{t('problems.title')}</span>
           <span class="count" class:zero={panelProblems.length === 0}>{panelProblems.length}</span>
         </button>
       {/snippet}
@@ -2976,6 +2976,11 @@
   .console-split {
     grid-area: console;
     align-self: start;
+  }
+  @media (max-width: 1000px) {
+    .problems-label {
+      display: none;
+    }
   }
   .problems-button {
     display: flex;

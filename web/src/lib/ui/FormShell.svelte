@@ -25,6 +25,26 @@
   }
 
   let { mode, icon, title, text, onclose, side, footer, children, size = 'wide', pict = 'item' }: Props = $props();
+
+  /** Ctrl+Enter presses the form's main button (the last one in the footer), wherever the focus is. */
+  function keys(event: KeyboardEvent) {
+    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
+    const root = event.currentTarget as HTMLElement;
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('.foot button')];
+    const main = buttons.at(-1);
+    if (!main || main.disabled) return;
+    event.preventDefault();
+    main.click();
+  }
+
+  /** A form page puts the cursor into its first field, so typing can start right away. */
+  function firstField(node: HTMLElement) {
+    const timer = setTimeout(() => {
+      if (node.contains(document.activeElement)) return;
+      node.querySelector<HTMLElement>('.body input:not([type="checkbox"]):not([type="radio"]), .body select, .body textarea')?.focus();
+    }, 50);
+    return { destroy: () => clearTimeout(timer) };
+  }
 </script>
 
 {#snippet head()}
@@ -39,21 +59,23 @@
 
 {#if mode === 'overlay'}
   <Overlay label={title} {onclose} {size}>
-    <div class="form overlay">
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="form overlay" onkeydown={keys}>
       {@render head()}
       <div class="body">
         {@render children()}
         {#if side}<aside class="help inline"><h3>{t('form.help.title')}</h3>{@render side()}</aside>{/if}
       </div>
-      <div class="foot">{@render footer()}</div>
+      <div class="foot">{@render footer()}<span class="keys"><kbd>Ctrl</kbd> <kbd>Enter</kbd></span></div>
     </div>
   </Overlay>
 {:else}
-  <div class="form page" class:has-side={!!side} use:portal={'#form-page'} role="region" aria-label={title}>
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <div class="form page" class:has-side={!!side} use:portal={'#form-page'} use:firstField role="region" aria-label={title} onkeydown={keys}>
     <div class="main">
       {@render head()}
       <div class="body">{@render children()}</div>
-      <div class="foot">{@render footer()}</div>
+      <div class="foot">{@render footer()}<span class="keys"><kbd>Ctrl</kbd> <kbd>Enter</kbd></span></div>
     </div>
     {#if side}<aside class="help side"><h3>{t('form.help.title')}</h3>{@render side()}</aside>{/if}
   </div>
@@ -163,6 +185,20 @@
     position: sticky;
     bottom: 0;
     padding: 14px var(--pad);
+  }
+
+  /* The shortcut for the main button, quietly at the end of the button row. */
+  .keys {
+    margin-left: auto;
+    color: var(--text-faint);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 700px) {
+    .keys {
+      display: none;
+    }
   }
 
   .help {

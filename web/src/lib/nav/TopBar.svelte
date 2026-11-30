@@ -36,7 +36,7 @@
     <a class="home" href="#/start" title={t('nav.mainMenu')}>
       <span class="name pixel">KubeJS <b>Lab</b></span>
       <span class="sep">·</span>
-      <span>{t('nav.mainMenu')}</span>
+      <span class="menu-word">{t('nav.mainMenu')}</span>
     </a>
     <nav class="crumbs" aria-label="breadcrumb">
       {#each crumbs as crumb, i (i)}
@@ -195,6 +195,13 @@
 
   .actions :global(button) {
     white-space: nowrap;
+  }
+
+  @media (max-width: 1000px) {
+    .sep,
+    .menu-word {
+      display: none;
+    }
   }
 
   @media (max-width: 1100px) {
