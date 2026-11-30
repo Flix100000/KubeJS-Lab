@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
@@ -40,6 +41,9 @@ export default defineConfig({
       '/api': 'http://127.0.0.1:8765',
       '/icons': 'http://127.0.0.1:8765',
     },
+  },
+  test: {
+    setupFiles: ['src/test-setup.ts'],
   },
   build: {
     outDir: 'dist',
