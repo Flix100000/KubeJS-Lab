@@ -118,7 +118,7 @@
   import ProblemsPanel, { type PanelProblem } from './lib/ProblemsPanel.svelte';
   import TrashDialog from './lib/TrashDialog.svelte';
   import { formatTime, locale, t, toggleLang } from './lib/i18n.svelte';
-  import { languageFor, monaco } from './lib/monaco';
+  import { geodeTheme, languageFor, monaco } from './lib/monaco';
   import { canCreateIn, canWrite, type Me } from './lib/permissions';
   import { scriptTypeOf, useTypings } from './lib/typings';
   import { buildTree, isEditable, isPicture, type TreeNode } from './lib/tree';
@@ -2419,7 +2419,8 @@
   onMount(() => {
     editor = monaco.editor.create(container, {
       model: null,
-      theme: 'vs-dark',
+      theme: geodeTheme(),
+      fontFamily: "'IBM Plex Mono', Consolas, monospace",
       automaticLayout: true,
       minimap: { enabled: false },
       fontSize: 14,

@@ -164,24 +164,28 @@ function readableCode() {
   }
 }
 
+/** A token from app.css (Blockly takes colours as plain strings, not CSS variables). */
+const token = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+
 const theme = () =>
-  Blockly.Theme.defineTheme('kjslab-dark', {
-    name: 'kjslab-dark',
+  Blockly.Theme.defineTheme('kjslab-geode', {
+    name: 'kjslab-geode',
     base: Blockly.Themes.Classic,
     componentStyles: {
-      workspaceBackgroundColour: '#1e1e1e',
-      toolboxBackgroundColour: '#252526',
-      toolboxForegroundColour: '#d4d4d4',
-      flyoutBackgroundColour: '#2d2d2d',
-      flyoutForegroundColour: '#d4d4d4',
-      flyoutOpacity: 1,
-      scrollbarColour: '#555555',
-      scrollbarOpacity: 0.6,
-      insertionMarkerColour: '#ffffff',
-      insertionMarkerOpacity: 0.3,
-      cursorColour: '#4fc1ff',
+      workspaceBackgroundColour: token('--bg', '#17161c'),
+      toolboxBackgroundColour: token('--bar', '#121116'),
+      toolboxForegroundColour: token('--text', '#ece7dc'),
+      flyoutBackgroundColour: token('--surface', '#1f1d26'),
+      flyoutForegroundColour: token('--text', '#ece7dc'),
+      flyoutOpacity: 0.97,
+      scrollbarColour: token('--line-strong', '#3b3448'),
+      scrollbarOpacity: 0.8,
+      insertionMarkerColour: token('--brand', '#b18cff'),
+      insertionMarkerOpacity: 0.4,
+      cursorColour: token('--brand', '#b18cff'),
+      selectedGlowColour: token('--brand', '#b18cff'),
     },
-    fontStyle: { family: 'system-ui, "Segoe UI", sans-serif', size: 11 },
+    fontStyle: { family: "'Figtree', system-ui, sans-serif", size: 11, weight: '600' },
   });
 
 const category = (name: string, colour: string, types: string[]) => ({
@@ -303,7 +307,7 @@ export function createBlockEditor(
       move: { scrollbars: true, drag: true, wheel: true },
       // Wheel scrolls, Ctrl+wheel (and a trackpad pinch) zooms, dragging the empty canvas moves it.
       zoom: { controls: true, wheel: true, pinch: true, startScale: 0.9, minScale: 0.3, maxScale: 2, scaleSpeed: 1.05 },
-      grid: { spacing: 24, length: 2, colour: '#2b2b2b', snap: true },
+      grid: { spacing: 24, length: 2, colour: token('--line', '#2c2934'), snap: true },
     });
     ws.addChangeListener((event) => {
       if (event.type === Blockly.Events.SELECTED) {

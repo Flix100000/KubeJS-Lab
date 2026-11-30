@@ -19,7 +19,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { t } from './i18n.svelte';
-  import { languageFor, monaco } from './monaco';
+  import { geodeTheme, languageFor, monaco } from './monaco';
   import { formMode } from './nav/formMode.svelte';
 
   interface Props {
@@ -50,7 +50,8 @@
     const before = models[0].before;
     const after = models[0].after;
     diff = monaco.editor.createDiffEditor(container, {
-      theme: 'vs-dark',
+      theme: geodeTheme(),
+      fontFamily: "'IBM Plex Mono', Consolas, monospace",
       automaticLayout: true,
       readOnly: true,
       originalEditable: false,

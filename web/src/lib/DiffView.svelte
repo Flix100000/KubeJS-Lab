@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { languageFor, monaco } from './monaco';
+  import { geodeTheme, languageFor, monaco } from './monaco';
 
   interface Props {
     /** Shown read-only on the left. */
@@ -28,7 +28,8 @@
 
   onMount(() => {
     const editor = monaco.editor.createDiffEditor(container, {
-      theme: 'vs-dark',
+      theme: geodeTheme(),
+      fontFamily: "'IBM Plex Mono', Consolas, monospace",
       automaticLayout: true,
       originalEditable: false,
       minimap: { enabled: false },
