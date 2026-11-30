@@ -96,7 +96,7 @@
 
 <style>
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .filter {
@@ -106,8 +106,8 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
   }
   .entries {
     display: grid;
@@ -124,11 +124,11 @@
     width: 100%;
     padding: 2px 4px;
     background: none;
-    border-radius: 4px;
+    border-radius: var(--radius);
     text-align: left;
   }
   .entry:hover {
-    background: var(--hover);
+    background: var(--surface-2);
   }
   .entry img,
   .noicon {
@@ -150,7 +150,7 @@
     white-space: nowrap;
   }
   details {
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
     padding: 2px 0;
   }
   summary {
@@ -160,11 +160,11 @@
     background: none;
     padding: 0 4px;
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    color: var(--accent);
+    color: var(--brand);
   }
   .values {
     margin: 4px 0 6px 18px;
-    color: var(--muted);
+    color: var(--text-muted);
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
     font-size: 12px;
     word-break: break-word;

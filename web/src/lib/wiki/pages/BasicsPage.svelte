@@ -75,8 +75,8 @@
     scroll-margin-top: 12px;
   }
   section.focus {
-    border-left-color: var(--accent);
-    background: var(--panel);
+    border-left-color: var(--brand);
+    background: var(--bar);
   }
   h2 .badge {
     margin-right: 8px;

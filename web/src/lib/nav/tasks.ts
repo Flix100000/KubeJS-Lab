@@ -1,0 +1,122 @@
+// Everything a player can start from the main menu, the "Build new" page and the Ctrl K search.
+import { hasKey, t } from '../i18n.svelte';
+
+/** One thing a player of the editor may want to do; the app knows how to start it. */
+export interface StartTask {
+  id: string;
+  /** An item whose picture stands for the task. */
+  icon: string;
+  /** A path in the area the task writes to, to grey it out without permission; null = reads only. */
+  writes: string | null;
+}
+
+export const START_GROUPS: { id: string; tasks: StartTask[] }[] = [
+  {
+    id: 'objects',
+    tasks: [
+      { id: 'item', icon: 'minecraft:emerald', writes: 'startup_scripts/x.js' },
+      { id: 'block', icon: 'minecraft:emerald_block', writes: 'startup_scripts/x.js' },
+      { id: 'modifyItem', icon: 'minecraft:anvil', writes: 'startup_scripts/x.js' },
+      { id: 'tier', icon: 'minecraft:diamond_pickaxe', writes: 'startup_scripts/x.js' },
+      { id: 'creative', icon: 'minecraft:chest', writes: 'startup_scripts/x.js' },
+    ],
+  },
+  {
+    id: 'recipes',
+    tasks: [
+      { id: 'recipe', icon: 'minecraft:crafting_table', writes: 'server_scripts/x.js' },
+      { id: 'replace', icon: 'minecraft:hopper', writes: 'server_scripts/x.js' },
+      { id: 'tag', icon: 'minecraft:name_tag', writes: 'server_scripts/x.js' },
+      { id: 'compost', icon: 'minecraft:composter', writes: 'server_scripts/x.js' },
+    ],
+  },
+  {
+    id: 'reactions',
+    tasks: [
+      { id: 'rule', icon: 'minecraft:redstone', writes: 'server_scripts/x.js' },
+      { id: 'command', icon: 'minecraft:command_block', writes: 'server_scripts/x.js' },
+      { id: 'keybind', icon: 'minecraft:lever', writes: 'startup_scripts/x.js' },
+    ],
+  },
+  {
+    id: 'world',
+    tasks: [
+      { id: 'ore', icon: 'minecraft:diamond_ore', writes: 'data/x.json' },
+      { id: 'biome', icon: 'minecraft:oak_sapling', writes: 'data/x.json' },
+      { id: 'blockDrops', icon: 'minecraft:iron_pickaxe', writes: 'server_scripts/x.js' },
+      { id: 'entityDrops', icon: 'minecraft:bone', writes: 'server_scripts/x.js' },
+      { id: 'lootmod', icon: 'minecraft:chest_minecart', writes: 'data/x.json' },
+      { id: 'spawn', icon: 'minecraft:zombie_head', writes: 'server_scripts/x.js' },
+    ],
+  },
+  {
+    id: 'progress',
+    tasks: [
+      { id: 'advancement', icon: 'minecraft:knowledge_book', writes: 'data/x.json' },
+      { id: 'enchantment', icon: 'minecraft:enchanted_book', writes: 'data/x.json' },
+      { id: 'damage', icon: 'minecraft:cactus', writes: 'data/x.json' },
+      { id: 'trim', icon: 'minecraft:coast_armor_trim_smithing_template', writes: 'data/x.json' },
+    ],
+  },
+  {
+    id: 'looks',
+    tasks: [
+      { id: 'painting', icon: 'minecraft:painting', writes: 'data/x.json' },
+      { id: 'sound', icon: 'minecraft:music_disc_cat', writes: 'data/x.json' },
+      { id: 'tooltip', icon: 'minecraft:writable_book', writes: 'client_scripts/x.js' },
+      { id: 'viewer', icon: 'minecraft:spyglass', writes: 'client_scripts/x.js' },
+      { id: 'translations', icon: 'minecraft:book', writes: null },
+    ],
+  },
+  {
+    id: 'look',
+    tasks: [
+      { id: 'pack', icon: 'minecraft:chest', writes: null },
+      { id: 'recipeBrowser', icon: 'minecraft:knowledge_book', writes: null },
+      { id: 'tagBrowser', icon: 'minecraft:name_tag', writes: null },
+      { id: 'wiki', icon: 'minecraft:bookshelf', writes: null },
+      { id: 'code', icon: 'minecraft:command_block', writes: null },
+    ],
+  },
+];
+
+/** A task's name and one-line hint, translated. */
+/** Unknown ids (an old link, a stale "Continue" entry) come back as they are instead of failing. */
+export const taskTitle = (id: string) => {
+  const key = `start.task.${id}`;
+  return hasKey(key) ? t(key) : id;
+};
+export const taskHint = (id: string) => {
+  const key = `start.hint.${id}`;
+  return hasKey(key) ? t(key) : '';
+};
+
+/** Every task whose name or hint contains all the words, in menu order. */
+export function searchTasks(query: string): StartTask[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return START_GROUPS.flatMap((g) => g.tasks).filter((task) => {
+    const text = `${taskTitle(task.id)} ${taskHint(task.id)}`.toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+}
+
+/** Pages Ctrl K finds besides the tasks. `wiki`: needs the wiki permission. */
+export interface PageLink {
+  id: 'build' | 'pack' | 'recipes' | 'tags' | 'objects' | 'wiki' | 'editor';
+  icon: string;
+  hash: string;
+  wiki: boolean;
+}
+
+export const PAGES: PageLink[] = [
+  { id: 'build', icon: 'minecraft:emerald', hash: '#/build', wiki: false },
+  { id: 'pack', icon: 'minecraft:writable_book', hash: '#/pack', wiki: false },
+  { id: 'recipes', icon: 'minecraft:knowledge_book', hash: '#/recipes', wiki: true },
+  { id: 'tags', icon: 'minecraft:name_tag', hash: '#/tags', wiki: true },
+  { id: 'objects', icon: 'minecraft:book', hash: '#/objects', wiki: true },
+  { id: 'wiki', icon: 'minecraft:bookshelf', hash: '#/wiki', wiki: true },
+  { id: 'editor', icon: 'minecraft:command_block', hash: '#/', wiki: false },
+];
+
+export const pageTitle = (id: PageLink['id']) => t(`page.${id}.title` as 'page.build.title');
+export const pageText = (id: PageLink['id']) => t(`page.${id}.text` as 'page.build.text');

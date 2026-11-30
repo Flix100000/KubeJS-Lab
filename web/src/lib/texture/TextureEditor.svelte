@@ -384,7 +384,7 @@
   .backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.45);
+    background: rgba(8, 6, 12, 0.62);
     display: grid;
     place-items: start center;
     padding-top: 4vh;
@@ -397,11 +397,13 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    background: var(--bar);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 16px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    box-shadow:
+      0 -3px 0 var(--brand-strong),
+      var(--shadow-pop);
   }
   header {
     display: flex;
@@ -415,14 +417,14 @@
     font-weight: 600;
   }
   .path {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
     word-break: break-all;
   }
   .hint,
   .muted {
     margin: 0;
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .toolbar {
@@ -455,8 +457,8 @@
     font-size: 16px;
   }
   .tool.active {
-    background: var(--selected);
-    outline: 1px solid var(--accent);
+    background: var(--brand-tint);
+    outline: 1px solid var(--brand);
   }
   .sep {
     height: 6px;
@@ -471,7 +473,7 @@
     image-rendering: pixelated;
     /* Clear pixels show as the usual checkerboard. */
     background: repeating-conic-gradient(#3a3a3a 0% 25%, #2a2a2a 0% 50%) 0 0 / 16px 16px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
   }
   .side {
     flex: 1;
@@ -485,13 +487,13 @@
     align-items: center;
     gap: 8px;
     font-size: 12px;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   input[type='color'] {
     width: 40px;
     height: 28px;
     padding: 0;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     background: var(--bg);
   }
   .palette {
@@ -503,11 +505,11 @@
     width: 22px;
     height: 22px;
     padding: 0;
-    border: 1px solid var(--border);
-    border-radius: 3px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
   }
   .swatch.active {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--brand);
   }
   .section {
     display: flex;
@@ -517,7 +519,7 @@
   }
   .section-title {
     font-size: 12px;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .previews {
     align-items: flex-end;

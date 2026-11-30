@@ -1,13 +1,89 @@
+/*
+ * Geode: the look of KubeJS Lab. Every colour, font and timing a component uses comes from these
+ * tokens; components never carry raw colours (Minecraft data colours like text formatting codes
+ * are the only exception).
+ */
+@import './lib/ui/motion.css';
+
 :root {
-  --bg: #1e1e1e;
-  --panel: #252526;
-  --border: #333;
-  --text: #d4d4d4;
-  --muted: #8b8b8b;
-  --hover: #2a2d2e;
-  --selected: #37373d;
-  --accent: #4fc1ff;
-  --error: #f48771;
+  /* surfaces, from deepest to highest */
+  --bg: #17161c;
+  --bg-sunken: #0e0d12;
+  --surface: #1f1d26;
+  --surface-2: #262330;
+  --bar: #121116;
+  --line: #2c2934;
+  --line-strong: #3b3448;
+
+  /* text */
+  --text: #ece7dc;
+  --text-muted: #a49e93;
+  --text-faint: #7a7569;
+
+  /* KubeJS purple: selection, primary actions, "go on here" */
+  --brand: #b18cff;
+  --brand-strong: #7c4ddb;
+  --brand-hover: #8a5ce6;
+  --brand-deep: #4c2a91;
+  --brand-light: #a37cf0;
+  --brand-tint: #2a2238;
+  --brand-tint-2: #342a47;
+
+  /* states */
+  --ok: #8fd14f;
+  --ok-tint: #22301a;
+  --warn: #e8b04a;
+  --warn-tint: #33291a;
+  --error: #ef6b62;
+  --error-tint: #3a1d1d;
+  --danger: #a83a34;
+  --danger-hover: #bd453e;
+  --danger-deep: #6a1f1b;
+
+  /* script types */
+  --startup: #b07ad8;
+  --server: #5fae7e;
+  --client: #5b9bd5;
+  --startup-tint: #3a2848;
+  --server-tint: #1f3a2b;
+  --client-tint: #1d3048;
+
+  /* Minecraft UI pieces */
+  --slot: #8b8b8b;
+  --slot-hover: #a5a5a5;
+  --slot-dark: #373737;
+  --slot-light: #ffffff;
+  --panel-mc: #c6c6c6;
+  --panel-mc-dark: #555555;
+  --tip-bg: rgba(16, 0, 16, 0.94);
+  --tip-border: #2a0a5e;
+  --tip-text: #ffffff;
+  --tip-line: #aaaaaa;
+  --tip-note: #7d7dff;
+
+  /* code colours, shared by Monaco, code examples and previews */
+  --code-keyword: #c9a0ff;
+  --code-string: #a8d977;
+  --code-number: #f0a8d0;
+  --code-function: #f0c674;
+  --code-type: #7fd0e0;
+  --code-comment: #6f6a61;
+
+  /* type */
+  --font-ui: 'Figtree', system-ui, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+  --font-pixel: 'Pixelify Sans', 'Figtree', sans-serif;
+
+  /* motion */
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-slow: 250ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  --radius: 2px;
+  --focus: 0 0 0 2px var(--brand);
+  --shadow-pop: 0 10px 30px rgba(0, 0, 0, 0.45);
+
   color-scheme: dark;
 }
 
@@ -17,43 +93,223 @@ body {
   height: 100%;
   background: var(--bg);
   color: var(--text);
-  font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font: 14px/1.45 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
 }
 
+::selection {
+  background: var(--brand-strong);
+  color: #fff;
+}
+
+* {
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+a {
+  color: var(--brand);
+}
+
+code,
+kbd,
+pre,
+.mono {
+  font-family: var(--font-mono);
+  /* `=>` stays two characters: people copy what they see. */
+  font-variant-ligatures: none;
+  font-feature-settings: 'liga' 0, 'calt' 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+/* ---------- buttons ----------
+ * A plain button is the main action of its place (filled purple, like a Minecraft button with a
+ * darker bottom edge). `secondary` is the calmer one beside it; `quiet` and `icon` are tool buttons. */
 button {
   font: inherit;
-  color: var(--text);
-  background: #0e639c;
+  font-weight: 600;
+  color: #fff;
+  background: var(--brand-strong);
   border: none;
-  border-radius: 4px;
-  padding: 4px 12px;
+  border-radius: var(--radius);
+  padding: 5px 13px 7px;
   cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
 }
 
 button:hover:not(:disabled) {
-  background: #1177bb;
+  background: var(--brand-hover);
+}
+
+/* The Minecraft-like edge only on buttons that look like buttons: plain ones and the variants.
+ * Components with their own button classes (tree rows, tiles, tabs) draw themselves. */
+button:not([class]),
+button.primary {
+  box-shadow: inset 0 -3px 0 var(--brand-deep), inset 0 1px 0 var(--brand-light);
+}
+
+button:not([class]):active:not(:disabled),
+button.primary:active:not(:disabled),
+button.secondary:active:not(:disabled),
+button.danger:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 button:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: default;
+}
+
+button.secondary {
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: inset 0 -3px 0 var(--bg-sunken);
+}
+
+button.secondary:hover:not(:disabled) {
+  background: var(--brand-tint-2);
+}
+
+button.danger {
+  background: var(--danger);
+  box-shadow: inset 0 -3px 0 var(--danger-deep), inset 0 1px 0 #d0605a;
+}
+
+button.danger:hover:not(:disabled) {
+  background: var(--danger-hover);
 }
 
 button.quiet,
 button.icon {
   background: none;
-  color: var(--muted);
+  color: var(--text-muted);
+  font-weight: 500;
+  box-shadow: none;
 }
 
-button.quiet:hover,
-button.icon:hover {
-  background: var(--hover);
+button.quiet:hover:not(:disabled),
+button.icon:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+button.quiet:active:not(:disabled),
+button.icon:active:not(:disabled) {
+  box-shadow: none;
+}
+
+button.quiet.active,
+button.icon.active {
+  background: var(--brand-tint);
   color: var(--text);
 }
 
 button.icon {
-  padding: 2px 6px;
+  padding: 2px 7px;
   font-size: 14px;
+}
+
+/* ---------- fields ---------- */
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+select,
+textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg-sunken);
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  padding: 4px 8px;
+  transition: border-color var(--dur-fast) var(--ease);
+}
+
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):hover,
+select:hover,
+textarea:hover {
+  border-color: var(--line-strong);
+}
+
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):focus,
+select:focus,
+textarea:focus {
+  border-color: var(--brand);
+  outline: none;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-faint);
+}
+
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: var(--brand-strong);
+}
+
+/* ---------- small shared pieces ---------- */
+.pixel {
+  font-family: var(--font-pixel);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.group-label {
+  font: 500 11px/1.4 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-faint);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font: 12px var(--font-mono);
+  border-radius: var(--radius);
+}
+
+.chip.ok::before,
+.chip.warn::before,
+.chip.error::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+}
+
+.chip.ok::before {
+  background: var(--ok);
+}
+
+.chip.warn::before {
+  background: var(--warn);
+}
+
+.chip.error::before {
+  background: var(--error);
+}
+
+kbd {
+  font: 11px var(--font-mono);
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  padding: 0 5px;
+  color: var(--text-muted);
+  border-radius: var(--radius);
+}
+
+img.px,
+.px img {
+  image-rendering: pixelated;
 }
 
 /* Shared by the history and conflict panels, which cover the editor area. */
@@ -64,15 +320,16 @@ button.icon {
   flex-direction: column;
   background: var(--bg);
   z-index: 5;
+  animation: rise-in var(--dur) var(--ease);
 }
 
 .diff-bar {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
+  padding: 7px 14px;
+  background: var(--bar);
+  border-bottom: 1px solid var(--line);
 }
 
 .diff-title {
@@ -82,7 +339,7 @@ button.icon {
 
 .diff-hint {
   flex: 1;
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -98,20 +355,19 @@ button.icon {
 /* Wiki pages: headings, tables and small badges shared by every page. */
 .wiki-page h1 {
   margin: 0 0 4px;
-  font-size: 22px;
-  font-weight: 600;
+  font: 600 26px/1.15 var(--font-pixel);
   word-break: break-word;
 }
 
 .wiki-page h2 {
-  margin: 20px 0 6px;
-  font-size: 15px;
-  font-weight: 600;
+  margin: 26px 0 8px;
+  font-size: 16px;
+  font-weight: 700;
 }
 
 .wiki-page .subtitle {
-  margin: 0 0 12px;
-  color: var(--muted);
+  margin: 0 0 14px;
+  color: var(--text-muted);
 }
 
 .wiki-page table {
@@ -121,20 +377,25 @@ button.icon {
 
 .wiki-page th,
 .wiki-page td {
-  padding: 4px 8px 4px 0;
-  border-bottom: 1px solid var(--border);
+  padding: 6px 10px 6px 0;
+  border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
 }
 
 .wiki-page th {
-  color: var(--muted);
-  font-weight: normal;
-  font-size: 12px;
+  color: var(--text-faint);
+  font: 500 11px var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.wiki-page tr:hover td {
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
 }
 
 .wiki-page a {
-  color: var(--accent);
+  color: var(--brand);
   text-decoration: none;
 }
 
@@ -143,45 +404,52 @@ button.icon {
 }
 
 .wiki-page code {
-  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-family: var(--font-mono);
+  font-size: 0.93em;
 }
 
 .badge {
   display: inline-block;
   margin-right: 4px;
-  padding: 0 6px;
-  border-radius: 8px;
-  font-size: 11px;
-  line-height: 18px;
-  background: var(--selected);
+  padding: 0 7px;
+  border-radius: var(--radius);
+  font: 500 11px/18px var(--font-mono);
+  background: var(--surface-2);
   color: var(--text);
 }
 
 /* Script-type badges in the wiki are links to their explanation. */
 a.badge {
   text-decoration: none;
+  transition: filter var(--dur-fast) var(--ease);
 }
 
 a.badge:hover {
   filter: brightness(1.25);
+  text-decoration: none;
 }
 
 .badge.startup {
-  background: #6a4c93;
+  background: var(--startup-tint);
+  color: var(--startup);
 }
 
 .badge.server {
-  background: #2d6a4f;
+  background: var(--server-tint);
+  color: var(--server);
 }
 
 .badge.client {
-  background: #1d4e89;
+  background: var(--client-tint);
+  color: var(--client);
 }
 
 .badge.input {
-  background: #2d6a4f;
+  background: var(--server-tint);
+  color: var(--server);
 }
 
 .badge.output {
-  background: #8a5a00;
+  background: var(--warn-tint);
+  color: var(--warn);
 }

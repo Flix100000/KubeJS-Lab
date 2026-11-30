@@ -31,9 +31,9 @@
     height: 16px;
     padding: 0;
     border-radius: 50%;
-    border: 1px solid color-mix(in srgb, var(--muted) 55%, transparent);
+    border: 1px solid color-mix(in srgb, var(--text-muted) 55%, transparent);
     background: none;
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 11px;
     font-weight: 700;
     font-family: system-ui, sans-serif;
@@ -44,7 +44,7 @@
   }
   .help-q:hover,
   .help-q.open {
-    color: var(--accent);
-    border-color: var(--accent);
+    color: var(--brand);
+    border-color: var(--brand);
   }
 </style>

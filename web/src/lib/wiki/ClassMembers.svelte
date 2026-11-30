@@ -95,26 +95,26 @@
   }
   .members li {
     padding: 4px 0;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
   }
   .sig {
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
     font-size: 13px;
   }
   .name {
-    color: #dcdcaa;
+    color: var(--code-function);
   }
   .mod {
-    color: #569cd6;
+    color: var(--code-keyword);
     /* Svelte drops a trailing space inside the span, so the gap comes from here. */
     margin-right: 1ch;
   }
   .param {
-    color: #9cdcfe;
+    color: var(--text);
   }
   .hint,
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .info {

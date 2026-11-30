@@ -15,16 +15,16 @@
   .effect {
     margin: 0;
     font-size: 12px;
-    color: var(--muted);
+    color: var(--text-muted);
     display: flex;
     gap: 6px;
     align-items: baseline;
   }
   .icon {
-    color: var(--accent);
+    color: var(--brand);
   }
   .restart .icon,
   .dataRestart .icon {
-    color: #d7ba7d;
+    color: var(--warn);
   }
 </style>

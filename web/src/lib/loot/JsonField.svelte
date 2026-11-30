@@ -50,8 +50,8 @@
     font: 12px ui-monospace, 'Cascadia Code', Consolas, monospace;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 4px 6px;
     resize: vertical;
   }

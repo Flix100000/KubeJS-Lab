@@ -49,10 +49,19 @@
   import ContextMenu, { type MenuItem } from './lib/ContextMenu.svelte';
   import Dialog, { type DialogRequest } from './lib/Dialog.svelte';
   import FileTree from './lib/FileTree.svelte';
-  import { openEditor, openObjects, openPack, openRecipes, openStart, openTags, openWiki, route } from './lib/wiki/route.svelte';
+  import { buildHref, openEditor, openObjects, openPack, openRecipes, openStart, openTags, openWiki, route } from './lib/wiki/route.svelte';
   import PackPage from './lib/pack/PackPage.svelte';
   import type { PackCard } from './lib/pack/scan';
-  import StartPage from './lib/start/StartPage.svelte';
+  import HubPage from './lib/nav/HubPage.svelte';
+  import FormDone from './lib/nav/FormDone.svelte';
+  import { beginPageTask, endPageTask, formMode } from './lib/nav/formMode.svelte';
+  import BuildPage from './lib/nav/BuildPage.svelte';
+  import TopBar, { type Crumb } from './lib/nav/TopBar.svelte';
+  import AppMenu from './lib/nav/AppMenu.svelte';
+  import TaskSearch from './lib/nav/TaskSearch.svelte';
+  import { pageText, pageTitle, START_GROUPS, taskTitle } from './lib/nav/tasks';
+  import PageHeader from './lib/ui/PageHeader.svelte';
+  import { remember, type RecentEntry } from './lib/nav/recent.svelte';
   import ObjectsPage from './lib/objects/ObjectsPage.svelte';
   import TagBrowser from './lib/tags/TagBrowser.svelte';
   import SettingsDialog from './lib/SettingsDialog.svelte';
@@ -97,7 +106,7 @@
   import RecipeBrowser from './lib/recipes/RecipeBrowser.svelte';
   import { taskRunner } from './lib/wiki/TaskButton.svelte';
   import Wiki from './lib/wiki/Wiki.svelte';
-  import { forgetReloadable } from './lib/wiki/data';
+  import { forgetReloadable, loadMeta, loadRecipeIds, type Meta } from './lib/wiki/data';
   import HistoryPanel from './lib/HistoryPanel.svelte';
   import SearchPanel from './lib/SearchPanel.svelte';
   import TabBar from './lib/TabBar.svelte';
@@ -110,7 +119,7 @@
   import ProblemsPanel, { type PanelProblem } from './lib/ProblemsPanel.svelte';
   import TrashDialog from './lib/TrashDialog.svelte';
   import { formatTime, locale, t, toggleLang } from './lib/i18n.svelte';
-  import { languageFor, monaco } from './lib/monaco';
+  import { geodeTheme, languageFor, monaco } from './lib/monaco';
   import { canCreateIn, canWrite, type Me } from './lib/permissions';
   import { scriptTypeOf, useTypings } from './lib/typings';
   import { buildTree, isEditable, isPicture, type TreeNode } from './lib/tree';
@@ -201,7 +210,13 @@
     pickerKind = kind;
     pickerRegistry = registry;
     pickerOpen = true;
-    return new Promise((resolve) => (pickerResolve = resolve));
+    return new Promise((resolve) => {
+      pickerResolve = (pick) => {
+        // Picking an item counts as filling in the form (asks before leaving the page).
+        if (pick && formMode.current === 'page') formMode.touched = true;
+        resolve(pick);
+      };
+    });
   }
   let recipeForm = $state<{ request: RecipeFormRequest; catalog: RecipeCatalog } | null>(null);
   /** Opens the recipe form; resolves with the recipe's code, or null if it was closed. */
@@ -452,8 +467,6 @@
     placeCode(model, replace, line, indent, code);
   }
 
-  /** The header's ⋯ menu on narrow windows. */
-  let moreOpen = $state(false);
   /** A picture from the file tree in the texture editor. */
   let textureEdit = $state<TextureRequest | null>(null);
   let settingsOpen = $state(false);
@@ -544,9 +557,177 @@
   const inTags = $derived(route.mode === 'tags' && wikiAllowed);
   const inObjects = $derived(route.mode === 'objects' && wikiAllowed);
   const inStart = $derived(route.mode === 'start');
+  const inBuild = $derived(route.mode === 'build');
   const inPack = $derived(route.mode === 'pack');
   /** The editor's own views are hidden (but kept) while the wiki or the recipe browser is open. */
-  const away = $derived(inStart || inPack || inWiki || inRecipes || inTags || inObjects);
+  const away = $derived(inStart || inBuild || inPack || inWiki || inRecipes || inTags || inObjects);
+
+  let searchOpen = $state(false);
+  /** The reload as the strip on top shows it; ok/error stay for a moment, then fade back. */
+  let reloadProgress = $state<'idle' | 'running' | 'ok' | 'error'>('idle');
+  let progressTimer: ReturnType<typeof setTimeout> | undefined;
+  function showReloadResult(result: 'ok' | 'error') {
+    reloadProgress = result;
+    clearTimeout(progressTimer);
+    progressTimer = setTimeout(() => (reloadProgress = 'idle'), 1400);
+  }
+
+  /** Where the player is, for the top bar: the main menu, then the area, then what is open in it. */
+  const crumbs = $derived.by((): Crumb[] => {
+    if (inBuild) return route.id ? [{ label: pageTitle('build'), href: '#/build' }, { label: taskTitle(route.id.split(':')[0]) }] : [{ label: pageTitle('build') }];
+    if (inPack) return [{ label: pageTitle('pack') }];
+    if (inRecipes) return [{ label: pageTitle('recipes') }];
+    if (inTags) return [{ label: pageTitle('tags') }];
+    if (inObjects) return [{ label: pageTitle('objects') }];
+    if (inWiki) return [{ label: pageTitle('wiki'), href: '#/wiki' }];
+    const file = current ? `${current}${dirty.has(current) ? ` (${t('status.unsaved')})` : ''}${readOnly ? ` (${t('status.readOnly')})` : ''}` : null;
+    return file ? [{ label: pageTitle('editor'), href: '#/' }, { label: file }] : [{ label: pageTitle('editor') }];
+  });
+
+  // Files worked on in the code editor go to "Continue" on the main menu, with the cursor line.
+  $effect(() => {
+    if (away || !current) return;
+    const path = current;
+    remember({ kind: 'file', path, line: editor?.getPosition()?.lineNumber });
+    const sub = editor?.onDidChangeCursorPosition((e) => {
+      if (current === path) rememberLine(path, e.position.lineNumber);
+    });
+    return () => sub?.dispose();
+  });
+  let lineTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The cursor line, written a moment after it stops moving. */
+  function rememberLine(path: string, line: number) {
+    clearTimeout(lineTimer);
+    lineTimer = setTimeout(() => remember({ kind: 'file', path, line }), 800);
+  }
+
+  // The main menu's header line and recipe count: shown once loaded, nothing while loading.
+  let hubMeta = $state<Meta | null>(null);
+  let recipeCount = $state<number | null>(null);
+  $effect(() => {
+    if (!inStart || !me) return;
+    if (!hubMeta) loadMeta().then((m) => (hubMeta = m)).catch(() => {});
+    if (wikiAllowed && recipeCount === null) loadRecipeIds().then((r) => (recipeCount = r.length)).catch(() => {});
+  });
+
+  /** "Continue": a file at its line, or a fresh form of the same kind on the same file. */
+  async function openRecent(entry: RecentEntry) {
+    if (entry.kind === 'form' && entry.task) return startTask(entry.task);
+    openEditor();
+    await jumpTo({ path: entry.path, line: entry.line ?? 0 });
+  }
+
+  // ---- forms as pages
+  const openForms = () =>
+    [
+      recipeForm, smallFormRequest, ruleFormRequest, spawnFormRequest, dropsFormRequest, creativeForm, viewerForm, callForm,
+      builderForm, modifyForm, tierFormRequest, keyBindForm, debugLinesForm, oreForm, advancementForm, enchantmentForm,
+      damageTypeForm, biomeForm, paintingForm, soundForm, trimForm, lootModForm, lootForm,
+    ].filter((f) => f !== null);
+  const anyFormOpen = $derived(openForms().length > 0);
+  const pageTaskIcon = $derived(formMode.task ? START_GROUPS.flatMap((g) => g.tasks).find((x) => x.id === formMode.task!.split(':')[0])?.icon : undefined);
+
+  /** Closes whatever form is open as if it was cancelled. */
+  function closeOpenForms() {
+    for (const form of openForms() as unknown as Record<string, unknown>[]) {
+      const request = (form.request ?? form) as { resolve?: (v: null) => void; close?: () => void };
+      if (request.resolve) request.resolve(null);
+      else request.close?.();
+    }
+  }
+
+  // A form page whose form closed without saving was cancelled: back to where the player came from,
+  // and an empty file made only for this form goes again.
+  $effect(() => {
+    if (formMode.current !== 'page' || !formMode.task) return;
+    if (anyFormOpen) {
+      formMode.opened = true;
+      return;
+    }
+    if (!formMode.opened || formMode.saving || formMode.done) return;
+    // Saving starts a moment after the form closes (the code is placed after its promise settles).
+    const timer = setTimeout(() => {
+      if (formMode.current === 'page' && formMode.opened && !formMode.saving && !formMode.done && openForms().length === 0) void cancelPageForm();
+    }, 60);
+    return () => clearTimeout(timer);
+  });
+
+  async function cancelPageForm() {
+    const created = formMode.created;
+    const back = formMode.from;
+    location.hash = back;
+    endPageTask();
+    if (created && openFiles.get(created)?.model.getValue().trim() === '' && !dirty.has(created)) {
+      try {
+        closeFile(created);
+        await deleteEntry(created);
+        await refreshFiles();
+      } catch {
+        // It stays as an empty file; nothing is lost.
+      }
+    }
+  }
+
+  // Leaving a form page (main menu, back button …) asks first when something was filled in.
+  let leaving = false;
+  /** The task whose page the route has reached; before that, the old route is not a "leave". */
+  let arrivedAt: string | null = null;
+  $effect(() => {
+    const task = formMode.task;
+    if (!task || formMode.current !== 'page') return;
+    const onForm = route.mode === 'build' && route.id === task;
+    if (onForm) arrivedAt = task;
+    if (onForm || leaving || arrivedAt !== task) return;
+    if (formMode.done || !anyFormOpen) {
+      endPageTask();
+      return;
+    }
+    const target = location.hash;
+    if (!formMode.touched) {
+      endPageTask();
+      closeOpenForms();
+      return;
+    }
+    leaving = true;
+    location.hash = buildHref(task);
+    void ask({ title: t('form.leave.title'), message: t('form.leave.message'), confirmLabel: t('form.leave.confirm'), danger: true }).then((answer) => {
+      leaving = false;
+      if (answer === null) return;
+      endPageTask();
+      closeOpenForms();
+      location.hash = target;
+    });
+  });
+
+  // Arriving at a form page without its form (page reload, a pasted link): start it.
+  $effect(() => {
+    if (route.mode !== 'build' || !route.id || !me) return;
+    if (formMode.task === route.id) return;
+    // The route lags behind a hash change made a moment ago (leaving after cancel): not a new arrival.
+    if (location.hash !== buildHref(route.id)) return;
+    void startTask(route.id);
+  });
+
+  // Closing the tab with a half-filled form page asks the browser's own question.
+  $effect(() => {
+    const onUnload = (event: BeforeUnloadEvent) => {
+      if (formMode.current === 'page' && formMode.touched && !formMode.done && anyFormOpen) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', onUnload);
+    return () => window.removeEventListener('beforeunload', onUnload);
+  });
+
+  // Ctrl K opens the task search anywhere, except inside the code editor, where Monaco uses Ctrl K chords.
+  $effect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return;
+      if ((event.target as HTMLElement | null)?.closest?.('.monaco-editor')) return;
+      event.preventDefault();
+      searchOpen = true;
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
   /** Where the recipe browser writes removals by default. */
   // Default target files, from the settings.
   const REMOVALS = $derived(settings.removalsFile);
@@ -588,6 +769,9 @@
     const befores = await Promise.all(files.map(async (f) => (entries.some((e) => e.path === f.path) ? await readFile(f.path) : null)));
     const changes = files.map((f, i) => ({ path: f.path, before: befores[i]?.content ?? '', after: f.content }));
     if (!(await previewChange(changes[0].path, changes[0].before, changes[0].after, changes.slice(1), true))) return false;
+    const pageTask = formMode.current === 'page' ? formMode.task : null;
+    if (pageTask) formMode.saving = true;
+    try {
     for (const [i, f] of files.entries()) {
       const before = befores[i];
       if (before && before.content === f.content) continue;
@@ -602,7 +786,18 @@
     }
     await refreshFiles();
     status = { error: false, text: t('status.saved', { path: files.map((f) => f.path).join(', ') }) };
+    if (pageTask && formMode.task === pageTask) {
+      formMode.done = { paths: files.map((f) => f.path) };
+      remember({ kind: 'form', path: files[0].path, task: pageTask });
+    }
     return true;
+    } catch (error) {
+      // The form stays open with what was typed; the player sees why and can try again or cancel.
+      showError(error);
+      return false;
+    } finally {
+      if (pageTask && formMode.task === pageTask && !formMode.done) formMode.saving = false;
+    }
   }
 
   /** From the tag browser: the changes as a `ServerEvents.tags` block at the end of a server script. */
@@ -757,7 +952,8 @@
 
   /** Shows a change to a file before it is made; resolves true to make it. */
   function previewChange(path: string, before: string, after: string, more?: FileChange[], direct = false): Promise<boolean> {
-    if (settings.preview === 'never') return Promise.resolve(true);
+    // A form page always shows what it will write: there is no code on screen to see it in.
+    if (settings.preview === 'never' && formMode.current !== 'page') return Promise.resolve(true);
     return new Promise((resolve) => {
       changePreview = {
         path,
@@ -825,7 +1021,28 @@
       editor.executeEdits('form', [{ range: new monaco.Range(line, 1, line, text.length + 1), text: text.trim() === '' ? `${indent}${indented}` : `${text}\n${indent}${indented}` }]);
     }
     editor.pushUndoStop();
+    if (formMode.current === 'page' && formMode.task) {
+      void finishPageForm();
+      return;
+    }
     editor.focus();
+  }
+
+  /** A form page put its code into the (hidden) file: save it right away and say so. */
+  async function finishPageForm() {
+    const path = current;
+    const task = formMode.task;
+    if (!path || !task) return;
+    formMode.saving = true;
+    if (await save()) {
+      if (formMode.task !== task) return;
+      formMode.done = { paths: [path] };
+      remember({ kind: 'form', path, task });
+    } else {
+      // A conflict, a syntax error or no permission: the code editor shows what went wrong.
+      endPageTask();
+      openEditor();
+    }
   }
 
   /** A form request without its resolver, kept apart per kind of form. */
@@ -1301,9 +1518,12 @@
 
   /** Opens a task's file (made if missing) with the cursor on a free line at its end. */
   async function openTaskFile(path: string) {
+    // Right after the page loads (a form page opened by its link) the file list may not be there yet.
+    if (!entries.some((e) => e.path === path)) await refreshFiles();
     if (!entries.some((e) => e.path === path)) {
       await createFile(path, '');
       await refreshFiles();
+      if (formMode.current === 'page') formMode.created = path;
     }
     await openFile(path);
     const model = editor?.getModel();
@@ -1324,7 +1544,22 @@
       if (id === 'translations') return openObjects();
       if (id === 'wiki') return openWiki();
       if (id === 'pack') return openPack();
-      openEditor();
+      // A task id from an old link or a stale "Continue" entry: the task list instead of an empty page.
+      const known = START_GROUPS.flatMap((g) => g.tasks).find((x) => x.id === id);
+      if (!known || (known.writes !== null && !canWrite(me, known.writes))) {
+        if (formMode.task) endPageTask();
+        if (!known) status = { error: true, text: t('nav.unknownTask', { task: id }) };
+        else status = { error: true, text: t('start.noPermission') };
+        location.hash = buildHref();
+        return;
+      }
+      // Forms started here are pages of their own; the code editor stays hidden behind them.
+      arrivedAt = null;
+      if (formMode.task !== task || formMode.done) {
+        const from = route.mode === 'build' && route.id === task ? '#/build' : location.hash || '#/start';
+        beginPageTask(task, from);
+      }
+      if (location.hash !== buildHref(task)) location.hash = buildHref(task);
       const file = TASK_FILES[id];
       if (file) await openTaskFile(file);
       // Forms work on the code view.
@@ -1386,6 +1621,12 @@
       }
     } catch (error) {
       showError(error);
+      // The form never opened: no empty page left behind.
+      if (formMode.task === task && !formMode.opened) {
+        const back = formMode.from;
+        endPageTask();
+        location.hash = back;
+      }
     }
   }
 
@@ -2126,9 +2367,12 @@
   async function reloadScripts() {
     if (reloading) return;
     reloading = true;
+    reloadProgress = 'running';
     status = { error: false, text: t('status.reloading') };
+    let failed = true;
     try {
       problems = await reload();
+      failed = false;
       // Recipes, tags and data may have changed: the browser and the pickers fetch them again.
       forgetReloadable();
       forgetChecks();
@@ -2144,6 +2388,7 @@
       showError(error);
     } finally {
       reloading = false;
+      showReloadResult(failed || errorCount > 0 ? 'error' : 'ok');
     }
   }
 
@@ -2200,7 +2445,8 @@
   onMount(() => {
     editor = monaco.editor.create(container, {
       model: null,
-      theme: 'vs-dark',
+      theme: geodeTheme(),
+      fontFamily: "'IBM Plex Mono', Consolas, monospace",
       automaticLayout: true,
       minimap: { enabled: false },
       fontSize: 14,
@@ -2277,69 +2523,102 @@
 </script>
 
 <div class="app">
-  <header>
-    <span class="brand">KubeJS Lab</span>
-    <span class="tabs" role="tablist">
-      <button role="tab" class="tab" aria-selected={inStart} class:active={inStart} onclick={openStart}>{t('tab.start')}</button>
-      <button role="tab" class="tab" aria-selected={inPack} class:active={inPack} onclick={openPack}>{t('tab.pack')}</button>
-      <button role="tab" class="tab" aria-selected={!away} class:active={!away} onclick={openEditor}>{t('tab.editor')}</button>
-      <button role="tab" class="tab" aria-selected={inWiki} class:active={inWiki} disabled={!wikiAllowed} onclick={() => openWiki()}>{t('tab.wiki')}</button>
-      <button role="tab" class="tab" aria-selected={inRecipes} class:active={inRecipes} disabled={!wikiAllowed} onclick={openRecipes}>{t('tab.recipes')}</button>
-      <button role="tab" class="tab" aria-selected={inTags} class:active={inTags} disabled={!wikiAllowed} onclick={openTags}>{t('tab.tags')}</button>
-      <button role="tab" class="tab" aria-selected={inObjects} class:active={inObjects} disabled={!wikiAllowed} onclick={openObjects}>{t('tab.objects')}</button>
-    </span>
-    <span class="path" class:hidden={away}>
-      {current ?? ''}
-      {#if current && dirty.has(current)}<span class="unsaved">({t('status.unsaved')})</span>{/if}
-      {#if readOnly}<span class="read-only">({t('status.readOnly')})</span>{/if}
-    </span>
-    {#if me}<span class="user" title={t('user.title', { name: me.name })}>{me.name}</span>{/if}
-    {#if !away}
-      <button class="quiet" class:active={showBlocks} onclick={toggleBlocks} disabled={!canShowBlocks(current) || readOnly} title={t('action.blocks.title')}>
-        {showBlocks ? t('action.code') : t('action.blocks')}
-      </button>
-      <button class="quiet" onclick={formAtCursor} disabled={formKind === null || showBlocks} title={t('action.form.title')}>{t('action.form')}</button>
-      <button class="quiet" onclick={openPicker} disabled={!current || readOnly} title="Ctrl+Alt+I">{t('action.insertId')}</button>
-      <button onclick={save} disabled={!current || busy || readOnly || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
-    {/if}
-    {#if !away && reloadable(current)}
-      <button onclick={saveAndReload} disabled={reloading || busy} title={settings.keySaveReload}>{t('action.saveReload')}</button>
-    {/if}
-    <button onclick={reloadScripts} disabled={reloading || !me?.reload}>{reloading ? t('action.reloading') : t('action.reload')}</button>
-    <button
-      class="quiet"
-      class:has-errors={panelErrors > 0}
-      class:active={problemsOpen}
-      onclick={() => (problemsOpen = !problemsOpen)}
-    >
-      {t('action.problems', { count: String(panelProblems.length) })}
-    </button>
-    {#snippet secondary(inMenu: boolean)}
-      {#if !away}
-        <button class:active={historyOpen} onclick={() => ((historyOpen = !historyOpen), (moreOpen = false))} disabled={!current}>{t('action.history')}</button>
-      {/if}
-      <button class="quiet" class:active={consoleOpen} onclick={() => ((consoleOpen = !consoleOpen), (moreOpen = false))} title={t('console.title')}>{t('console.button')}</button>
-      <button class="quiet" onclick={() => (toggleLang(), (moreOpen = false))}>{t('lang.switch')}</button>
-      <button class="quiet" onclick={() => ((settingsOpen = true), (moreOpen = false))} title={t('settings.title')} aria-label={t('settings.title')}>{inMenu ? `⚙ ${t('settings.title')}` : '⚙'}</button>
-    {/snippet}
-    <!-- Wide windows show these in the row; narrow ones fold them into the ⋯ menu. -->
-    <span class="secondary">{@render secondary(false)}</span>
-    <span class="more-wrap">
-      <button class="quiet" class:active={moreOpen} onclick={() => (moreOpen = !moreOpen)} aria-expanded={moreOpen} aria-haspopup="menu" title={t('header.more')} aria-label={t('header.more')}>⋯</button>
-      {#if moreOpen}
-        <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-        <div class="more-backdrop" onclick={() => (moreOpen = false)}></div>
-        <div class="more-menu" role="menu">
-          {#if me}<span class="more-user">{me.name}</span>{/if}
-          {@render secondary(true)}
-        </div>
-      {/if}
-    </span>
-  </header>
+  {#if !inStart}
+    <TopBar crumbs={crumbs} progress={reloadProgress} onsearch={() => (searchOpen = true)}>
+      {#snippet actions()}
+        {#if !away}
+          <button class="quiet fold" class:active={showBlocks} onclick={toggleBlocks} disabled={!canShowBlocks(current) || readOnly} title={t('action.blocks.title')}>
+            {showBlocks ? t('action.code') : t('action.blocks')}
+          </button>
+          <button class="quiet fold" onclick={formAtCursor} disabled={formKind === null || showBlocks} title={t('action.form.title')}>{t('action.form')}</button>
+          <button class="quiet fold" onclick={openPicker} disabled={!current || readOnly} title="Ctrl+Alt+I">{t('action.insertId')}</button>
+          <button class="quiet fold" class:active={historyOpen} onclick={() => (historyOpen = !historyOpen)} disabled={!current}>{t('action.history')}</button>
+          <button class="secondary" onclick={save} disabled={!current || busy || readOnly || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
+          {#if reloadable(current)}
+            <button onclick={saveAndReload} disabled={reloading || busy} title={settings.keySaveReload}>{t('action.saveReload')}</button>
+          {/if}
+        {/if}
+        {#if away || !reloadable(current)}
+          <button onclick={reloadScripts} disabled={reloading || !me?.reload}>{reloading ? t('action.reloading') : t('action.reload')}</button>
+        {/if}
+        <button class="quiet" class:has-errors={panelErrors > 0} class:active={problemsOpen} onclick={() => (problemsOpen = !problemsOpen)}>
+          {t('action.problems', { count: String(panelProblems.length) })}
+        </button>
+      {/snippet}
+      {#snippet menu()}
+        <AppMenu
+          user={me?.name ?? null}
+          {consoleOpen}
+          onconsole={() => (consoleOpen = !consoleOpen)}
+          onlang={toggleLang}
+          onsettings={() => (settingsOpen = true)}
+        >
+          {#snippet narrow(close)}
+            {#if !away}
+              <button class="quiet" class:active={showBlocks} onclick={() => (toggleBlocks(), close())} disabled={!canShowBlocks(current) || readOnly}>{showBlocks ? t('action.code') : t('action.blocks')}</button>
+              <button class="quiet" onclick={() => (close(), formAtCursor())} disabled={formKind === null || showBlocks}>{t('action.form')}</button>
+              <button class="quiet" onclick={() => (close(), openPicker())} disabled={!current || readOnly}>{t('action.insertId')}</button>
+              <button class="quiet" class:active={historyOpen} onclick={() => ((historyOpen = !historyOpen), close())} disabled={!current}>{t('action.history')}</button>
+            {/if}
+          {/snippet}
+        </AppMenu>
+      {/snippet}
+    </TopBar>
+  {/if}
 
   {#if inStart}
     <section class="wiki-area">
-      <StartPage onstart={(id) => void startTask(id)} canWrite={(path) => canWrite(me, path)} />
+      <HubPage
+        meta={hubMeta}
+        {recipeCount}
+        problems={panelProblems.filter((p) => !p.stale)}
+        {reloading}
+        canReload={me?.reload === true}
+        canWrite={(path) => canWrite(me, path)}
+        {wikiAllowed}
+        onstart={(id) => void startTask(id)}
+        onsearch={() => (searchOpen = true)}
+        onreload={reloadScripts}
+        onopenrecent={openRecent}
+        onopenproblem={(problem) => {
+          openEditor();
+          void jumpTo(problem);
+        }}
+      >
+        {#snippet menu()}
+          <AppMenu user={me?.name ?? null} {consoleOpen} onconsole={() => (consoleOpen = !consoleOpen)} onlang={toggleLang} onsettings={() => (settingsOpen = true)} />
+        {/snippet}
+      </HubPage>
+    </section>
+  {/if}
+  {#if inBuild && route.id}
+    <!-- Form pages render here (FormShell moves itself in), or what was saved. -->
+    <section class="wiki-area form-page" id="form-page" oninput={() => (formMode.touched = true)} onchange={() => (formMode.touched = true)}>
+      {#if formMode.done}
+        <FormDone
+          paths={formMode.done.paths}
+          icon={pageTaskIcon}
+          canReload={me?.reload === true}
+          {reloading}
+          onreload={reloadScripts}
+          oneditor={() => {
+            const path = formMode.done?.paths[0];
+            endPageTask();
+            openEditor();
+            if (path) void openFile(path);
+          }}
+          onback={() => (location.hash = '#/start')}
+          onagain={() => {
+            const task = formMode.task;
+            if (task) void startTask(task);
+          }}
+        />
+      {/if}
+    </section>
+  {/if}
+  {#if inBuild && !route.id}
+    <section class="wiki-area">
+      <BuildPage onstart={(id) => void startTask(id)} canWrite={(path) => canWrite(me, path)} />
     </section>
   {/if}
   {#if inPack}
@@ -2353,7 +2632,8 @@
     </section>
   {/if}
   {#if inRecipes}
-    <section class="wiki-area">
+    <section class="wiki-area tool-page">
+      <PageHeader compact icon="minecraft:knowledge_book" title={pageTitle('recipes')} text={pageText('recipes')} />
       <RecipeBrowser
         canRemove={canWrite(me, 'server_scripts/x.js')}
         onremove={addRemovals}
@@ -2365,7 +2645,8 @@
     </section>
   {/if}
   {#if inObjects}
-    <section class="wiki-area">
+    <section class="wiki-area tool-page">
+      <PageHeader compact icon="minecraft:book" title={pageTitle('objects')} text={pageText('objects')} />
       <ObjectsPage
         paths={entries.filter((e) => !e.dir).map((e) => e.path)}
         read={async (path) => openFiles.get(path)?.model.getValue() ?? (await readFile(path)).content}
@@ -2381,7 +2662,8 @@
     </section>
   {/if}
   {#if inTags}
-    <section class="wiki-area">
+    <section class="wiki-area tool-page">
+      <PageHeader compact icon="minecraft:name_tag" title={pageTitle('tags')} text={pageText('tags')} />
       <TagBrowser canWrite={canWrite(me, 'server_scripts/x.js')} onwrite={addTagChanges} pick={pickFor} onerror={showError} />
     </section>
   {/if}
@@ -2590,6 +2872,9 @@
     }}
   />
 {/if}
+{#if searchOpen}
+  <TaskSearch onclose={() => (searchOpen = false)} onstart={(id) => void startTask(id)} canWrite={(path) => canWrite(me, path)} {wikiAllowed} />
+{/if}
 {#if trashOpen}
   <TrashDialog onrestore={restoreTrashEntry} onclose={() => (trashOpen = false)} onerror={showError} />
 {/if}
@@ -2612,134 +2897,41 @@
       'footer footer';
     height: 100vh;
   }
-  header {
-    grid-area: header;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 8px;
-    padding: 8px 12px;
-    background: var(--panel);
-    border-bottom: 1px solid var(--border);
+  .has-errors {
+    color: var(--error) !important;
   }
-  .brand {
-    font-weight: 600;
-    margin-right: 12px;
-    white-space: nowrap;
-  }
-  /* Labels stay on one line; what does not fit goes into the ⋯ menu below 1400 px. */
-  header button {
-    white-space: nowrap;
-    flex: none;
-  }
-  .secondary {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-  .more-wrap {
-    display: none;
-    position: relative;
-    /* Always at the right end of its row, so the menu opens inside the window. */
-    margin-left: auto;
-  }
-  .more-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 19;
-  }
-  .more-menu {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 6px);
-    z-index: 20;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 4px;
-    min-width: 180px;
-    padding: 8px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-  }
-  .more-menu button {
-    text-align: left;
-  }
-  .more-user {
-    color: var(--muted);
-    font-size: 12px;
-    padding: 0 4px 4px;
-    border-bottom: 1px solid var(--border);
-  }
-  @media (max-width: 1400px) {
-    .secondary,
-    .user {
+  /* Editor tools fold into the ⋯ menu on narrow windows (AppMenu shows them there). */
+  @media (max-width: 1250px) {
+    .fold {
       display: none;
     }
-    .more-wrap {
-      display: inline-block;
-    }
   }
-  .path {
-    flex: 1;
-    color: var(--muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  header button.has-errors {
-    color: var(--error);
-  }
-  header button.active {
-    background: #1177bb;
-    outline: 1px solid var(--accent);
-  }
-  .tabs {
+  /* Browsers fill the page under a slim header. */
+  .tool-page {
     display: flex;
-    gap: 2px;
-    margin-right: 8px;
+    flex-direction: column;
+    animation: rise-in var(--dur) var(--ease);
   }
-  .tab {
-    background: none;
-    color: var(--muted);
-    border-radius: 4px;
-  }
-  .tab:hover:not(:disabled) {
-    background: var(--hover);
-    color: var(--text);
-  }
-  .tab.active {
-    background: var(--selected);
-    color: var(--text);
+  .tool-page > :global(:last-child) {
+    flex: 1;
+    min-height: 0;
   }
   .wiki-area {
     grid-area: 2 / 1 / 3 / 3;
     min-height: 0;
     min-width: 0;
+    /* Every page rises in when it opens. */
+    animation: rise-in var(--dur) var(--ease);
   }
   /* Kept in the page while the wiki is open, so open files and their undo history stay. */
   .hidden {
     display: none !important;
   }
-  .read-only {
-    margin-left: 6px;
-  }
-  .user {
-    color: var(--muted);
-    font-size: 12px;
-    white-space: nowrap;
-  }
-  .unsaved {
-    margin-left: 6px;
-    color: var(--accent);
-  }
   aside {
     grid-area: aside;
     overflow: auto;
-    background: var(--panel);
-    border-right: 1px solid var(--border);
+    background: var(--bar);
+    border-right: 1px solid var(--line);
   }
   .aside-title {
     flex: 1;
@@ -2749,14 +2941,14 @@
     gap: 2px;
     align-items: center;
     padding: 8px 8px 4px 12px;
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
   .empty {
     padding: 0 12px;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   main {
     grid-area: main;
@@ -2780,13 +2972,13 @@
     padding: 3px 0;
     font-size: 12px;
     background: none;
-    color: var(--muted);
+    color: var(--text-muted);
     border-bottom: 2px solid transparent;
     border-radius: 0;
   }
   .switch.on {
     color: var(--text);
-    border-bottom-color: var(--accent);
+    border-bottom-color: var(--brand);
   }
   .editor {
     position: absolute;
@@ -2794,7 +2986,7 @@
   }
   .editor.beside {
     left: 60%;
-    border-left: 1px solid var(--border);
+    border-left: 1px solid var(--line);
   }
   .placeholder {
     position: absolute;
@@ -2802,7 +2994,7 @@
     display: grid;
     place-items: center;
     margin: 0;
-    color: var(--muted);
+    color: var(--text-muted);
     pointer-events: none;
   }
   footer {
@@ -2810,9 +3002,9 @@
     min-height: 24px;
     padding: 4px 12px;
     font-size: 12px;
-    background: var(--panel);
-    border-top: 1px solid var(--border);
-    color: var(--muted);
+    background: var(--bar);
+    border-top: 1px solid var(--line);
+    color: var(--text-muted);
   }
   footer.error {
     color: var(--error);

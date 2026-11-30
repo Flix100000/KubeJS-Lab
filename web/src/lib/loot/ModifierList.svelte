@@ -67,10 +67,10 @@
     align-self: flex-start;
     font: inherit;
     font-size: 12px;
-    color: var(--accent);
+    color: var(--brand);
     background: none;
-    border: 1px dashed var(--border);
-    border-radius: 4px;
+    border: 1px dashed var(--line);
+    border-radius: var(--radius);
     padding: 2px 6px;
     cursor: pointer;
   }

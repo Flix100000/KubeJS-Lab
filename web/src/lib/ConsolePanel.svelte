@@ -118,8 +118,8 @@
     display: flex;
     flex-direction: column;
     height: 220px;
-    border-top: 1px solid var(--border);
-    background: var(--panel);
+    border-top: 1px solid var(--line);
+    background: var(--bar);
     font-size: 12px;
   }
   header {
@@ -127,7 +127,7 @@
     gap: 6px;
     align-items: center;
     padding: 4px 8px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
     flex-wrap: wrap;
   }
   .grow {
@@ -147,7 +147,7 @@
     margin-bottom: 6px;
   }
   .cmd {
-    color: var(--accent);
+    color: var(--brand);
   }
   .cmd.fail {
     color: var(--error);
@@ -158,7 +158,7 @@
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
   }
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
     margin-left: 6px;
   }
   .prompt {
@@ -166,7 +166,7 @@
     align-items: center;
     gap: 4px;
     padding: 4px 8px;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--line);
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
   }
   .prompt input {
@@ -174,8 +174,8 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 4px 6px;
   }
 </style>

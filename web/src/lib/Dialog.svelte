@@ -111,7 +111,7 @@
   .backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.45);
+    background: rgba(8, 6, 12, 0.62);
     display: grid;
     place-items: start center;
     padding-top: 15vh;
@@ -119,11 +119,13 @@
   }
   .dialog {
     width: min(420px, calc(100vw - 32px));
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    background: var(--bar);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 16px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    box-shadow:
+      0 -3px 0 var(--brand-strong),
+      var(--shadow-pop);
   }
   h2 {
     margin: 0 0 8px;
@@ -132,7 +134,7 @@
   }
   p {
     margin: 0 0 12px;
-    color: var(--muted);
+    color: var(--text-muted);
     word-break: break-word;
   }
   input {
@@ -142,28 +144,28 @@
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 6px 8px;
     margin-bottom: 12px;
   }
   input:focus {
-    outline: 1px solid var(--accent);
+    outline: 1px solid var(--brand);
   }
   .choice {
     display: flex;
     align-items: center;
     gap: 8px;
     margin-bottom: 12px;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .choice select {
     flex: 1;
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 4px;
   }
   .buttons {
@@ -172,9 +174,9 @@
     gap: 8px;
   }
   .danger {
-    background: #a1260d;
+    background: var(--danger);
   }
   .danger:hover {
-    background: #c72e0f;
+    background: var(--danger-hover);
   }
 </style>

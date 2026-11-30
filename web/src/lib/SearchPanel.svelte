@@ -195,12 +195,12 @@
     font-size: 12px;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 3px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 4px 6px;
   }
   input:focus {
-    outline: 1px solid var(--accent);
+    outline: 1px solid var(--brand);
   }
   input.bad {
     border-color: var(--error);
@@ -210,23 +210,23 @@
     font-size: 11px;
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
     background: none;
-    color: var(--muted);
+    color: var(--text-muted);
     border: 1px solid transparent;
   }
   .opt.on {
     color: var(--text);
-    border-color: var(--accent);
-    background: #0e639c55;
+    border-color: var(--brand);
+    background: var(--brand-tint);
   }
   .opt.wide {
     font-family: inherit;
-    background: #0e639c;
+    background: var(--brand-strong);
     color: var(--text);
   }
   .note {
     margin: 6px 0 4px;
     font-size: 12px;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .note.bad {
     color: var(--error);
@@ -251,10 +251,10 @@
   }
   .file:hover,
   .hit:hover {
-    background: var(--hover);
+    background: var(--surface-2);
   }
   .arrow {
-    color: var(--muted);
+    color: var(--text-muted);
     width: 10px;
   }
   .path {
@@ -265,14 +265,14 @@
     white-space: nowrap;
   }
   .count {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 11px;
   }
   .hit {
     padding-left: 18px;
   }
   .line {
-    color: var(--muted);
+    color: var(--text-muted);
     min-width: 24px;
     text-align: right;
     flex: none;
@@ -284,8 +284,8 @@
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
   }
   mark {
-    background: #613214;
+    background: var(--warn-tint);
     color: var(--text);
-    outline: 1px solid #ea5c00;
+    outline: 1px solid var(--warn);
   }
 </style>

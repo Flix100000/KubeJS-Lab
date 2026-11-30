@@ -189,7 +189,7 @@
     flex: 1;
   }
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   table {
@@ -199,13 +199,13 @@
   th {
     text-align: left;
     font-size: 12px;
-    color: var(--muted);
+    color: var(--text-muted);
     font-weight: normal;
     padding: 2px 6px;
   }
   td {
     padding: 2px 6px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
   }
   td img {
     width: 20px;
@@ -221,14 +221,14 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 3px 6px;
   }
   td input.missing {
-    border-color: #d7ba7d;
+    border-color: var(--warn);
   }
   tr.changed td:first-child {
-    box-shadow: inset 3px 0 var(--accent);
+    box-shadow: inset 3px 0 var(--brand);
   }
 </style>

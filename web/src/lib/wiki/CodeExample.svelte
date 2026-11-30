@@ -43,9 +43,9 @@
   pre {
     margin: 0;
     padding: 10px 12px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 6px;
+    background: var(--bar);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     overflow-x: auto;
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
     font-size: 13px;

@@ -306,8 +306,8 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 5px 8px;
   }
   .search {
@@ -319,18 +319,18 @@
   }
   .switch button {
     background: none;
-    color: var(--muted);
-    border: 1px solid var(--border);
+    color: var(--text-muted);
+    border: 1px solid var(--line);
   }
   .switch button.on {
     color: var(--text);
-    border-color: var(--accent);
+    border-color: var(--brand);
   }
   .focus {
     padding: 6px 8px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 6px;
+    background: var(--bar);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
   }
   .focus img {
     width: 20px;
@@ -342,7 +342,7 @@
   }
   .muted,
   .hint {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .hint {
@@ -352,7 +352,7 @@
     padding: 3px 10px;
   }
   .danger {
-    background: #a1260d;
+    background: var(--danger);
   }
   .list {
     list-style: none;
@@ -361,17 +361,17 @@
     overflow: auto;
     min-height: 0;
     flex: 1;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--line);
   }
   .list li {
     display: flex;
     align-items: center;
     gap: 10px;
     padding: 6px 4px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
   }
   .list li.selected {
-    background: #0e639c33;
+    background: var(--brand-tint);
   }
   .inputs {
     display: grid;
@@ -382,17 +382,19 @@
   }
   .slot {
     position: relative;
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
     padding: 0;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 3px;
     display: grid;
     place-items: center;
+    background: var(--slot);
+    border-radius: 0;
+    box-shadow:
+      inset 2px 2px 0 var(--slot-dark),
+      inset -2px -2px 0 var(--slot-light);
   }
   .slot:hover:not(:disabled) {
-    border-color: var(--accent);
+    background: var(--slot-hover);
   }
   .slot:disabled {
     opacity: 1;
@@ -402,10 +404,14 @@
     width: 20px;
     height: 20px;
     image-rendering: pixelated;
+    transition: transform var(--dur-fast) var(--ease);
   }
   .slot.out {
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
+  }
+  .slot:hover:not(:disabled) img {
+    transform: translateY(-2px);
   }
   .slot.out img {
     width: 26px;
@@ -413,13 +419,14 @@
   }
   .count {
     position: absolute;
-    right: 1px;
-    bottom: 0;
-    font-size: 10px;
-    text-shadow: 1px 1px 0 #000;
+    right: 2px;
+    bottom: -1px;
+    font: 600 12px var(--font-pixel);
+    color: #fff;
+    text-shadow: 1px 1px 0 #3f3f3f;
   }
   .arrow {
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .info {
     display: flex;
@@ -433,14 +440,14 @@
     white-space: nowrap;
   }
   .id {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 11px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .type {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 11px;
     white-space: nowrap;
   }

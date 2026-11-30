@@ -13,6 +13,8 @@
 </script>
 
 <script lang="ts">
+  import FormShell from '../ui/FormShell.svelte';
+  import { formMode } from '../nav/formMode.svelte';
   import { t } from '../i18n.svelte';
   import { helpFor } from '../help.svelte';
   import EffectNote from '../help/EffectNote.svelte';
@@ -67,13 +69,10 @@
   });
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="backdrop" onmousedown={cancel} onkeydown={(e) => e.key === 'Escape' && cancel()}>
-  <div class="data-form" role="dialog" aria-modal="true" tabindex="-1" aria-label={t('biome.title')} onmousedown={(e) => e.stopPropagation()}>
-    <header>
-      <h2>{editing ? t('biome.edit') : t('biome.title')}</h2>
-      <HelpToggle />
-    </header>
+<FormShell mode={formMode.current} icon="minecraft:oak_sapling" title={editing ? t('biome.edit') : t('biome.title')} onclose={cancel}>
+    <div class="form-tools">
+        <HelpToggle />
+    </div>
     <HelpText entry={h('intro')} />
 
     <div class="field">
@@ -169,44 +168,20 @@
     <EffectNote effect="dataRestart" />
     <p class="hint">{change.kind === 'removeFeatures' ? t('biome.newChunks') : t('biome.spawnNote')}</p>
     {#if missing.length}<p class="warn">{t(missing.includes('biomes') ? 'biome.missingBiomes' : 'biome.missing')}</p>{/if}
-    <div class="buttons">
-      <button type="button" class="quiet" onclick={cancel}>{t('dialog.cancel')}</button>
-      <button type="button" onclick={save} disabled={missing.length > 0 || saving}>{t('data.save')}</button>
-    </div>
-  </div>
-</div>
+
+  {#snippet footer()}
+    <button type="button" class="secondary" onclick={cancel}>{t('dialog.cancel')}</button>
+    <button type="button" onclick={save} disabled={missing.length > 0 || saving}>{t('data.save')}</button>
+  {/snippet}
+</FormShell>
 
 <style>
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.45);
-    display: grid;
-    place-items: start center;
-    padding-top: 5vh;
-    z-index: 25;
-  }
-  .data-form {
-    width: min(680px, calc(100vw - 32px));
-    max-height: 88vh;
-    overflow: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 16px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-  }
-  header {
+  .form-tools {
     display: flex;
     align-items: center;
-    gap: 10px;
-  }
-  h2 {
-    margin: 0;
-    font-size: 15px;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-bottom: 6px;
   }
   .field {
     display: grid;
@@ -234,7 +209,7 @@
   }
   .heads {
     font-size: 11px;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .num-head {
     width: 80px;
@@ -260,8 +235,8 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 4px 6px;
     min-width: 0;
   }
@@ -276,7 +251,7 @@
   }
   .muted,
   .hint {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .hint {
@@ -293,10 +268,5 @@
     margin: 0;
     color: var(--error);
     font-size: 12px;
-  }
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
   }
 </style>

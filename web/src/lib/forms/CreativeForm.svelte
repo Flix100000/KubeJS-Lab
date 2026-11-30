@@ -14,6 +14,8 @@
 </script>
 
 <script lang="ts">
+  import FormShell from '../ui/FormShell.svelte';
+  import { formMode } from '../nav/formMode.svelte';
   import { t } from '../i18n.svelte';
   import { helpFor } from '../help.svelte';
   import EffectNote from '../help/EffectNote.svelte';
@@ -68,13 +70,10 @@
   const cancel = () => start.resolve(null);
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="backdrop" onmousedown={cancel} onkeydown={(e) => e.key === 'Escape' && cancel()}>
-  <div class="creative-form" role="dialog" aria-modal="true" tabindex="-1" aria-label={t('creative.title')} onmousedown={(e) => e.stopPropagation()}>
-    <header>
-      <h2>{editing ? t('creative.edit') : t('creative.title')}</h2>
-      <HelpToggle />
-    </header>
+<FormShell mode={formMode.current} icon="minecraft:chest" title={editing ? t('creative.edit') : t('creative.title')} onclose={cancel}>
+    <div class="form-tools">
+        <HelpToggle />
+    </div>
 
     <div class="field">
       <span class="label">{t('creative.op')} <HelpButton entry={h(`op.${call.op}`)} /></span>
@@ -130,44 +129,20 @@
     <pre class="preview">{written.code}</pre>
     <EffectNote effect="restart" />
     {#if written.missing}<p class="warn">{t('creative.missing')}</p>{/if}
-    <div class="buttons">
-      <button type="button" class="quiet" onclick={cancel}>{t('dialog.cancel')}</button>
-      <button type="button" onclick={apply} disabled={written.missing || applying}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
-    </div>
-  </div>
-</div>
+
+  {#snippet footer()}
+    <button type="button" class="secondary" onclick={cancel}>{t('dialog.cancel')}</button>
+    <button type="button" onclick={apply} disabled={written.missing || applying}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
+  {/snippet}
+</FormShell>
 
 <style>
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.45);
-    display: grid;
-    place-items: start center;
-    padding-top: 6vh;
-    z-index: 25;
-  }
-  .creative-form {
-    width: min(620px, calc(100vw - 32px));
-    max-height: 86vh;
-    overflow: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 16px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-  }
-  header {
+  .form-tools {
     display: flex;
     align-items: center;
-    gap: 10px;
-  }
-  h2 {
-    margin: 0;
-    font-size: 15px;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-bottom: 6px;
   }
   .field {
     display: grid;
@@ -203,8 +178,8 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 4px 6px;
     min-width: 0;
   }
@@ -218,8 +193,8 @@
     margin: 0;
     padding: 8px;
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
     font-size: 12px;
     white-space: pre-wrap;
@@ -228,10 +203,5 @@
     margin: 0;
     color: var(--error);
     font-size: 12px;
-  }
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
   }
 </style>

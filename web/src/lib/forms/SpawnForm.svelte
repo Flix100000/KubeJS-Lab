@@ -10,6 +10,8 @@
 </script>
 
 <script lang="ts">
+  import FormShell from '../ui/FormShell.svelte';
+  import { formMode } from '../nav/formMode.svelte';
   import { t } from '../i18n.svelte';
   import { helpFor } from '../help.svelte';
   import EffectNote from '../help/EffectNote.svelte';
@@ -69,13 +71,10 @@
   </span>
 {/snippet}
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="backdrop" onmousedown={cancel} onkeydown={(e) => e.key === 'Escape' && cancel()}>
-  <div class="spawn-form" role="dialog" aria-modal="true" tabindex="-1" aria-label={t('spawn.title')} onmousedown={(e) => e.stopPropagation()}>
-    <header>
-      <h2>{editing ? t('spawn.edit') : t('spawn.title')}</h2>
-      <HelpToggle />
-    </header>
+<FormShell mode={formMode.current} icon="minecraft:zombie_head" title={editing ? t('spawn.edit') : t('spawn.title')} onclose={cancel}>
+    <div class="form-tools">
+        <HelpToggle />
+    </div>
 
     <div class="field">
       <span class="label">{t('spawn.kind')} <HelpButton entry={h(`kind.${call.kind}`)} /></span>
@@ -159,49 +158,25 @@
     <pre class="preview">{written.code}</pre>
     <EffectNote effect="reload" />
     {#if written.missing}<p class="warn">{t('spawn.missing')}</p>{/if}
-    <div class="buttons">
-      <button type="button" class="quiet" onclick={cancel}>{t('dialog.cancel')}</button>
-      <button type="button" onclick={apply} disabled={written.missing || applying}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
-    </div>
-  </div>
-</div>
+
+  {#snippet footer()}
+    <button type="button" class="secondary" onclick={cancel}>{t('dialog.cancel')}</button>
+    <button type="button" onclick={apply} disabled={written.missing || applying}>{editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
+  {/snippet}
+</FormShell>
 
 <style>
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.45);
-    display: grid;
-    place-items: start center;
-    padding-top: 4vh;
-    z-index: 25;
-  }
-  .spawn-form {
-    width: min(640px, calc(100vw - 32px));
-    max-height: 90vh;
-    overflow: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 16px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-  }
-  header {
+  .form-tools {
     display: flex;
     align-items: center;
-    gap: 10px;
-  }
-  h2 {
-    margin: 0;
-    font-size: 15px;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-bottom: 6px;
   }
   h3 {
     margin: 6px 0 0;
     font-size: 12px;
-    color: var(--muted);
+    color: var(--text-muted);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
@@ -247,8 +222,8 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 4px 6px;
     min-width: 0;
   }
@@ -256,7 +231,7 @@
     width: 80px;
   }
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .small {
     padding: 2px 8px;
@@ -266,15 +241,15 @@
   }
   .extra {
     white-space: pre-wrap;
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .preview {
     margin: 0;
     padding: 8px;
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
     font-size: 12px;
     white-space: pre-wrap;
@@ -283,10 +258,5 @@
     margin: 0;
     color: var(--error);
     font-size: 12px;
-  }
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
   }
 </style>

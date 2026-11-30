@@ -183,7 +183,7 @@
     align-items: center;
     gap: 4px;
     font-size: 12px;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .controls label.grow {
     flex: 1;
@@ -196,8 +196,8 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 3px 5px;
   }
   input[type='number'] {
@@ -211,10 +211,10 @@
   td {
     padding: 2px 8px;
     text-align: left;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
   }
   th {
-    color: var(--muted);
+    color: var(--text-muted);
     font-weight: normal;
   }
   .num {
@@ -228,7 +228,7 @@
     display: block;
   }
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
     margin: 0;
   }

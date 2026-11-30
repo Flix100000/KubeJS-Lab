@@ -386,7 +386,7 @@
   .backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.45);
+    background: rgba(8, 6, 12, 0.62);
     display: grid;
     place-items: start center;
     padding-top: 8vh;
@@ -397,11 +397,13 @@
     max-height: 78vh;
     display: flex;
     flex-direction: column;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    background: var(--bar);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 12px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    box-shadow:
+      0 -3px 0 var(--brand-strong),
+      var(--shadow-pop);
   }
   .kinds {
     display: flex;
@@ -411,20 +413,20 @@
   }
   .kind {
     background: none;
-    color: var(--muted);
-    border: 1px solid var(--border);
+    color: var(--text-muted);
+    border: 1px solid var(--line);
   }
   .kind.on {
     color: var(--text);
-    border-color: var(--accent);
-    background: #0e639c55;
+    border-color: var(--brand);
+    background: var(--brand-tint);
   }
   .registry {
     display: flex;
     align-items: center;
     gap: 8px;
     margin-bottom: 8px;
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   select {
@@ -432,8 +434,8 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 4px;
   }
   .searchbar {
@@ -466,12 +468,12 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     margin-bottom: 8px;
   }
   .search:focus {
-    outline: 1px solid var(--accent);
+    outline: 1px solid var(--brand);
   }
   .rows {
     flex: 1;
@@ -488,7 +490,7 @@
     width: 100%;
     padding: 2px 6px;
     background: none;
-    border-radius: 4px;
+    border-radius: var(--radius);
     text-align: left;
   }
   .option {
@@ -502,13 +504,13 @@
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
     font-size: 11px;
     background: none;
-    color: var(--muted);
-    border: 1px solid var(--border);
+    color: var(--text-muted);
+    border: 1px solid var(--line);
   }
   .state-open.active,
   .state-open:hover {
     color: var(--text);
-    border-color: var(--accent);
+    border-color: var(--brand);
   }
   .state {
     display: flex;
@@ -548,8 +550,8 @@
   .value {
     padding: 2px 8px;
     background: none;
-    color: var(--muted);
-    border: 1px solid var(--border);
+    color: var(--text-muted);
+    border: 1px solid var(--line);
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
     font-size: 12px;
   }
@@ -558,8 +560,8 @@
   }
   .value.on {
     color: var(--text);
-    border: 1px solid var(--accent);
-    background: #0e639c55;
+    border: 1px solid var(--brand);
+    background: var(--brand-tint);
   }
   .state-select {
     flex: none;
@@ -573,8 +575,8 @@
     margin: 0;
     padding: 8px;
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
     font-size: 12px;
     white-space: pre-wrap;
@@ -585,7 +587,7 @@
     justify-content: flex-end;
   }
   .row.active {
-    background: var(--selected);
+    background: var(--brand-tint);
   }
   .row img,
   .noicon {
@@ -602,7 +604,7 @@
   }
   .name,
   .detail {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
     white-space: nowrap;
     overflow: hidden;
@@ -613,7 +615,7 @@
   }
   .muted,
   .hint {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
     margin: 6px 0 0;
   }

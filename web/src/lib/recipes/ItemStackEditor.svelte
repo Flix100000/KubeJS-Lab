@@ -212,7 +212,7 @@
   .backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.45);
+    background: rgba(8, 6, 12, 0.62);
     display: grid;
     place-items: start center;
     padding-top: 5vh;
@@ -224,11 +224,13 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    background: var(--bar);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 14px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    box-shadow:
+      0 -3px 0 var(--brand-strong),
+      var(--shadow-pop);
   }
   header {
     display: flex;
@@ -240,7 +242,7 @@
     font-size: 15px;
   }
   header code {
-    color: var(--accent);
+    color: var(--brand);
   }
   .body {
     display: flex;
@@ -302,8 +304,8 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 3px 6px;
     min-width: 0;
   }
@@ -317,7 +319,7 @@
     font-size: 12px;
   }
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .small {
@@ -333,13 +335,13 @@
     font-size: 12px;
     white-space: pre-wrap;
     word-break: break-all;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .code {
     padding: 6px 8px;
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     max-height: 90px;
     overflow: auto;
   }

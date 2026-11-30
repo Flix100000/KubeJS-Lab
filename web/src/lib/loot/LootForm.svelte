@@ -13,6 +13,8 @@
 </script>
 
 <script lang="ts">
+  import FormShell from '../ui/FormShell.svelte';
+  import { formMode } from '../nav/formMode.svelte';
   import { t } from '../i18n.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import EntryEditor from './EntryEditor.svelte';
@@ -93,19 +95,16 @@
   const cancel = () => request.resolve(null);
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="backdrop" onmousedown={cancel} onkeydown={(e) => e.key === 'Escape' && cancel()}>
-  <div class="loot-form" role="dialog" aria-modal="true" tabindex="-1" aria-label={t('loot.title')} onmousedown={(e) => e.stopPropagation()}>
-    <header>
-      <h2>{t('loot.title')}</h2>
-      {#if request.id}<code class="id">{request.id}</code>{/if}
-      <span class="grow"></span>
-      {#if request.id}
-        <button type="button" class="quiet small" onclick={() => startFrom(request.id)} disabled={loading} title={t('loot.fromGame.title')}>{t('loot.fromGame')}</button>
-      {/if}
-      <button type="button" class="quiet small" onclick={() => startFrom(null)} disabled={loading} title={t('loot.fromOther.title')}>{t('loot.fromOther')}</button>
-      <HelpToggle />
-    </header>
+<FormShell mode={formMode.current} icon="minecraft:chest" title={t('loot.title')} onclose={cancel}>
+    <div class="form-tools">
+        {#if request.id}<code class="id">{request.id}</code>{/if}
+        <span class="grow"></span>
+        {#if request.id}
+          <button type="button" class="quiet small" onclick={() => startFrom(request.id)} disabled={loading} title={t('loot.fromGame.title')}>{t('loot.fromGame')}</button>
+        {/if}
+        <button type="button" class="quiet small" onclick={() => startFrom(null)} disabled={loading} title={t('loot.fromOther.title')}>{t('loot.fromOther')}</button>
+        <HelpToggle />
+    </div>
 
     {#key version}
       <div class="body">
@@ -199,57 +198,29 @@
 
     <EffectNote effect="reload" />
     {#if missing}<p class="warn">{t('loot.missing', { count: String(missing) })}</p>{/if}
-    <div class="buttons">
-      <button type="button" class="quiet" onclick={cancel}>{t('dialog.cancel')}</button>
-      <button type="button" onclick={apply} disabled={missing > 0 || applying}>{t('recipe.form.apply')}</button>
-    </div>
-  </div>
-</div>
+
+  {#snippet footer()}
+    <button type="button" class="secondary" onclick={cancel}>{t('dialog.cancel')}</button>
+    <button type="button" onclick={apply} disabled={missing > 0 || applying}>{t('recipe.form.apply')}</button>
+  {/snippet}
+</FormShell>
 
 <style>
+  .form-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-bottom: 6px;
+  }
   .with-help {
     display: flex;
     align-items: center;
     gap: 4px;
   }
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.45);
-    display: grid;
-    place-items: start center;
-    padding-top: 4vh;
-    z-index: 25;
-  }
-  .loot-form {
-    width: min(760px, calc(100vw - 32px));
-    max-height: 90vh;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 16px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-  }
-  header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 8px;
-  }
   /* Title and buttons keep their words together; a narrow form moves whole buttons down. */
-  header > :global(*) {
-    white-space: nowrap;
-  }
-  h2 {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 600;
-  }
   .id {
-    color: var(--accent);
+    color: var(--brand);
   }
   .grow {
     flex: 1;
@@ -270,7 +241,7 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   input,
@@ -278,8 +249,8 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 4px 6px;
   }
   input[type='number'] {
@@ -290,8 +261,8 @@
     flex-direction: column;
     gap: 6px;
     padding: 8px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
   }
   .pool-head,
   .pool-conditions {
@@ -305,10 +276,10 @@
     align-items: center;
     gap: 4px;
     font-size: 12px;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .label {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .entries {
@@ -318,7 +289,7 @@
   }
   details {
     font-size: 12px;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   details[open] {
     display: flex;
@@ -337,17 +308,12 @@
     font-size: 12px;
   }
   .simulate {
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--line);
     padding-top: 8px;
   }
   .simulate summary {
     color: var(--text);
     font-weight: 600;
     font-size: 13px;
-  }
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
   }
 </style>

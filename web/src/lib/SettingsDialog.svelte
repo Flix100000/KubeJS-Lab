@@ -21,6 +21,7 @@
     {
       id: 'ui',
       items: [
+        { key: 'packName', kind: 'text' },
         { key: 'uiFontSize', kind: 'number', min: 10, max: 20 },
         { key: 'preview', kind: 'select', options: ['always', 'never'] },
       ],
@@ -214,7 +215,7 @@
   .backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.45);
+    background: rgba(8, 6, 12, 0.62);
     display: grid;
     place-items: start center;
     padding-top: 5vh;
@@ -226,11 +227,13 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    background: var(--bar);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 14px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    box-shadow:
+      0 -3px 0 var(--brand-strong),
+      var(--shadow-pop);
   }
   header {
     display: flex;
@@ -244,7 +247,7 @@
   h3 {
     margin: 0 0 6px;
     font-size: 13px;
-    color: var(--muted);
+    color: var(--text-muted);
     display: flex;
     gap: 6px;
     align-items: center;
@@ -265,11 +268,11 @@
     align-items: center;
     gap: 4px 12px;
     padding: 4px 0;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
   }
   .item.changed .label::after {
     content: ' •';
-    color: var(--accent);
+    color: var(--brand);
   }
   .label {
     display: flex;
@@ -281,8 +284,8 @@
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 3px 6px;
   }
   input[type='number'] {
@@ -300,8 +303,8 @@
   kbd {
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
     padding: 2px 6px;
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     background: var(--bg);
   }
   kbd.bad {
@@ -309,7 +312,7 @@
   }
   .recording {
     width: 200px;
-    border-color: var(--accent);
+    border-color: var(--brand);
   }
   dl {
     display: grid;
@@ -319,13 +322,13 @@
     font-size: 13px;
   }
   dt {
-    color: var(--muted);
+    color: var(--text-muted);
   }
   dd {
     margin: 0;
   }
   .muted {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .small {

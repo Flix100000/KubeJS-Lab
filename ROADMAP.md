@@ -291,6 +291,28 @@ lang files (EN/DE) like the field help of 8.1, with KubeJS' `@Info` as fallback.
 - [x] **12.6 Basics page** – startup / server / client, reload or restart, tag, ingredient,
       event, id; the script-type badges and other terms in the wiki link to it.
 
+## Phase 13 · Geode redesign
+
+Look and navigation rebuilt so a first-time user sees at once where everything is (decided with
+the maintainer 2026-11-30: style "Geode", KubeJS purple as brand colour, Start as main menu).
+
+- [x] **13.1 Foundation** – colour tokens (KubeJS purple, warm text, script-type colours,
+      Minecraft slot greys), bundled fonts (Pixelify Sans for titles, Figtree, IBM Plex Mono),
+      base styles, shared motion; no raw colours left in components.
+- [x] **13.2 UI kit** – geode band (cross-section from the game's own textures, flat fallback
+      without them), Minecraft slot and tooltip, menu row, page header, overlay, form shell.
+- [x] **13.3 Navigation** – top bar instead of seven tabs (Main menu, breadcrumb, Ctrl K task
+      search, ⋯ menu), "Build new" page, routes `#/build` and `#/build/<task>`.
+- [x] **13.4 Main menu** – pack title (new setting "Pack name"), versions, reload status,
+      "What do you want to do?", build/look-up/pros groups, "Continue", reload notes, "New here?".
+- [x] **13.5 Forms as pages** – from the main menu, search, wiki and My pack a form is a page that
+      always previews and then saves directly ("Saved" card with reload / open in editor); from
+      the code editor it stays a window. Cancel removes an empty file made only for it; leaving a
+      filled-in form asks first.
+- [x] **13.6 Everything else** – code editor (Monaco and Blockly themes, tree marks per script
+      type), wiki, recipe/tag browsers, objects, My pack, dialogs; animations (page rise-in,
+      staggered menu rows, crystal shimmer, item pop, reload progress on the amethyst strip).
+
 ## Ideas, not planned yet
 
 Picked up along the way; each may become a milestone later. Release is not planned: it comes when
@@ -393,3 +415,4 @@ Kubeworks, ScriptBench. The mod id is `kjslab` since 2026-11-28 (was `kjseditor`
 | 2026-11-30 | 12.5 | `/api/dump/meta` mods carry their `mods.toml` description (`ModEntry.description`, whitespace collapsed); addon pages show it under the title, then tiles with counts (events, recipe types with fields, object types, global names, recipes in your pack). Recipe types the pack uses but no schema describes get a note with each type linked to the filtered recipe browser and the hint to copy one and edit it as JSON; such mods now also appear in the addon list. Checked in the browser: Farmer's Delight, AE2, Minecraft. Not seen live: the no-schema note, because every recipe type in the test pack has a schema (49 types, checked against the recipe ids). Unit tests green. |
 | 2026-11-30 | 12.6 | Wiki page "Basics" (`#/wiki/basics/<section>`, link under Overview in the sidebar): scripts and folders, startup / server / client, reload or restart, event, id, tag, ingredient and result, what to do when something does not work; short examples, texts EN/DE (`basics.*`). Every startup/server/client badge in the wiki is now a link to its section (scrolls there and marks it). Checked in the browser: badge on PlayerEvents.loggedIn → section server. |
 | 2026-11-30 | Guessed recipe forms | Recipe types no script schema describes (15 here, e.g. `ae2:charger`, `ae2:inscriber`, `ae2:entropy`) get a form instead of bare JSON: the fields are guessed from up to 24 recipes of the type the game has: what each value looks like (`{item}`/`{tag}` → ingredient picker, `{id, count}` → item with count, `{id, amount}` → fluid, numbers, yes/no, ids, text with the values seen as suggestions, lists, nested objects) and which keys only some recipes have (optional, added with "+ name"). The form edits the recipe JSON in place, so keys it does not know stay as raw fields; "Edit as JSON" switches to the text and back. An existing `event.custom({...})` of such a type in a script now opens in this form too (its JSON read from the object literal, `.id(...)` and other chained calls kept). Checked on the server: an inscriber recipe edited in the form (top ingredient added as a tag) and a new entropy recipe both load in the game with the JSON as written. |
+| 2026-11-30 | 13 | Geode redesign on branch `redesign`: tokens and bundled fonts, UI kit, top bar with Ctrl K search, main menu hub, "Build new" page, forms as pages that save directly, all 22 forms on one form shell, Monaco/Blockly themes, wiki and browsers restyled, motion. Tested in the browser against the dedicated test server (direct web port); in-game client (`/kjslab`) not opened yet. |

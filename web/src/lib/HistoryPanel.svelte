@@ -92,12 +92,12 @@
     padding: 4px 0;
     list-style: none;
     overflow: auto;
-    background: var(--panel);
-    border-right: 1px solid var(--border);
+    background: var(--bar);
+    border-right: 1px solid var(--line);
   }
   .empty {
     padding: 4px 12px;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   .version {
     display: flex;
@@ -110,13 +110,13 @@
     text-align: left;
   }
   .version:hover:not(:disabled) {
-    background: var(--hover);
+    background: var(--surface-2);
   }
   .version.selected {
-    background: var(--selected);
+    background: var(--brand-tint);
   }
   .size {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 11px;
   }
 </style>
