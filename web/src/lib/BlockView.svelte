@@ -121,7 +121,7 @@
 <style>
   .blocks {
     position: absolute;
-    inset: 0 40% 0 0;
+    inset: 0 calc(100% - var(--blocks-w, 60%)) 0 0;
     /* Blockly's toolbox has a high z-index; keep it below the app's dialogs and the picker. */
     isolation: isolate;
     z-index: 0;

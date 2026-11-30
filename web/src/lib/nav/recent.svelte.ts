@@ -1,3 +1,5 @@
+import { untrack } from 'svelte';
+
 // "Continue" on the main menu: the last files and forms opened in this browser. A convenience,
 // not data: kept in localStorage, and anything odd in there just means an empty list.
 
@@ -59,12 +61,17 @@ export function remember(entry: Omit<RecentEntry, 'at'>, now = Date.now()): void
   const next: RecentEntry = { ...entry, at: now };
   if (next.line === undefined) delete next.line;
   if (next.task === undefined) delete next.task;
-  recent.list = [next, ...recent.list.filter((e) => !same(e, entry))].slice(0, MAX);
-  write(recent.list);
+  // Called from effects: reading the list here must not make them re-run on every change.
+  untrack(() => {
+    recent.list = [next, ...recent.list.filter((e) => !same(e, entry))].slice(0, MAX);
+    write(recent.list);
+  });
 }
 
 /** After a file was deleted or renamed. */
 export function forget(path: string): void {
-  recent.list = recent.list.filter((e) => e.path !== path);
-  write(recent.list);
+  untrack(() => {
+    recent.list = recent.list.filter((e) => e.path !== path);
+    write(recent.list);
+  });
 }

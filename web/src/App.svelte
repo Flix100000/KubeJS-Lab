@@ -61,6 +61,8 @@
   import TaskSearch from './lib/nav/TaskSearch.svelte';
   import { pageText, pageTitle, START_GROUPS, taskTitle } from './lib/nav/tasks';
   import PageHeader from './lib/ui/PageHeader.svelte';
+  import Splitter from './lib/ui/Splitter.svelte';
+  import { layout, LAYOUT_DEFAULTS, setLayout, type Layout } from './lib/nav/layout.svelte';
   import { remember, type RecentEntry } from './lib/nav/recent.svelte';
   import ObjectsPage from './lib/objects/ObjectsPage.svelte';
   import TagBrowser from './lib/tags/TagBrowser.svelte';
@@ -726,6 +728,12 @@
     window.addEventListener('beforeunload', onUnload);
     return () => window.removeEventListener('beforeunload', onUnload);
   });
+
+  // ---- resizable panels of the code editor
+  let stageEl: HTMLDivElement | undefined = $state();
+  let dragStart = 0;
+  const startDrag = (key: keyof Layout) => () => (dragStart = layout[key]);
+  const resetLayout = (key: keyof Layout) => () => setLayout(key, LAYOUT_DEFAULTS[key]);
 
   // Ctrl K opens the task search anywhere, except inside the code editor, where Monaco uses Ctrl K chords.
   $effect(() => {
@@ -2532,7 +2540,7 @@
   });
 </script>
 
-<div class="app">
+<div class="app" style:--aside-w={`${layout.aside}px`} style:--blocks-w={`${layout.blocks}%`} style:--problems-h={`${layout.problems}px`} style:--console-h={`${layout.console}px`}>
   {#if !inStart}
     <TopBar crumbs={crumbs} progress={reloadProgress} onsearch={() => (searchOpen = true)}>
       {#snippet actions()}
@@ -2719,11 +2727,15 @@
     {/if}
   </aside>
 
+  <div class="split-aside" class:hidden={away}>
+    <Splitter direction="x" onstart={startDrag('aside')} ondrag={(d) => setLayout('aside', dragStart + d)} onreset={resetLayout('aside')} />
+  </div>
+
   <main class:hidden={away}>
     {#if tabs.length > 0}
       <TabBar {tabs} {current} onselect={openFile} onclose={requestClose} />
     {/if}
-    <div class="stage">
+    <div class="stage" bind:this={stageEl}>
     {#if showBlocks && current}
       {#key current}
         <BlockView
@@ -2740,6 +2752,16 @@
       {/key}
     {/if}
     <div class="editor" class:beside={showBlocks} bind:this={container}></div>
+    {#if showBlocks && current}
+      <div class="split-blocks">
+        <Splitter
+          direction="x"
+          onstart={startDrag('blocks')}
+          ondrag={(d) => setLayout('blocks', dragStart + (d / (stageEl?.clientWidth || 1)) * 100)}
+          onreset={resetLayout('blocks')}
+        />
+      </div>
+    {/if}
     {#if !current}
       <p class="placeholder">{t('editor.placeholder')}</p>
     {/if}
@@ -2772,9 +2794,15 @@
   </main>
 
   {#if problemsOpen}
+    <div class="split-bottom problems-split">
+      <Splitter direction="y" onstart={startDrag('problems')} ondrag={(d) => setLayout('problems', dragStart - d)} onreset={resetLayout('problems')} />
+    </div>
     <ProblemsPanel problems={panelProblems} onjump={jumpTo} onclose={() => (problemsOpen = false)} />
   {/if}
   {#if consoleOpen}
+    <div class="split-bottom console-split">
+      <Splitter direction="y" onstart={startDrag('console')} ondrag={(d) => setLayout('console', dragStart - d)} onreset={resetLayout('console')} />
+    </div>
     <ConsolePanel onclose={() => (consoleOpen = false)} onreloaded={loadProblems} />
   {/if}
 
@@ -2898,7 +2926,7 @@
 <style>
   .app {
     display: grid;
-    grid-template-columns: 260px 1fr;
+    grid-template-columns: var(--aside-w, 260px) 1fr;
     grid-template-rows: auto minmax(0, 1fr) auto auto auto;
     grid-template-areas:
       'header header'
@@ -2907,6 +2935,38 @@
       'console console'
       'footer footer';
     height: 100vh;
+  }
+  /* Drag handles: they sit on the edge between two panels and take no room themselves. */
+  .split-aside {
+    grid-area: aside;
+    position: relative;
+    pointer-events: none;
+    z-index: 6;
+  }
+  .split-aside :global(.splitter) {
+    left: 100%;
+    pointer-events: auto;
+  }
+  .split-blocks {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--blocks-w, 60%);
+    width: 0;
+    z-index: 6;
+  }
+  .split-bottom {
+    position: relative;
+    height: 0;
+    z-index: 6;
+  }
+  .problems-split {
+    grid-area: problems;
+    align-self: start;
+  }
+  .console-split {
+    grid-area: console;
+    align-self: start;
   }
   .has-errors {
     color: var(--error) !important;
@@ -2996,7 +3056,7 @@
     inset: 0;
   }
   .editor.beside {
-    left: 60%;
+    left: var(--blocks-w, 60%);
     border-left: 1px solid var(--line);
   }
   .placeholder {

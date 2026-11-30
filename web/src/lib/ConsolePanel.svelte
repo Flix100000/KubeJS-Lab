@@ -117,7 +117,7 @@
     grid-area: console;
     display: flex;
     flex-direction: column;
-    height: 220px;
+    height: var(--console-h, 220px);
     border-top: 1px solid var(--line);
     background: var(--bar);
     font-size: 12px;

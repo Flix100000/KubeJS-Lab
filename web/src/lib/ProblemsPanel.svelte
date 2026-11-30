@@ -50,7 +50,7 @@
 <style>
   .problems {
     grid-area: problems;
-    height: 180px;
+    height: var(--problems-h, 180px);
     display: flex;
     flex-direction: column;
     background: var(--bar);
