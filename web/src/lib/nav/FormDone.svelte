@@ -19,6 +19,9 @@
 
 <div class="done">
   <div class="card">
+    <span class="burst" aria-hidden="true">
+      {#each Array.from({ length: 10 }, (_, i) => i) as i (i)}<i style:--a={`${i * 36}deg`} style:--d={`${(i % 3) * 40}ms`}></i>{/each}
+    </span>
     {#if icon}<img class="px" src={itemIcon(icon)} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />{/if}
     <h2 class="pixel">{t('form.done.title')}</h2>
     <p>{t('form.done.text')}</p>
@@ -46,11 +49,48 @@
   }
 
   .card {
+    position: relative;
     width: min(560px, 100%);
     padding: 28px 30px;
     background: var(--surface);
     border-top: 3px solid var(--ok);
     animation: pop-in var(--dur-slow) var(--ease);
+  }
+
+  /* Shards fly out from behind the item once, then fade. */
+  .burst {
+    position: absolute;
+    left: 54px;
+    top: 52px;
+    pointer-events: none;
+  }
+
+  .burst i {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    background: var(--brand);
+    box-shadow: 0 0 6px var(--brand);
+    opacity: 0;
+    animation: shard 700ms var(--ease) var(--d) forwards;
+  }
+
+  .burst i:nth-child(even) {
+    background: var(--ok);
+    box-shadow: 0 0 6px var(--ok);
+    width: 4px;
+    height: 4px;
+  }
+
+  @keyframes shard {
+    0% {
+      opacity: 1;
+      transform: rotate(var(--a)) translateX(0);
+    }
+    100% {
+      opacity: 0;
+      transform: rotate(var(--a)) translateX(46px);
+    }
   }
 
   img {

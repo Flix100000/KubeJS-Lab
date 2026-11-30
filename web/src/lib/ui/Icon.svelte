@@ -14,17 +14,27 @@
 
   const list = $derived(srcs.filter((s): s is string => !!s));
   let tried = $state(0);
+  let loaded = $state(false);
   // New pictures (a different id typed in) start from the first one again.
   $effect(() => {
     void list.join('|');
     tried = 0;
+    loaded = false;
   });
+
+  /** A picture from the browser cache may be complete before its load event is listened to. */
+  function ready(node: HTMLImageElement) {
+    if (node.complete && node.naturalWidth > 0) loaded = true;
+  }
 </script>
 
 {#if tried < list.length}
   {#key list[tried]}
     <img
       class="icon px"
+      class:loaded
+      use:ready
+      onload={() => (loaded = true)}
       src={list[tried]}
       alt=""
       width={size}
@@ -43,7 +53,15 @@
     flex-shrink: 0;
     image-rendering: pixelated;
     object-fit: contain;
-    animation: fade-in var(--dur-fast) var(--ease);
+    border-radius: 2px;
+    background: linear-gradient(90deg, transparent 0, rgba(255, 255, 255, 0.12) 50%, transparent 100%) no-repeat;
+    background-size: 200% 100%;
+    animation: sweep 1.2s linear infinite;
+  }
+
+  .icon.loaded {
+    background: none;
+    animation: none;
   }
 
   .pict-wrap {

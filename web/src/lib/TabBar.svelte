@@ -76,6 +76,13 @@
   .tab:hover {
     background: var(--surface-2);
   }
+  .tab {
+    animation: rise-in var(--dur) var(--ease);
+    transition:
+      background var(--dur-fast) var(--ease),
+      color var(--dur-fast) var(--ease),
+      box-shadow var(--dur) var(--ease);
+  }
   .tab.active {
     background: var(--bg);
     color: var(--text);

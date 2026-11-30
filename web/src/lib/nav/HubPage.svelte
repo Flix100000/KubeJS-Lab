@@ -46,6 +46,24 @@
   const noWiki = $derived(wikiAllowed ? undefined : t('nav.noWiki'));
 
   const fileName = (path: string) => path.split('/').pop() ?? path;
+
+  /** The recipe count rises to its value once, quickly (none for people who asked for less motion). */
+  let shownRecipes = $state<number | null>(null);
+  $effect(() => {
+    const target = recipeCount;
+    if (target === null) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      shownRecipes = target;
+      return;
+    }
+    const start = performance.now();
+    let frame = requestAnimationFrame(function step(now) {
+      const p = Math.min(1, (now - start) / 700);
+      shownRecipes = Math.round(target * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) frame = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(frame);
+  });
 </script>
 
 <div class="hub">
@@ -95,7 +113,7 @@
           icon="minecraft:knowledge_book"
           title={pageTitle('recipes')}
           text={pageText('recipes')}
-          count={recipeCount === null ? undefined : recipeCount.toLocaleString()}
+          count={shownRecipes === null ? undefined : shownRecipes.toLocaleString()}
           href="#/recipes"
           disabled={!wikiAllowed}
           reason={noWiki}

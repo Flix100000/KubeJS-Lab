@@ -2809,7 +2809,13 @@
     <ConsolePanel onclose={() => (consoleOpen = false)} onreloaded={loadProblems} />
   {/if}
 
-  <footer class:error={status?.error}>{status?.text ?? ''}</footer>
+  <footer class:error={status?.error}>
+    {#if status?.text}
+      {#key status}
+        <span class="status-msg"><span class="status-dot"></span>{status.text}</span>
+      {/key}
+    {/if}
+  </footer>
 </div>
 
 {#if menu}
@@ -3119,5 +3125,27 @@
   }
   footer.error {
     color: var(--error);
+  }
+  .status-msg {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    animation: status-in var(--dur-slow) var(--ease);
+  }
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    background: var(--ok);
+    box-shadow: 0 0 6px var(--ok);
+  }
+  footer.error .status-dot {
+    background: var(--error);
+    box-shadow: 0 0 6px var(--error);
+  }
+  @keyframes status-in {
+    from {
+      opacity: 0;
+      transform: translateX(-8px);
+    }
   }
 </style>
