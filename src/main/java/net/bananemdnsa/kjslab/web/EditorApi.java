@@ -69,6 +69,8 @@ public final class EditorApi {
     private final AuditLog audit;
     private final KubeJsFiles files;
     private final Path kubejs;
+    /** Each player's editor settings, so they are the same in every browser. */
+    private final PlayerPrefs prefs;
     /** Built once per server run: what KubeJS and the mods offer does not change meanwhile. */
     private final DumpCache dumps = new DumpCache();
     private volatile ClassDump classDump;
@@ -85,6 +87,7 @@ public final class EditorApi {
                 Duration.ofDays(EditorConfig.intOr(EditorConfig.HISTORY_KEEP_DAYS)));
         this.audit = new AuditLog(own.resolve("audit.log"), Clock.systemDefaultZone(),
                 EditorConfig.intOr(EditorConfig.AUDIT_MAX_KB) * 1024L);
+        this.prefs = new PlayerPrefs(own.resolve("players"));
         int trashDays = EditorConfig.intOr(EditorConfig.TRASH_KEEP_DAYS);
         if (trashDays > 0) {
             try {
@@ -130,6 +133,19 @@ public final class EditorApi {
                         "trashKeepDays", EditorConfig.intOr(EditorConfig.TRASH_KEEP_DAYS),
                         "auditMaxKb", EditorConfig.intOr(EditorConfig.AUDIT_MAX_KB),
                         "webPort", EditorConfig.intOr(EditorConfig.DIRECT_PORT)));
+            }
+            // The caller's own settings: no permission needed, each player only reaches their own.
+            case "GET /api/prefs" -> {
+                return new ApiResponse(200, "application/json; charset=utf-8", Map.of("Cache-Control", "no-store"),
+                        prefs.read(caller.player()).getBytes(StandardCharsets.UTF_8));
+            }
+            case "PUT /api/prefs" -> {
+                try {
+                    prefs.write(caller.player(), request.bodyText());
+                } catch (IllegalArgumentException e) {
+                    throw new HttpError(400, e.getMessage());
+                }
+                return ApiResponse.empty(204);
             }
             case "GET /api/me" -> {
                 EditorPermissions.Access access = caller.access();

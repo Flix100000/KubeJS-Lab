@@ -1,6 +1,7 @@
 // Field help for the forms: one sentence per field, for people who have never written a script.
 // "Beginner" shows every text under its field; "compact" hides them behind the ? next to the label.
 
+import { storeItem } from './prefs';
 import { hasKey, t, type Key } from './i18n.svelte';
 
 export type HelpLevel = 'beginner' | 'compact';
@@ -27,7 +28,7 @@ export function toggleHelpLevel(): void {
   // A new level starts clean: every text follows it again.
   help.flipped = {};
   try {
-    localStorage.setItem(LEVEL_KEY, help.level);
+    storeItem(LEVEL_KEY, help.level);
   } catch {
     // Not remembered, still switched.
   }

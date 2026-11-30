@@ -1,4 +1,5 @@
 // UI strings live here and nowhere else. English and German only, like the mod's lang files.
+import { storeItem } from './prefs';
 
 const en = {
   'files.title': 'Files',
@@ -5198,7 +5199,7 @@ export function setLangMode(mode: LangMode): void {
   locale.mode = mode;
   locale.lang = mode === 'auto' ? browserLang() : mode;
   try {
-    localStorage.setItem(LANG_KEY, mode);
+    storeItem(LANG_KEY, mode);
   } catch {
     // Not remembered, still switched.
   }

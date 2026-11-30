@@ -301,3 +301,12 @@ export async function reload(): Promise<ScriptProblem[]> {
   const response = await call('POST', '/api/reload');
   return (await response.json()).problems;
 }
+
+/** The player's own editor settings as kept on the server: storage key → stored text. */
+export async function getPrefs(): Promise<Record<string, string>> {
+  return (await call('GET', '/api/prefs')).json();
+}
+
+export async function putPrefs(prefs: Record<string, string>): Promise<void> {
+  await call('PUT', '/api/prefs', JSON.stringify(prefs));
+}

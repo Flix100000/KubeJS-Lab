@@ -1,7 +1,9 @@
+import { storeItem } from '../prefs';
 import { untrack } from 'svelte';
 
-// "Continue" on the main menu: the last files and forms opened in this browser. A convenience,
-// not data: kept in localStorage, and anything odd in there just means an empty list.
+// "Continue" on the main menu: the last files and forms the player opened. A convenience, not
+// data: kept in localStorage (mirrored per player, see prefs.ts), and anything odd in there just
+// means an empty list.
 
 export interface RecentEntry {
   kind: 'file' | 'form';
@@ -46,7 +48,7 @@ function read(): RecentEntry[] {
 
 function write(list: RecentEntry[]) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(list));
+    storeItem(KEY, JSON.stringify(list));
   } catch {
     // Private window or full storage: the list just lives until the page closes.
   }

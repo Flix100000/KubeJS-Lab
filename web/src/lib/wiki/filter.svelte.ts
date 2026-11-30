@@ -1,6 +1,7 @@
-// Which script folders the wiki shows things for. Kept per browser, since people usually work in
+// Which script folders the wiki shows things for. Kept per player (prefs.ts), since people usually work in
 // one kind of script at a time.
 
+import { storeItem } from '../prefs';
 import type { ScriptType } from './data';
 
 const KEY = 'kjslab.wiki.types';
@@ -22,7 +23,7 @@ export const shown = $state(initial());
 export function toggle(type: ScriptType): void {
   shown[type] = !shown[type];
   try {
-    localStorage.setItem(KEY, JSON.stringify(shown));
+    storeItem(KEY, JSON.stringify(shown));
   } catch {
     // Still switched for this tab.
   }

@@ -1,5 +1,8 @@
-// The player's settings for this browser, kept in localStorage. Language and help level keep their
-// own stores (i18n, help); everything else lives here.
+// The player's settings, kept in localStorage and mirrored to the server per player (prefs.ts),
+// so they are the same in every browser. Language and help level keep their own stores (i18n,
+// help); everything else lives here.
+
+import { storeItem } from './prefs';
 
 export type Autosave = 'off' | 'delay' | 'blur';
 
@@ -95,7 +98,7 @@ export const settings = $state<Settings>(load());
 
 export function saveSettings(): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify($state.snapshot(settings)));
+    storeItem(KEY, JSON.stringify($state.snapshot(settings)));
   } catch {
     // Not remembered, still in effect for this page.
   }
