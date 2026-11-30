@@ -327,11 +327,21 @@ After the redesign changed the look, everything gets a second pass for feel and 
       ("puts it into the field") as well as code ("inserts at the cursor").
 - [x] **14.4 Lists** – recipe browser rows, tag list, objects, My pack cards, problems, search
       results, history and trash: same row height, hover, selection bar, item slots.
-- [ ] **14.5 Recipe fields** – value fields and the item stack editor (count, NBT/components)
+- [x] **14.5 Recipe fields** – value fields and the item stack editor (count, NBT/components)
       on the shared layout, result as a big slot.
-- [ ] **14.6 Empty and loading states** – one empty state and one loading look everywhere,
+- [x] **14.6 Empty and loading states** – one empty state and one loading look everywhere,
       instead of single grey lines. *Loading done (`ui/Loading.svelte`, three bobbing
-      amethyst blocks, shown after 150 ms); empty states still single lines.*
+      amethyst blocks, shown after 150 ms) and empty states (`ui/EmptyState`) done.*
+- [x] **14.8 Pictures everywhere** – blocks without an item drawn as their block model (fire,
+      crops, wall torch …), water and lava as their bucket, entities as 3D models on the client
+      (`/icons/block`, `/icons/entity`; spawn egg on a server, which cannot render); pixel
+      pictograms per kind where nothing can be drawn (`ui/Pictogram`, `ui/Icon`).
+- [x] **14.9 Editor and top bar** – draggable file tree, block/code split, problems and console
+      (sizes kept, double click resets); top bar in one line with back/forward, a search field,
+      editor tools as one group, problems with a count; a settings button next to the menu.
+- [x] **14.10 Finish** – styled dropdowns (open list too, where the browser allows), Geode
+      checkboxes, thin scrollbars, sliding status messages, counting numbers, a shard burst on
+      save; centred form pages and main menu.
 - [ ] **14.7 Details** – help toggle placement, small "×" remove buttons as icon buttons,
       focus rings, keyboard flow through forms, German texts that wrap. *Remove buttons done.*
 
@@ -439,3 +449,4 @@ Kubeworks, ScriptBench. The mod id is `kjslab` since 2026-11-28 (was `kjseditor`
 | 2026-11-30 | Guessed recipe forms | Recipe types no script schema describes (15 here, e.g. `ae2:charger`, `ae2:inscriber`, `ae2:entropy`) get a form instead of bare JSON: the fields are guessed from up to 24 recipes of the type the game has: what each value looks like (`{item}`/`{tag}` → ingredient picker, `{id, count}` → item with count, `{id, amount}` → fluid, numbers, yes/no, ids, text with the values seen as suggestions, lists, nested objects) and which keys only some recipes have (optional, added with "+ name"). The form edits the recipe JSON in place, so keys it does not know stay as raw fields; "Edit as JSON" switches to the text and back. An existing `event.custom({...})` of such a type in a script now opens in this form too (its JSON read from the object literal, `.id(...)` and other chained calls kept). Checked on the server: an inscriber recipe edited in the form (top ingredient added as a tag) and a new entropy recipe both load in the game with the JSON as written. |
 | 2026-11-30 | 13 | Geode redesign on branch `redesign`: tokens and bundled fonts, UI kit, top bar with Ctrl K search, main menu hub, "Build new" page, forms as pages that save directly, all 22 forms on one form shell, Monaco/Blockly themes, wiki and browsers restyled, motion. Tested in the browser against the dedicated test server (direct web port); in-game client (`/kjslab`) not opened yet. |
 | 2026-11-30 | 14.1–14.4 | Polish program started: one shared form layout (`ui/forms.css`, 288 duplicated rules removed), item inputs as slot + field + search (block items, spawn eggs, `#`/`@` signs), picker with slots and a field hint, one list-row feel in panels and browsers, shared loading look, square remove buttons. Checked in the browser against the test server. Open: item stack editor, empty states, remaining details. |
+| 2026-11-30 | 14.5–14.10 | Item stack editor on the form shell; empty states; block models and 3D entity pictures rendered by the client (checked in the dev client: zombie, horse, fire, the entity picker), pictograms as fallback; resizable editor panels; top bar rework with back/forward; styled dropdowns and checkboxes; micro-animations; centred form pages and main menu. Fixed on the way: an effect loop in the Continue list, the main menu clipping its menu, a broken build. |
