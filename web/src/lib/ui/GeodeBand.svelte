@@ -60,7 +60,8 @@
     height: 168px;
     display: grid;
     grid-template-rows: 22px 14px 44px 1fr;
-    overflow: hidden;
+    /* Not hidden: the header's ⋯ menu opens downwards out of the band. */
+    overflow: visible;
     background: var(--bg);
   }
 

@@ -17,6 +17,8 @@
   const close = () => (open = false);
 </script>
 
+<!-- Settings are used often enough to have their own button next to the menu. -->
+<button type="button" class="icon gear" onclick={onsettings} title={t('settings.title')} aria-label={t('settings.title')}>⚙</button>
 <span class="wrap">
   <button type="button" class="icon" class:active={open} onclick={() => (open = !open)} aria-expanded={open} aria-haspopup="menu" title={t('nav.menu')} aria-label={t('nav.menu')}>⋯</button>
   {#if open}
@@ -35,6 +37,17 @@
 <style>
   .wrap {
     position: relative;
+  }
+
+  .gear {
+    font-size: 15px;
+    transition:
+      transform var(--dur) var(--ease),
+      background var(--dur-fast) var(--ease);
+  }
+
+  .gear:hover:not(:disabled) {
+    transform: rotate(60deg);
   }
 
   .backdrop {
