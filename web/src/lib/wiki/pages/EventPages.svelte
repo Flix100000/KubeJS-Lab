@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '../../i18n.svelte';
-  import ClassMembers from '../ClassMembers.svelte';
   import CodeExample from '../CodeExample.svelte';
+  import EventObject from '../EventObject.svelte';
   import { loadClass, shortName, type ClassEntry, type EventGroup } from '../data';
   import { eventDescription, eventExample, eventTargetExample, targetKind } from '../examples';
   import { visible } from '../filter.svelte';
@@ -86,8 +86,8 @@
     </table>
 
     {#if eventClass}
-      <h2>{t('wiki.eventMembers', { name: shortName(eventClass.name) })}</h2>
-      <ClassMembers entry={eventClass} only="instance" />
+      <h2 class="object">{t('wiki.eventMembers', { name: shortName(eventClass.name) })}</h2>
+      <EventObject entry={eventClass} />
     {:else if event.eventClass && eventClass === null}
       <p class="muted">{t('wiki.classMissing')}</p>
     {/if}
