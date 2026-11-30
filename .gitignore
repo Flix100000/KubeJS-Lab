@@ -41,6 +41,7 @@ dev-deps.gradle
 # local notes
 docs/
 .superpowers/
+branding/
 .claude/
 CLAUDE.md
 
