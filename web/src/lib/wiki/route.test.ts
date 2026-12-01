@@ -24,6 +24,11 @@ test('#/build/<task> keeps presets with colons', () => {
   expect(parseHash(buildHref('rule:blockBroken'))).toEqual({ mode: 'build', kind: 'home', id: 'rule:blockBroken' });
 });
 
+test('goal and mods pages have their own routes', () => {
+  expect(parseHash('#/wiki/goal/recipes')).toEqual({ mode: 'wiki', kind: 'goal', id: 'recipes' });
+  expect(parseHash('#/wiki/mods')).toEqual({ mode: 'wiki', kind: 'mods', id: '' });
+});
+
 test('recipe browser and wiki routes stay as they were', () => {
   expect(parseHash('#/recipes/minecraft%3Ablasting')).toEqual({ mode: 'recipes', kind: 'home', id: 'minecraft:blasting' });
   expect(parseHash('#/wiki/event/ServerEvents.recipes')).toEqual({ mode: 'wiki', kind: 'event', id: 'ServerEvents.recipes' });
