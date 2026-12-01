@@ -60,7 +60,7 @@
   import TopBar, { type Crumb } from './lib/nav/TopBar.svelte';
   import AppMenu from './lib/nav/AppMenu.svelte';
   import TaskSearch from './lib/nav/TaskSearch.svelte';
-  import { pageText, pageTitle, START_GROUPS, taskTitle } from './lib/nav/tasks';
+  import { canStartTask, pageText, pageTitle, START_GROUPS, taskTitle } from './lib/nav/tasks';
   import PageHeader from './lib/ui/PageHeader.svelte';
   import Splitter from './lib/ui/Splitter.svelte';
   import { layout, LAYOUT_DEFAULTS, setLayout, type Layout } from './lib/nav/layout.svelte';
@@ -1651,10 +1651,7 @@
 
   // Wiki pages start the same tasks; their button shows only where the player may write the file.
   taskRunner.start = (task) => void startTask(task);
-  taskRunner.canStart = (task) => {
-    const file = TASK_FILES[task.split(':')[0]];
-    return !!file && canWrite(me, file);
-  };
+  taskRunner.canStart = (task) => canStartTask(task, (path) => canWrite(me, path));
 
   /** Cards that only open their file: there is no form for them. */
   const FORMLESS = new Set(['event', 'broken', 'data', 'tagFile', 'texture']);

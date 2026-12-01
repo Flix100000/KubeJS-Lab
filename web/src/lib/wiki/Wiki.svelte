@@ -27,6 +27,7 @@
   import { itemIcon } from '../icons';
   import SearchResults from './SearchResults.svelte';
   import { modCounts } from './modParts';
+  import { countLabel, type PartState } from './count';
   import HomePage from './pages/HomePage.svelte';
   import ModsPage from './pages/ModsPage.svelte';
   import ClassPages from './pages/ClassPages.svelte';
@@ -55,10 +56,21 @@
   /** Namespaces of recipe types the pack uses, so mods without KubeJS support show up too. */
   let recipeMods = $state<string[]>([]);
   let failed = $state<string[]>([]);
+  /** How far each part has come, so a count reads … instead of 0 until it is there. */
+  let parts = $state<Record<string, PartState>>({});
+  const partState = (name: string): PartState => parts[name] ?? 'loading';
 
   // Each part on its own: one that fails (e.g. no permission) leaves the others usable.
   function take<T>(name: string, promise: Promise<T>, set: (value: T) => void) {
-    promise.then(set).catch(() => (failed = [...failed, name]));
+    promise
+      .then((value) => {
+        set(value);
+        parts[name] = 'loaded';
+      })
+      .catch(() => {
+        failed = [...failed, name];
+        parts[name] = 'failed';
+      });
   }
   take('meta', loadMeta(), (v) => (meta = v));
   take('events', loadEvents(), (v) => (groups = v));
@@ -155,7 +167,7 @@
       </ul>
 
       <h2 class="heading">{t('wiki.nav.lookup')}</h2>
-      <a class="home" href={wikiHref('mods')} class:active={route.kind === 'mods'}>{t('wiki.nav.mods')}<span class="count">{addons.length}</span></a>
+      <a class="home" href={wikiHref('mods')} class:active={route.kind === 'mods'}>{t('wiki.nav.mods')}<span class="count">{countLabel(addons.length, partState('meta'))}</span></a>
 
       {#snippet section(key: string, title: string, count: number | string)}
         <button class="section" aria-expanded={!!open[key]} onclick={() => (open[key] = !open[key])}>
@@ -163,7 +175,7 @@
         </button>
       {/snippet}
 
-      {@render section('events', t('wiki.events'), visibleGroups.length)}
+      {@render section('events', t('wiki.events'), countLabel(visibleGroups.length, partState('events')))}
       {#if open.events}
         <ul class="list">
           {#each visibleGroups as group (group.name)}
@@ -172,7 +184,7 @@
         </ul>
       {/if}
 
-      {@render section('recipes', t('wiki.recipeTypes'), namespaces.length)}
+      {@render section('recipes', t('wiki.recipeTypes'), countLabel(namespaces.length, partState('recipes')))}
       {#if open.recipes}
         <ul class="list">
           {#each namespaces as ns (ns.name)}
@@ -181,7 +193,7 @@
         </ul>
       {/if}
 
-      {@render section('registries', t('wiki.registries'), registries.length)}
+      {@render section('registries', t('wiki.registries'), countLabel(registries.length, partState('registries')))}
       {#if open.registries}
         <ul class="list">
           {#each registries as registry (registry.name)}
@@ -191,7 +203,7 @@
       {/if}
 
       <div class="pro">
-        {@render section('java', t('wiki.nav.java'), classIndex ? classIndex.classCount : '…')}
+        {@render section('java', t('wiki.nav.java'), countLabel(classIndex?.classCount ?? 0, partState('classes')))}
       </div>
       {#if open.java}
         <h3 class="sub">{t('wiki.bindings')}</h3>

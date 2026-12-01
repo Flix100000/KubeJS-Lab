@@ -91,6 +91,16 @@ export const taskHint = (id: string) => {
   return hasKey(key) ? t(key) : '';
 };
 
+/**
+ * Whether a task (or a preset of one, `rule:blockBroken`) may start for a player who may write
+ * where `canWrite` says: the same rule as the start page. Unknown tasks never start.
+ */
+export function canStartTask(id: string, canWrite: (path: string) => boolean): boolean {
+  const base = id.split(':')[0];
+  const task = START_GROUPS.flatMap((g) => g.tasks).find((x) => x.id === base);
+  return !!task && (task.writes === null || canWrite(task.writes));
+}
+
 /** Every task whose name or hint contains all the words, in menu order. */
 export function searchTasks(query: string): StartTask[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);

@@ -3,7 +3,22 @@ import { expect, test, vi } from 'vitest';
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
 vi.stubGlobal('navigator', { language: 'en' });
 
-const { taskTitle, taskHint } = await import('./tasks');
+const { taskTitle, taskHint, canStartTask } = await import('./tasks');
+
+test('a data file form can start when the player may write its folder', () => {
+  expect(canStartTask('advancement', () => true)).toBe(true);
+  expect(canStartTask('advancement', () => false)).toBe(false);
+});
+
+test('a preset task is judged by its base task', () => {
+  expect(canStartTask('rule:blockBroken', (path) => path.startsWith('server_scripts/'))).toBe(true);
+  expect(canStartTask('recipe:minecraft:smelting', (path) => path.startsWith('client_scripts/'))).toBe(false);
+});
+
+test('a task that only reads can always start, an unknown one never', () => {
+  expect(canStartTask('translations', () => false)).toBe(true);
+  expect(canStartTask('nope', () => true)).toBe(false);
+});
 
 test('a known task has its name', () => {
   expect(taskTitle('recipe')).not.toBe('recipe');
