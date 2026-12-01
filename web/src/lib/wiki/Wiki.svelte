@@ -17,12 +17,12 @@
     type RegistryInfo,
     type ScriptType,
   } from './data';
-  import { eventDescription } from './examples';
   import { shown, toggle, visible } from './filter.svelte';
   import { route, wikiHref, type WikiKind } from './route.svelte';
-  import { goalHits, searchWiki, type WikiHit } from './search';
+  import { eventHits, goalHits, searchWiki, type WikiHit } from './search';
+  import { eventTitle, groupTitle, prettyId } from './names';
   import { wikiQuery } from './query.svelte';
-  import { GOALS, goalTitle, type PackContents } from './goals';
+  import { GOALS, goalTitle, type PackContents, type WikiRef } from './goals';
   import GoalPage from './pages/GoalPage.svelte';
   import { itemIcon } from '../icons';
   import SearchResults from './SearchResults.svelte';
@@ -75,13 +75,7 @@
     const add = (kind: WikiKind, id: string, label: string, detail: string, extra: Partial<WikiHit> = {}) =>
       hits.push({ label, detail, kind, href: wikiHref(kind, id), key: `${kind}:${id}`, ...extra });
     for (const mod of meta?.mods ?? []) add('addon', mod.id, mod.name, t('wiki.kind.addon'));
-    for (const group of groups) {
-      add('group', group.name, group.name, t('wiki.kind.group'));
-      for (const event of group.events) {
-        const id = `${group.name}.${event.name}`;
-        add('event', id, id, t('wiki.kind.event'), { types: event.scriptTypes, text: eventDescription(group.name, event.name)?.toLowerCase() });
-      }
-    }
+    hits.push(...eventHits(groups));
     for (const binding of classIndex?.bindings ?? []) add('binding', binding.name, binding.name, t('wiki.kind.binding'), { types: binding.scriptTypes });
     for (const ns of namespaces) for (const type of ns.types) add('recipe', type.id, type.id, t('wiki.kind.recipe'));
     for (const registry of registries) add('registry', registry.name, registry.name, t('wiki.kind.registry'));
@@ -90,6 +84,17 @@
   });
 
   const results = $derived([...goalHits(wikiQuery.text), ...searchWiki(wikiQuery.text, searchable, visible)]);
+
+  /** How a goal page names what is behind it: plain names where there are some. */
+  function refLabel(ref: WikiRef): string {
+    if (ref.kind === 'group') return groupTitle(ref.id);
+    if (ref.kind === 'event') {
+      const dot = ref.id.lastIndexOf('.');
+      return eventTitle(ref.id.slice(0, dot), ref.id.slice(dot + 1)) ?? ref.id;
+    }
+    if (ref.kind === 'registry' || ref.kind === 'namespace') return prettyId(ref.id);
+    return ref.id;
+  }
 
   // Folded at first: the goals above are the way in, the lists are for looking things up.
   let open = $state<Record<string, boolean>>({});
@@ -218,7 +223,7 @@
       {#if route.kind === 'home'}
         <HomePage {meta} mods={homeMods} {results} />
       {:else if route.kind === 'goal'}
-        <GoalPage id={route.id} {have} refLabel={(ref) => ref.id} />
+        <GoalPage id={route.id} {have} {refLabel} />
       {:else if route.kind === 'mods'}
         <ModsPage {meta} {groups} {namespaces} {classIndex} {builders} />
       {:else if route.kind === 'addon'}

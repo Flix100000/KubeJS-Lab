@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { taskTitle } from '../nav/tasks';
 import { buildHref } from './route.svelte';
-import { goalHits, searchWiki, type WikiHit } from './search';
+import { setLangMode } from '../i18n.svelte';
+import { eventHits, goalHits, searchWiki, type WikiHit } from './search';
 
 const hit = (label: string, kind: WikiHit['kind'] = 'event', extra: Partial<WikiHit> = {}): WikiHit => ({
   label,
@@ -35,6 +36,12 @@ test('a hit is found by what it does when its name does not match', () => {
 
 test('goals and tasks are found by their translated names', () => {
   expect(goalHits(taskTitle('recipe')).some((h) => h.kind === 'task' && h.href === buildHref('recipe'))).toBe(true);
+});
+
+test("an event is found by its plain title", () => {
+  setLangMode('en');
+  const hits = eventHits([{ name: 'BlockEvents', events: [{ name: 'broken', scriptTypes: ['server'], hasResult: true, targetRequired: false }] }]);
+  expect(searchWiki('block is broken', hits, all).map((h) => h.label)).toEqual(['BlockEvents.broken']);
 });
 
 test('blank query finds nothing', () => {

@@ -3,8 +3,10 @@
 
 import { t } from '../i18n.svelte';
 import { searchTasks, taskTitle } from '../nav/tasks';
-import type { ScriptType } from './data';
+import type { EventGroup, ScriptType } from './data';
+import { eventDescription } from './examples';
 import { GOALS, goalTitle } from './goals';
+import { eventTitle } from './names';
 import { buildHref, wikiHref, type WikiKind } from './route.svelte';
 
 export interface WikiHit {
@@ -47,6 +49,20 @@ export function searchWiki(query: string, hits: WikiHit[], isVisible: (types: Sc
   }
   scored.sort((a, b) => a.score - b.score);
   return scored.slice(0, 80).map((s) => s.hit);
+}
+
+/** Event groups and their events. The plain title and what it does are searched as words. */
+export function eventHits(groups: EventGroup[]): WikiHit[] {
+  const hits: WikiHit[] = [];
+  for (const group of groups) {
+    hits.push({ label: group.name, detail: t('wiki.kind.group'), kind: 'group', href: wikiHref('group', group.name), key: `group:${group.name}` });
+    for (const event of group.events) {
+      const id = `${group.name}.${event.name}`;
+      const words = [eventTitle(group.name, event.name), eventDescription(group.name, event.name)].filter(Boolean).join(' ').toLowerCase();
+      hits.push({ label: id, detail: t('wiki.kind.event'), kind: 'event', href: wikiHref('event', id), key: `event:${id}`, types: event.scriptTypes, text: words || undefined });
+    }
+  }
+  return hits;
 }
 
 /** Goals whose name has all the words, and the forms the start page search would find. */
