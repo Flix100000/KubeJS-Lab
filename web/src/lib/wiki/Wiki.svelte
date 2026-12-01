@@ -22,6 +22,9 @@
   import { route, wikiHref, type WikiKind } from './route.svelte';
   import { goalHits, searchWiki, type WikiHit } from './search';
   import { wikiQuery } from './query.svelte';
+  import { GOALS, goalTitle } from './goals';
+  import { itemIcon } from '../icons';
+  import SearchResults from './SearchResults.svelte';
   import ClassPages from './pages/ClassPages.svelte';
   import EventPages from './pages/EventPages.svelte';
   import Overview from './pages/Overview.svelte';
@@ -37,6 +40,8 @@
   }
 
   let { canEditRecipes, oneditrecipe }: Props = $props();
+
+  const OFFICIAL_WIKI = 'https://kubejs.com/wiki';
 
   let meta = $state<Meta | null>(null);
   let groups = $state<EventGroup[]>([]);
@@ -82,7 +87,8 @@
 
   const results = $derived([...goalHits(wikiQuery.text), ...searchWiki(wikiQuery.text, searchable, visible)]);
 
-  let open = $state<Record<string, boolean>>({ addons: true, events: true });
+  // Folded at first: the goals above are the way in, the lists are for looking things up.
+  let open = $state<Record<string, boolean>>({});
 
   const addons = $derived.by(() => {
     // Only mods that bring something scripts can use.
@@ -107,37 +113,31 @@
       {/each}
     </div>
 
-    {#if wikiQuery.text.trim()}
-      <ul class="list">
-        {#each results as hit (hit.key)}
-          <li>
-            <a href={hit.href} class:active={location.hash === hit.href}>
-              <span class="label">{hit.label}</span>
-              <span class="detail">{hit.detail}</span>
-            </a>
-          </li>
-        {:else}
-          <li class="none">{t('wiki.noResults')}</li>
-        {/each}
-      </ul>
+    {#if wikiQuery.text.trim() && route.kind !== 'home'}
+      <SearchResults hits={results} />
     {:else}
       <a class="home" href={wikiHref('home')} class:active={route.kind === 'home'}>{t('wiki.home')}</a>
-      <a class="home" href={wikiHref('basics')} class:active={route.kind === 'basics'}>{t('wiki.basics')}</a>
 
-      {#snippet section(key: string, title: string, count: number)}
+      <h2 class="heading">{t('wiki.nav.goals')}</h2>
+      <ul class="list">
+        {#each GOALS as goal (goal.id)}
+          <li>
+            <a class="goal" href={wikiHref('goal', goal.id)} class:active={isActive('goal', goal.id)}>
+              <img class="px" src={itemIcon(goal.icon)} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />
+              {goalTitle(goal.id)}
+            </a>
+          </li>
+        {/each}
+      </ul>
+
+      <h2 class="heading">{t('wiki.nav.lookup')}</h2>
+      <a class="home" href={wikiHref('mods')} class:active={route.kind === 'mods'}>{t('wiki.nav.mods')}<span class="count">{addons.length}</span></a>
+
+      {#snippet section(key: string, title: string, count: number | string)}
         <button class="section" aria-expanded={!!open[key]} onclick={() => (open[key] = !open[key])}>
           <span class="arrow">{open[key] ? '▾' : '▸'}</span>{title}<span class="count">{count}</span>
         </button>
       {/snippet}
-
-      {@render section('addons', t('wiki.addons'), addons.length)}
-      {#if open.addons}
-        <ul class="list">
-          {#each addons as mod (mod.id)}
-            <li><a href={wikiHref('addon', mod.id)} class:active={isActive('addon', mod.id)}>{mod.name}</a></li>
-          {/each}
-        </ul>
-      {/if}
 
       {@render section('events', t('wiki.events'), visibleGroups.length)}
       {#if open.events}
@@ -148,16 +148,7 @@
         </ul>
       {/if}
 
-      {@render section('bindings', t('wiki.bindings'), visibleBindings.length)}
-      {#if open.bindings}
-        <ul class="list">
-          {#each visibleBindings as binding (binding.name)}
-            <li><a href={wikiHref('binding', binding.name)} class:active={isActive('binding', binding.name)}>{binding.name}</a></li>
-          {/each}
-        </ul>
-      {/if}
-
-      {@render section('recipes', t('wiki.recipes'), namespaces.length)}
+      {@render section('recipes', t('wiki.recipeTypes'), namespaces.length)}
       {#if open.recipes}
         <ul class="list">
           {#each namespaces as ns (ns.name)}
@@ -175,14 +166,27 @@
         </ul>
       {/if}
 
-      {@render section('packages', t('wiki.packages'), classIndex?.packages.length ?? 0)}
-      {#if open.packages}
+      <div class="pro">
+        {@render section('java', t('wiki.nav.java'), classIndex ? classIndex.classCount : '…')}
+      </div>
+      {#if open.java}
+        <h3 class="sub">{t('wiki.bindings')}</h3>
+        <ul class="list">
+          {#each visibleBindings as binding (binding.name)}
+            <li><a href={wikiHref('binding', binding.name)} class:active={isActive('binding', binding.name)}>{binding.name}</a></li>
+          {/each}
+        </ul>
+        <h3 class="sub">{t('wiki.packages')}</h3>
         <ul class="list">
           {#each classIndex?.packages ?? [] as pkg (pkg.name)}
             <li><a href={wikiHref('package', pkg.name)} class:active={isActive('package', pkg.name)}>{pkg.name}<span class="count">{pkg.classes.length}</span></a></li>
           {/each}
         </ul>
       {/if}
+
+      <a class="home" href={wikiHref('basics')} class:active={route.kind === 'basics'}>{t('wiki.basics')}</a>
+
+      <a class="official" href={OFFICIAL_WIKI} target="_blank" rel="noopener">↗ {t('wiki.nav.official')}</a>
     {/if}
   </nav>
 
@@ -304,25 +308,48 @@
     color: var(--text);
     box-shadow: inset 3px 0 0 var(--brand);
   }
-  .label {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .heading {
+    margin: 14px 0 4px;
+    padding: 0 12px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-faint);
   }
-  /* The detail (often a long package name) gives way first, so the name stays readable. */
-  .detail {
-    flex: 0 100 auto;
-    min-width: 0;
-    margin-left: auto;
-    color: var(--text-muted);
+  .list a.goal {
+    align-items: center;
+    gap: 8px;
+    padding-left: 12px;
+  }
+  .px {
+    width: 18px;
+    height: 18px;
+    image-rendering: pixelated;
+    flex: none;
+  }
+  /* Java is for experts: there, but quieter. */
+  .pro {
+    opacity: 0.7;
+  }
+  .sub {
+    margin: 4px 0 2px;
+    padding-left: 26px;
     font-size: 12px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-weight: 600;
+    color: var(--text-faint);
   }
-  .none {
-    padding: 2px 12px;
-    color: var(--text-muted);
+  .official {
+    display: block;
+    margin: 14px 12px 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    color: var(--brand);
+    font-size: 13.5px;
+    text-decoration: none;
+  }
+  .official:hover {
+    text-decoration: underline;
   }
   article {
     overflow: auto;
