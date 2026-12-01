@@ -62,7 +62,7 @@ export const DEFAULTS: Settings = {
   keySaveReload: 'Ctrl+Shift+S',
   keySearch: 'Ctrl+Shift+F',
   preview: 'always',
-  recipeNamespace: '',
+  recipeNamespace: 'kubejs',
   recipesFile: 'server_scripts/recipes.js',
   removalsFile: 'server_scripts/removed_recipes.js',
   tagsFile: 'server_scripts/tags.js',
@@ -72,6 +72,7 @@ export const DEFAULTS: Settings = {
 
 const KEY = 'kjslab.settings';
 const SIZE_MOVED = 'kjslab.settings.fontSize15';
+const NAMESPACE_SET = 'kjslab.settings.recipeNamespaceKubejs';
 
 function load(): Settings {
   try {
@@ -83,8 +84,11 @@ function load(): Settings {
     }
     // Text grew to 15 px (2026-11-30): sizes left at an older default follow the new one once.
     if (!localStorage.getItem(SIZE_MOVED) && (out.uiFontSize === 13 || out.uiFontSize === 14)) out.uiFontSize = DEFAULTS.uiFontSize;
+    // Recipe ids got a default namespace (2026-12-01): one left empty from before takes it once.
+    if (!localStorage.getItem(NAMESPACE_SET) && !out.recipeNamespace.trim()) out.recipeNamespace = DEFAULTS.recipeNamespace;
     try {
       localStorage.setItem(SIZE_MOVED, '1');
+      localStorage.setItem(NAMESPACE_SET, '1');
     } catch {
       // Nothing stored: the move simply happens again next time.
     }
