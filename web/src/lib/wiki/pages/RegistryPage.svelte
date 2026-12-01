@@ -4,6 +4,8 @@
   import { loadRegistry, type RegistryContents } from '../data';
   import TaskButton from '../TaskButton.svelte';
   import { registryTask } from '../tasks';
+  import Breadcrumb from '../Breadcrumb.svelte';
+  import { prettyId } from '../names';
 
   interface Props {
     id: string;
@@ -46,7 +48,9 @@
 </script>
 
 <div class="wiki-page">
-  <h1>{id}</h1>
+  <Breadcrumb items={[{ label: t('wiki.registries') }]} />
+  <h1>{prettyId(id)}</h1>
+  <p class="subtitle"><code>{id}</code></p>
   {#if contents}
     <p class="subtitle">{t('wiki.registryCounts', { entries: String(contents.entries.length), tags: String(contents.tags.length) })}</p>
     <TaskButton task={registryTask(id)} />
