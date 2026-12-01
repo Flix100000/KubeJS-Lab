@@ -32,7 +32,7 @@
   import { emptyValue, gridFrom, gridToValues, hasGrid, newCall, writeCall, type Grid } from './model';
   import { customCall } from './fromJson';
   import { getRecipeJson } from '../api';
-  import { loadRecipeIds } from '../wiki/data';
+  import { loadRecipeIds, loadRegistry } from '../wiki/data';
   import FormShell from '../ui/FormShell.svelte';
   import { formMode } from '../nav/formMode.svelte';
   import GuessField from './GuessField.svelte';
@@ -210,6 +210,20 @@
     grid = { size, cells };
   }
   const cellIcon = (id: string) => (id && !/^[#@]/.test(id) ? itemIcon(id) : null);
+  /** Item tag → the picture of its first member that has one, so a #tag cell looks like an item. */
+  let tagIcons = $state(new Map<string, string>());
+  $effect(() => {
+    if (!grid) return;
+    loadRegistry('minecraft:item')
+      .then((contents) => {
+        const icons = new Map(contents.entries.filter((e) => e.icon).map((e) => [e.id, e.icon as string]));
+        tagIcons = new Map(contents.tags.flatMap((tag) => {
+          const icon = tag.values.map((v) => icons.get(v)).find((i) => i);
+          return icon ? [[tag.id, itemIcon(icon)] as [string, string]] : [];
+        }));
+      })
+      .catch(() => {});
+  });
 
   let applying = $state(false);
   async function apply() {
@@ -344,6 +358,7 @@
             <div class="grid" style:grid-template-columns={`repeat(${grid.size}, 40px)`}>
               {#each grid.cells as id, i (i)}
                 {@const icon = cellIcon(id)}
+                {@const tagIcon = id.startsWith('#') ? tagIcons.get(id.slice(1)) : undefined}
                 <button
                   type="button"
                   class="cell"
@@ -354,7 +369,7 @@
                     if (grid) grid.cells[i] = '';
                   }}
                 >
-                  {#if icon}<img src={icon} alt={id} />{:else if id}<span class="tag">{id.replace(/^.*[:/]/, '')}</span>{/if}
+                  {#if icon}<img src={icon} alt={id} />{:else if tagIcon}<img src={tagIcon} alt={id} /><span class="badge">#</span>{:else if id}<span class="tag">{id.startsWith('#') ? '#' : ''}{id.replace(/^.*[:/]/, '')}</span>{/if}
                 </button>
               {/each}
             </div>
@@ -517,6 +532,7 @@
       inset -2px -2px 0 var(--panel-mc-dark);
   }
   .cell {
+    position: relative;
     width: 40px;
     height: 40px;
     padding: 0;
@@ -543,8 +559,20 @@
     transform: translateY(-2px);
   }
   .tag {
-    font: 10px/1.1 var(--font-mono);
-    word-break: break-all;
+    max-width: 36px;
+    font: 9px/1.1 var(--font-mono);
+    text-align: center;
+    overflow-wrap: anywhere;
     color: var(--slot-dark);
+  }
+  /* Marks a cell that takes any item of a tag. */
+  .badge {
+    position: absolute;
+    right: 2px;
+    bottom: 1px;
+    font: bold 11px/1 var(--font-mono);
+    color: #fff;
+    text-shadow: 1px 1px 0 #3f3f3f;
+    pointer-events: none;
   }
 </style>

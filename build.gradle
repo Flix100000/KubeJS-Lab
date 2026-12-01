@@ -29,6 +29,15 @@ repositories {
             includeGroup "dev.latvian.apps"
         }
     }
+    maven {
+        // JEI, so recipes made in the editor can be looked up in the dev client.
+        name = "BlameJared"
+        url "https://maven.blamejared.com"
+        content {
+            includeGroup "mezz.jei"
+            includeGroup "net.mezzdev.config"
+        }
+    }
 }
 
 base {
@@ -83,6 +92,8 @@ dependencies {
     // On the compile classpath already, since the dump will read KubeJS' registries.
     compileOnly "dev.latvian.mods:kubejs-neoforge:${kubejs_version}"
     localRuntime "dev.latvian.mods:kubejs-neoforge:${kubejs_version}"
+    // Dev client only: JEI shows every recipe, also the ones the vanilla recipe book keeps locked.
+    localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
 
     // KubeJS' JavaScript engine, for the syntax check tests. Plain Java, no Minecraft needed.
     testImplementation "dev.latvian.mods:rhino:${rhino_version}"
