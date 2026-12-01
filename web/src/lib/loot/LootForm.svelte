@@ -97,7 +97,6 @@
 
 <FormShell mode={formMode.current} icon="minecraft:chest" title={t('loot.title')} onclose={cancel}>
     <div class="form-tools">
-        {#if request.id}<code class="id">{request.id}</code>{/if}
         <span class="grow"></span>
         {#if request.id}
           <button type="button" class="quiet small" onclick={() => startFrom(request.id)} disabled={loading} title={t('loot.fromGame.title')}>{t('loot.fromGame')}</button>
@@ -105,6 +104,8 @@
         <button type="button" class="quiet small" onclick={() => startFrom(null)} disabled={loading} title={t('loot.fromOther.title')}>{t('loot.fromOther')}</button>
         <HelpToggle />
     </div>
+    <!-- On its own line: a long id beside the buttons would run into the page title. -->
+    {#if request.id}<code class="id">{request.id}</code>{/if}
 
     {#key version}
       <div class="body">
@@ -213,7 +214,9 @@
   }
   /* Title and buttons keep their words together; a narrow form moves whole buttons down. */
   .id {
+    align-self: flex-start;
     color: var(--brand);
+    overflow-wrap: anywhere;
   }
   .body {
     display: flex;

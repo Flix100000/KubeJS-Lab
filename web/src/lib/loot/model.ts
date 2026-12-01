@@ -10,6 +10,12 @@ export function lootIdOf(path: string): string | null {
   return match ? `${match[1]}:${match[2]}` : null;
 }
 
+/** `minecraft:blocks/stone` → `data/minecraft/loot_table/blocks/stone.json`: the file that replaces that table. */
+export function lootPathOf(id: string): string {
+  const [ns, path] = id.includes(':') ? [id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)] : ['minecraft', id];
+  return `data/${ns}/loot_table/${path}.json`;
+}
+
 export const TABLE_TYPES = [
   'minecraft:empty',
   'minecraft:chest',

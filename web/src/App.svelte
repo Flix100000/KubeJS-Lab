@@ -44,7 +44,7 @@
   import { spotAt, type CallSpot, type EventSpot } from './lib/forms/calls';
   import { readTag, readTooltip } from './lib/forms/model';
   import LootForm, { type LootFormRequest } from './lib/loot/LootForm.svelte';
-  import { lootIdOf } from './lib/loot/model';
+  import { lootIdOf, lootPathOf } from './lib/loot/model';
   import ConflictPanel from './lib/ConflictPanel.svelte';
   import ContextMenu, { type MenuItem } from './lib/ContextMenu.svelte';
   import Dialog, { type DialogRequest } from './lib/Dialog.svelte';
@@ -1350,6 +1350,7 @@
           { value: 'sound', label: t('data.choose.sound') },
           { value: 'trim', label: t('data.choose.trim') },
           { value: 'lootmod', label: t('data.choose.lootmod') },
+          { value: 'lootTable', label: t('data.choose.lootTable') },
         ],
         onchoice: (value) => (chosen = value),
       });
@@ -1362,6 +1363,7 @@
       if (chosen === 'sound') return await openSoundForm(null);
       if (chosen === 'trim') return await openTrimForm(null);
       if (chosen === 'lootmod') return await openLootModForm(null);
+      if (chosen === 'lootTable') return await changeLootTable();
       return await openDamageTypeForm(null);
     } catch (error) {
       showError(error);
@@ -1516,6 +1518,32 @@
     editor.focus();
   }
 
+  /**
+   * A table the game already has (Minecraft's or a mod's), changed in the form: it is written to
+   * kubejs/data under its own id, which replaces it. A table changed before opens as it was saved.
+   */
+  async function changeLootTable() {
+    const chosen = await pickFor('loot');
+    if (!chosen) {
+      // Nothing picked on a form page: no empty page left behind.
+      if (formMode.current === 'page' && !formMode.opened) await cancelPageForm();
+      return;
+    }
+    const id = chosen.id;
+    const path = lootPathOf(id);
+    const table = (await readJson(path)) ?? JSON.parse(await getLootTable(id));
+    // The form stays open while its file is written, so a form page does not count it as cancelled.
+    lootForm = {
+      table,
+      id,
+      confirm: (json) => writeFilesTogether([{ path, content: json }]),
+      resolve: (json) => {
+        lootForm = null;
+        if (json !== null && formMode.current !== 'page') void openFile(path);
+      },
+    };
+  }
+
   /** The form that fits where the cursor is; outside any known event, the player chooses. */
   /** Where each start page task writes; the file is made if it is not there yet. */
   const TASK_FILES: Record<string, string> = {
@@ -1639,6 +1667,8 @@
           return await openTrimForm(null);
         case 'lootmod':
           return await openLootModForm(null);
+        case 'lootTable':
+          return await changeLootTable();
       }
     } catch (error) {
       showError(error);
