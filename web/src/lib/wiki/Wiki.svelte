@@ -20,6 +20,8 @@
   import { eventDescription } from './examples';
   import { shown, toggle, visible } from './filter.svelte';
   import { route, wikiHref, type WikiKind } from './route.svelte';
+  import { goalHits, searchWiki, type WikiHit } from './search';
+  import { wikiQuery } from './query.svelte';
   import ClassPages from './pages/ClassPages.svelte';
   import EventPages from './pages/EventPages.svelte';
   import Overview from './pages/Overview.svelte';
@@ -58,81 +60,27 @@
   take('builders', loadBuilders(), (v) => (builders = v));
   take('recipe ids', loadRecipeIds(), (list) => (recipeMods = [...new Set(list.map((r) => r.serializer?.split(':')[0]).filter((ns): ns is string => !!ns))]));
 
-  interface Hit {
-    label: string;
-    detail: string;
-    kind: WikiKind;
-    id: string;
-    types?: ScriptType[];
-    /** What it is for, in words: searched too, after the names. */
-    text?: string;
-  }
-
   /** Everything the search can find. Class members need their package loaded, so only class names. */
   const searchable = $derived.by(() => {
-    const hits: Hit[] = [];
-    for (const mod of meta?.mods ?? []) hits.push({ label: mod.name, detail: t('wiki.kind.addon'), kind: 'addon', id: mod.id });
+    const hits: WikiHit[] = [];
+    const add = (kind: WikiKind, id: string, label: string, detail: string, extra: Partial<WikiHit> = {}) =>
+      hits.push({ label, detail, kind, href: wikiHref(kind, id), key: `${kind}:${id}`, ...extra });
+    for (const mod of meta?.mods ?? []) add('addon', mod.id, mod.name, t('wiki.kind.addon'));
     for (const group of groups) {
-      hits.push({ label: group.name, detail: t('wiki.kind.group'), kind: 'group', id: group.name });
+      add('group', group.name, group.name, t('wiki.kind.group'));
       for (const event of group.events) {
-        hits.push({
-          label: `${group.name}.${event.name}`,
-          detail: t('wiki.kind.event'),
-          kind: 'event',
-          id: `${group.name}.${event.name}`,
-          types: event.scriptTypes,
-          text: eventDescription(group.name, event.name)?.toLowerCase(),
-        });
+        const id = `${group.name}.${event.name}`;
+        add('event', id, id, t('wiki.kind.event'), { types: event.scriptTypes, text: eventDescription(group.name, event.name)?.toLowerCase() });
       }
     }
-    for (const binding of classIndex?.bindings ?? []) {
-      hits.push({ label: binding.name, detail: t('wiki.kind.binding'), kind: 'binding', id: binding.name, types: binding.scriptTypes });
-    }
-    for (const ns of namespaces) {
-      for (const type of ns.types) hits.push({ label: type.id, detail: t('wiki.kind.recipe'), kind: 'recipe', id: type.id });
-    }
-    for (const registry of registries) hits.push({ label: registry.name, detail: t('wiki.kind.registry'), kind: 'registry', id: registry.name });
-    for (const pkg of classIndex?.packages ?? []) {
-      for (const name of pkg.classes) {
-        hits.push({ label: shortName(name), detail: pkg.name, kind: 'class', id: `${pkg.name}.${name}` });
-      }
-    }
+    for (const binding of classIndex?.bindings ?? []) add('binding', binding.name, binding.name, t('wiki.kind.binding'), { types: binding.scriptTypes });
+    for (const ns of namespaces) for (const type of ns.types) add('recipe', type.id, type.id, t('wiki.kind.recipe'));
+    for (const registry of registries) add('registry', registry.name, registry.name, t('wiki.kind.registry'));
+    for (const pkg of classIndex?.packages ?? []) for (const name of pkg.classes) add('class', `${pkg.name}.${name}`, shortName(name), pkg.name);
     return hits;
   });
 
-  let query = $state('');
-  /** The words of the query without common endings, so "Truhe öffnen" finds "öffnet eine Truhe". */
-  const stems = $derived(
-    query
-      .trim()
-      .toLowerCase()
-      .split(/\s+/)
-      .filter(Boolean)
-      .map((word) => (word.length > 4 ? word.replace(/(en|e|n|s|ed|ing)$/, '') : word)),
-  );
-
-  const results = $derived.by(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    const scored: { hit: Hit; score: number }[] = [];
-    for (const hit of searchable) {
-      if (hit.types && !visible(hit.types)) continue;
-      const label = hit.label.toLowerCase();
-      const at = label.indexOf(q);
-      if (at < 0) {
-        // Not in the name, but in what it does: after every name match.
-        if (hit.text && stems.every((stem) => hit.text!.includes(stem))) scored.push({ hit: { ...hit, detail: `${hit.detail} · ${t('wiki.searchByMeaning')}` }, score: 2500 + label.length });
-        continue;
-      }
-      // Exact first, then names starting with it, then the rest; shorter names before longer.
-      // Java classes come after script vocabulary: there are thousands, and most people look for events.
-      const match = label === q ? 0 : at === 0 || label[at - 1] === '.' || label[at - 1] === ':' ? 1 : 2;
-      const score = (hit.kind === 'class' ? 3000 : 0) + match * 1000 + label.length;
-      scored.push({ hit, score });
-    }
-    scored.sort((a, b) => a.score - b.score);
-    return scored.slice(0, 80).map((s) => s.hit);
-  });
+  const results = $derived([...goalHits(wikiQuery.text), ...searchWiki(wikiQuery.text, searchable, visible)]);
 
   let open = $state<Record<string, boolean>>({ addons: true, events: true });
 
@@ -152,18 +100,18 @@
 
 <div class="wiki">
   <nav>
-    <input class="search" type="search" bind:value={query} placeholder={t('wiki.search')} aria-label={t('wiki.search')} />
+    <input class="search" type="search" bind:value={wikiQuery.text} placeholder={t('wiki.search')} aria-label={t('wiki.search')} />
     <div class="types" role="group" aria-label={t('wiki.filter')}>
       {#each ['startup', 'server', 'client'] as const as type (type)}
         <button class="chip" class:on={shown[type]} aria-pressed={shown[type]} onclick={() => toggle(type)}>{type}</button>
       {/each}
     </div>
 
-    {#if query.trim()}
+    {#if wikiQuery.text.trim()}
       <ul class="list">
-        {#each results as hit (hit.kind + hit.id)}
+        {#each results as hit (hit.key)}
           <li>
-            <a href={wikiHref(hit.kind, hit.id)} class:active={isActive(hit.kind, hit.id)}>
+            <a href={hit.href} class:active={location.hash === hit.href}>
               <span class="label">{hit.label}</span>
               <span class="detail">{hit.detail}</span>
             </a>
