@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { t } from '../i18n.svelte';
   import { itemIcon } from '../icons';
   import { settings } from '../settings.svelte';
@@ -8,7 +8,10 @@
   import Icon from '../ui/Icon.svelte';
   import Logo from '../ui/Logo.svelte';
   import Pictogram, { type PictKind } from '../ui/Pictogram.svelte';
+  import { geodeUrl, loadGeodeTextures } from '../ui/geode';
+  import { scanPack, type PackCard } from '../pack/scan';
   import { recent, type RecentEntry } from './recent.svelte';
+  import { dayNumber, greetingPart, packStats } from './hubStats';
   import { PAGES, pageTitle, START_GROUPS, taskHint, taskTitle, type PageLink, type StartTask } from './tasks';
 
   export interface HubProblem {
@@ -37,9 +40,94 @@
     progress?: 'idle' | 'running' | 'ok' | 'error';
     /** Console, language and settings (the ⋯ menu other pages have in their top bar). */
     menu?: Snippet;
+    /** All files under kubejs/, for "your pack in numbers". */
+    paths?: string[];
+    read?: (path: string) => Promise<string>;
+    /** The player's name for the greeting; none = no greeting. */
+    player?: string | null;
   }
 
-  let { meta, recipeCount, problems, reloading, canReload, canWrite, wikiAllowed, onstart, onsearch, onreload, onopenrecent, onopenproblem, menu, offline = false, progress = 'idle' }: Props = $props();
+  let {
+    meta,
+    recipeCount,
+    problems,
+    reloading,
+    canReload,
+    canWrite,
+    wikiAllowed,
+    onstart,
+    onsearch,
+    onreload,
+    onopenrecent,
+    onopenproblem,
+    menu,
+    offline = false,
+    progress = 'idle',
+    paths = [],
+    read,
+    player = null,
+  }: Props = $props();
+
+  // Your pack in numbers: the same scan as "My pack", run again when the files change.
+  let cards = $state<PackCard[] | null>(null);
+  $effect(() => {
+    const list = paths;
+    // Only a new file list starts a new scan; the reader is a fresh function on every redraw.
+    const reader = untrack(() => read);
+    if (!reader || list.length === 0) return;
+    let live = true;
+    scanPack(list, reader)
+      .then((found) => live && (cards = found))
+      .catch(() => {});
+    return () => (live = false);
+  });
+  const stats = $derived(cards ? packStats(cards, paths) : null);
+
+  const greeting = $derived(player ? t(`hub.greet.${greetingPart(new Date().getHours())}` as 'hub.greet.day', { name: player }) : null);
+
+  /** Day N since the first visit in this browser, like the game's day counter. Just for fun. */
+  const FIRST_VISIT = 'kjslab.firstVisit';
+  function firstVisit(): number {
+    try {
+      const stored = Number(localStorage.getItem(FIRST_VISIT));
+      if (stored > 0) return stored;
+      const now = Date.now();
+      localStorage.setItem(FIRST_VISIT, String(now));
+      return now;
+    } catch {
+      return Date.now();
+    }
+  }
+  const day = dayNumber(firstVisit(), Date.now());
+
+  const TIP_COUNT = 8;
+  let tip = $state(1 + Math.floor(Math.random() * TIP_COUNT));
+  const nextTip = () => (tip = (tip % TIP_COUNT) + 1);
+
+  let floorTexture = $state(false);
+  $effect(() => {
+    void loadGeodeTextures().then((ok) => (floorTexture = ok));
+  });
+
+  /** Numbers rise to their value once, quickly (at once for people who asked for less motion). */
+  function countUp(node: HTMLElement, target: number) {
+    let frame = 0;
+    const run = (value: number) => {
+      cancelAnimationFrame(frame);
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        node.textContent = value.toLocaleString();
+        return;
+      }
+      const start = performance.now();
+      frame = requestAnimationFrame(function step(now) {
+        const p = Math.min(1, (now - start) / 900);
+        node.textContent = Math.round(value * (1 - Math.pow(1 - p, 3))).toLocaleString();
+        if (p < 1) frame = requestAnimationFrame(step);
+      });
+    };
+    run(target);
+    return { update: run, destroy: () => cancelAnimationFrame(frame) };
+  }
 
   const allTasks = START_GROUPS.flatMap((g) => g.tasks);
   const QUICK = ['item', 'block', 'recipe', 'ore', 'rule'];
@@ -109,6 +197,14 @@
   </GeodeBand>
 
   <div class="column">
+    <div class="hello">
+      {#if greeting}<span class="greeting pixel">{greeting}</span>{/if}
+      <span class="day pixel" title={t('hub.dayHint')}>
+        <img class="px" src={itemIcon('minecraft:clock')} alt="" onerror={hideBroken} />
+        {t('hub.day', { n: String(day) })}
+      </span>
+    </div>
+
     <button type="button" class="ask" onclick={onsearch}>
       <img class="px" src={itemIcon('minecraft:spyglass')} alt="" onerror={hideBroken} />
       <b>{t('start.title')}</b>
@@ -161,12 +257,12 @@
           {@const off = entry.page.wiki && !wikiAllowed}
           {#if off}
             <span class="tile off" title={t('nav.noWiki')} style:--i={quick.length + 1 + i}>
-              <span class="icon small"><Icon srcs={[itemIcon(entry.page.icon)]} kind={entry.pict} size={24} /></span>
+              <span class="icon small"><Icon srcs={[itemIcon(entry.page.icon)]} kind={entry.pict} size={32} /></span>
               <span class="title">{pageTitle(entry.id)}</span>
             </span>
           {:else}
             <a class="tile" href={entry.page.hash} style:--i={quick.length + 1 + i}>
-              <span class="icon small"><Icon srcs={[itemIcon(entry.page.icon)]} kind={entry.pict} size={24} /></span>
+              <span class="icon small"><Icon srcs={[itemIcon(entry.page.icon)]} kind={entry.pict} size={32} /></span>
               <span class="title">{pageTitle(entry.id)}</span>
               {#if entry.id === 'recipes' && shownRecipes !== null}<span class="count">{shownRecipes.toLocaleString()}</span>{/if}
             </a>
@@ -174,6 +270,37 @@
         {/each}
       </div>
     </section>
+
+    <div class="extras">
+      <section class="stats">
+        <div class="group-label">{t('hub.stats')}</div>
+        <div class="numbers">
+          {#each [
+            { key: 'objects', value: stats?.objects, icon: 'minecraft:emerald' },
+            { key: 'recipes', value: stats?.recipes, icon: 'minecraft:crafting_table' },
+            { key: 'rules', value: stats?.rules, icon: 'minecraft:redstone' },
+            { key: 'scripts', value: stats?.scripts, icon: 'minecraft:paper' },
+            { key: 'mods', value: meta?.mods.length, icon: 'minecraft:chest' },
+            { key: 'gameRecipes', value: recipeCount ?? undefined, icon: 'minecraft:knowledge_book' },
+          ] as stat, i (stat.key)}
+            <div class="number" style:--i={i}>
+              <img class="px" src={itemIcon(stat.icon)} alt="" onerror={hideBroken} />
+              <b class="pixel">{#if stat.value === undefined}–{:else}<span use:countUp={stat.value}></span>{/if}</b>
+              <span>{t(`hub.stat.${stat.key}` as 'hub.stat.mods')}</span>
+            </div>
+          {/each}
+        </div>
+      </section>
+
+      <button type="button" class="tip" onclick={nextTip} title={t('hub.tipNext')}>
+        <span class="tip-head">
+          <img class="px" src={itemIcon('minecraft:amethyst_shard')} alt="" onerror={hideBroken} />
+          <b class="pixel">{t('hub.tipTitle')}</b>
+          <span class="tip-next" aria-hidden="true">↻</span>
+        </span>
+        {#key tip}<span class="tip-text">{t(`hub.tip.${tip}` as 'hub.tip.1')}</span>{/key}
+      </button>
+    </div>
 
     <footer>
       <div class="continue">
@@ -196,12 +323,25 @@
 
     <a class="basics" href="#/wiki/basics" class:off={!wikiAllowed}>{t('hub.newHere')} {t('hub.basics')} · {t('hub.basicsTime')}</a>
   </div>
+
+  <!-- The page stands on the geode's floor: calcite, then amethyst. -->
+  <div class="floor" class:textured={floorTexture} style:--calcite={`url(${geodeUrl('calcite')})`} style:--amethyst={`url(${geodeUrl('amethyst_block')})`} aria-hidden="true">
+    <div class="floor-calcite"></div>
+    <div class="floor-amethyst"></div>
+  </div>
 </div>
 
 <style>
   .hub {
     height: 100%;
     overflow: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* The geode band keeps its height; the column grows so the floor sits at the bottom. */
+  .hub > :global(:first-child) {
+    flex-shrink: 0;
   }
 
   .pack {
@@ -209,7 +349,7 @@
     align-items: flex-end;
     gap: 16px;
     flex-wrap: wrap;
-    max-width: 820px;
+    max-width: 960px;
     margin: 0 auto;
   }
 
@@ -258,16 +398,49 @@
 
   /* One calm column: search, build, look things up, then where you left off. */
   .column {
-    max-width: 820px;
+    width: 100%;
+    max-width: 960px;
+    box-sizing: border-box;
+    flex: 1 0 auto;
     margin: 0 auto;
-    padding: 22px 28px 40px;
+    padding: 30px 32px 56px;
     display: flex;
     flex-direction: column;
-    gap: 22px;
+    gap: 40px;
   }
 
   .group-label {
-    margin: 0 0 8px;
+    margin: 0 0 12px;
+  }
+
+  .hello {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: -22px;
+    animation: rise-in var(--dur-slow) var(--ease) both;
+  }
+
+  .greeting {
+    font-size: 24px;
+    text-shadow: 2px 2px 0 #000;
+  }
+
+  .day {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px 5px 8px;
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: 15px;
+    cursor: help;
+  }
+
+  .day img {
+    width: 20px;
+    height: 20px;
   }
 
   .ask {
@@ -275,7 +448,7 @@
     align-items: center;
     gap: 12px;
     width: 100%;
-    padding: 13px 16px;
+    padding: 16px 18px;
     background: var(--bg-sunken);
     border: 2px solid var(--line-strong);
     color: var(--text-faint);
@@ -315,22 +488,22 @@
   .build {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+    gap: 12px;
   }
 
   .look {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 8px;
+    gap: 12px;
   }
 
   .tile {
     position: relative;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 14px;
     min-width: 0;
-    padding: 12px 14px;
+    padding: 18px 18px;
     background: var(--surface);
     color: var(--text);
     font: inherit;
@@ -386,9 +559,17 @@
     cursor: not-allowed;
   }
 
+  /* Look things up: standing tiles, the picture above the word. */
   .look .tile {
-    padding: 10px 12px;
+    flex-direction: column;
+    justify-content: center;
     gap: 10px;
+    padding: 20px 10px 16px;
+    text-align: center;
+  }
+
+  .look .count {
+    margin: -6px 0 0;
   }
 
   .icon {
@@ -398,8 +579,8 @@
   }
 
   .icon.small {
-    width: 24px;
-    height: 24px;
+    width: 32px;
+    height: 32px;
   }
 
   /* A little hop, like an item lying on the ground. */
@@ -605,7 +786,145 @@
     opacity: 0.45;
   }
 
+
+  .extras {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: stretch;
+  }
+
+  .numbers {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .number {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+    column-gap: 12px;
+    align-items: center;
+    padding: 14px 16px;
+    background: var(--surface);
+    animation: rise-in var(--dur-slow) var(--ease) both;
+    animation-delay: calc(300ms + var(--i, 0) * 50ms);
+  }
+
+  .number img {
+    grid-row: span 2;
+    width: 28px;
+    height: 28px;
+  }
+
+  .number b {
+    font-size: 26px;
+    line-height: 1;
+    text-shadow: 2px 2px 0 #000;
+  }
+
+  .number span {
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  .tip {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 30px;
+    padding: 18px 20px;
+    background: var(--brand-tint);
+    border: none;
+    border-left: 4px solid var(--brand);
+    color: var(--text);
+    font: inherit;
+    font-weight: 400;
+    text-align: left;
+    border-radius: 0;
+    box-shadow: none;
+    animation: rise-in var(--dur-slow) var(--ease) both;
+    animation-delay: 420ms;
+  }
+
+  .tip:hover:not(:disabled) {
+    background: var(--brand-tint-2);
+  }
+
+  .tip:active:not(:disabled) {
+    transform: none;
+    box-shadow: none;
+  }
+
+  .tip-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .tip-head img {
+    width: 22px;
+    height: 22px;
+  }
+
+  .tip-head b {
+    font-size: 16px;
+    color: var(--brand);
+    text-shadow: 2px 2px 0 #000;
+  }
+
+  .tip-next {
+    margin-left: auto;
+    color: var(--text-faint);
+    transition: transform var(--dur) var(--ease);
+  }
+
+  .tip:hover .tip-next {
+    transform: rotate(180deg);
+    color: var(--brand);
+  }
+
+  .tip-text {
+    font-size: 15px;
+    line-height: 1.5;
+    animation: fade-in var(--dur) var(--ease);
+  }
+
+  /* The floor of the geode under the page: calcite, then amethyst blocks. */
+  .floor {
+    flex-shrink: 0;
+    image-rendering: pixelated;
+  }
+
+  .floor-calcite {
+    height: 10px;
+    background: #d9d4cf;
+  }
+
+  .floor-amethyst {
+    height: 32px;
+    background: #8a5fd0;
+    box-shadow: inset 0 6px 0 rgba(0, 0, 0, 0.25);
+  }
+
+  .floor.textured .floor-calcite {
+    background: var(--calcite) 0 0 / 16px 16px;
+  }
+
+  .floor.textured .floor-amethyst {
+    background: var(--amethyst) 0 0 / 32px 32px;
+  }
+
   @media (max-width: 900px) {
+    .extras {
+      grid-template-columns: 1fr;
+    }
+
+    .tip {
+      margin-top: 0;
+    }
+
     .look {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
@@ -627,6 +946,10 @@
 
     .ask .hint {
       display: none;
+    }
+
+    .numbers {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 </style>

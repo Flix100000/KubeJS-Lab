@@ -147,6 +147,8 @@
   const SYNTAX_CHECK_MS = 500;
 
   let entries = $state<FileEntry[]>([]);
+  /** The files (no folders); one array per file list, so the main menu only rescans when it changes. */
+  const filePaths = $derived(entries.filter((e) => !e.dir).map((e) => e.path));
   let current = $state<string | null>(null);
   let status = $state<{ error: boolean; text: string } | null>(null);
   let busy = $state(false);
@@ -2650,6 +2652,9 @@
         onopenrecent={openRecent}
         offline={connection !== 'ok'}
         progress={reloadProgress}
+        paths={filePaths}
+        read={async (path) => openFiles.get(path)?.model.getValue() ?? (await readFile(path)).content}
+        player={me?.name ?? null}
         onopenproblem={(problem) => {
           openEditor();
           void jumpTo(problem);
