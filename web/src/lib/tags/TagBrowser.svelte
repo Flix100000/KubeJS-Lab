@@ -11,6 +11,7 @@
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
   import { loadRegistries, loadRegistry, type RegistryContents, type RegistryInfo } from '../wiki/data';
+  import { pageFocus } from '../nav/pageFocus.svelte';
 
   interface Props {
     canWrite: boolean;
@@ -25,8 +26,12 @@
   let registries = $state<RegistryInfo[]>([]);
   let registry = $state('minecraft:item');
   let contents = $state<RegistryContents | null>(null);
-  let query = $state('');
+  // Opened from the search: start with its word, or with its tag selected (see nav/pageFocus).
+  let query = $state(pageFocus.tag ?? pageFocus.tagQuery);
   let selected = $state<string | null>(null);
+  let wantTag = pageFocus.tag;
+  pageFocus.tag = null;
+  pageFocus.tagQuery = '';
   let newMember = $state('');
   let newTag = $state('');
   /** Changes per tag, not written yet: what comes in and what goes out. */
@@ -43,7 +48,10 @@
     selected = null;
     loadRegistry(name)
       .then((c) => {
-        if (registry === name) contents = c;
+        if (registry !== name) return;
+        contents = c;
+        if (wantTag && c.tags.some((tag) => tag.id === wantTag)) selected = wantTag;
+        wantTag = null;
       })
       .catch(onerror);
   });

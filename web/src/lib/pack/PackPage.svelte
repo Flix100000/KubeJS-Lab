@@ -18,7 +18,8 @@
 
   let cards = $state<PackCard[]>([]);
   let scanning = $state(true);
-  let filter = $state('');
+  let filter = $state(packFocus.query);
+  packFocus.query = '';
   // Opened from a number on the main menu: only that section, until "show everything".
   let only = $state<PackSection | null>(packFocus.section);
   packFocus.section = null;

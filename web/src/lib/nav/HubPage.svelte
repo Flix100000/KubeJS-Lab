@@ -10,7 +10,8 @@
   import { marquee } from '../ui/marquee';
   import Pictogram, { type PictKind } from '../ui/Pictogram.svelte';
   import { geodeUrl, loadGeodeTextures } from '../ui/geode';
-  import { scanPack, type PackCard, type PackSection } from '../pack/scan';
+  import type { PackSection } from '../pack/scan';
+  import { ensurePackScan, packScan } from '../pack/packScan.svelte';
   import { packFocus } from '../pack/packFocus.svelte';
   import { recent, type RecentEntry } from './recent.svelte';
   import { ago, dayNumber, greetingPart, packStats } from './hubStats';
@@ -70,20 +71,14 @@
     player = null,
   }: Props = $props();
 
-  // Your pack in numbers: the same scan as "My pack", run again when the files change.
-  let cards = $state<PackCard[] | null>(null);
+  // Your pack in numbers: the shared scan (the search uses it too), again when the files change.
   $effect(() => {
     const list = paths;
     // Only a new file list starts a new scan; the reader is a fresh function on every redraw.
     const reader = untrack(() => read);
-    if (!reader || list.length === 0) return;
-    let live = true;
-    scanPack(list, reader)
-      .then((found) => live && (cards = found))
-      .catch(() => {});
-    return () => (live = false);
+    if (reader) ensurePackScan(list, reader);
   });
-  const stats = $derived(cards ? packStats(cards, paths) : null);
+  const stats = $derived(packScan.cards ? packStats(packScan.cards, paths) : null);
 
   const greeting = $derived(player ? t(`hub.greet.${greetingPart(new Date().getHours())}` as 'hub.greet.day', { name: player }) : null);
 

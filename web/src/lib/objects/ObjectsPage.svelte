@@ -14,6 +14,7 @@
   import IdInput from '../recipes/IdInput.svelte';
   import { loadRegistry } from '../wiki/data';
   import LangTool from './LangTool.svelte';
+  import { pageFocus } from '../nav/pageFocus.svelte';
   import { langPath, lookAlikeModel, modelPath, scanLang, scanModel, scanStartup, withName, type FoundObject } from './scan';
 
   interface Props {
@@ -32,7 +33,9 @@
 
   let found = $state<FoundObject[]>([]);
   let scanning = $state(true);
-  let filter = $state('');
+  // Opened from the search: start with its word (see nav/pageFocus).
+  let filter = $state(pageFocus.objectQuery);
+  pageFocus.objectQuery = '';
   let view = $state<'list' | 'lang'>('list');
 
   async function scan() {

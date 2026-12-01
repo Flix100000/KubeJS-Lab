@@ -3,4 +3,4 @@
 // purpose: going to My pack any other way shows everything again.
 import type { PackSection } from './scan';
 
-export const packFocus = $state<{ section: PackSection | null }>({ section: null });
+export const packFocus = $state<{ section: PackSection | null; query: string }>({ section: null, query: '' });

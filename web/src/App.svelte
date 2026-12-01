@@ -2973,7 +2973,16 @@
 {/if}
 <ConnectionBanner state={connection} {retrying} onretry={() => void reconnect()} />
 {#if searchOpen}
-  <TaskSearch onclose={() => (searchOpen = false)} onstart={(id) => void startTask(id)} canWrite={(path) => canWrite(me, path)} {wikiAllowed} />
+  <TaskSearch
+    onclose={() => (searchOpen = false)}
+    onstart={(id) => void startTask(id)}
+    canWrite={(path) => canWrite(me, path)}
+    {wikiAllowed}
+    paths={filePaths}
+    read={async (path) => openFiles.get(path)?.model.getValue() ?? (await readFile(path)).content}
+    onopencard={(card) => void openPackCard(card)}
+    onopenfile={(path) => void openRecent({ kind: 'file', path, at: Date.now() })}
+  />
 {/if}
 {#if trashOpen}
   <TrashDialog onrestore={restoreTrashEntry} onclose={() => (trashOpen = false)} onerror={showError} />

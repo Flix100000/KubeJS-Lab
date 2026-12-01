@@ -5,6 +5,7 @@
   import { itemIcon } from '../api';
   import { locale, t } from '../i18n.svelte';
   import { parseQuery } from '../pickerSearch';
+  import { pageFocus } from '../nav/pageFocus.svelte';
   import { loadRecipeIds, loadRegistry, type RecipeEntry } from '../wiki/data';
 
   interface Props {
@@ -41,14 +42,17 @@
       .finally(() => (loading = false));
   });
 
-  let query = $state('');
+  // Opened from the search: start with its word, or follow its item (see nav/pageFocus).
+  let query = $state(pageFocus.recipeQuery);
   let serializer = $state('');
   // Follows the link it was opened with, also when the link changes while the browser is open.
   $effect(() => {
     serializer = type;
   });
   /** An item to follow: what makes it, or what uses it. */
-  let focus = $state<{ item: string; as: 'output' | 'input' } | null>(null);
+  let focus = $state<{ item: string; as: 'output' | 'input' } | null>(pageFocus.recipeItem ? { item: pageFocus.recipeItem, as: 'output' } : null);
+  pageFocus.recipeItem = null;
+  pageFocus.recipeQuery = '';
   let view = $state<'all' | 'clashes'>('all');
   let selected = $state(new Set<string>());
   let shown = $state(150);
