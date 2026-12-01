@@ -7,6 +7,7 @@
   import GeodeBand from '../ui/GeodeBand.svelte';
   import Icon from '../ui/Icon.svelte';
   import Logo from '../ui/Logo.svelte';
+  import { marquee } from '../ui/marquee';
   import Pictogram, { type PictKind } from '../ui/Pictogram.svelte';
   import { geodeUrl, loadGeodeTextures } from '../ui/geode';
   import { scanPack, type PackCard, type PackSection } from '../pack/scan';
@@ -223,7 +224,7 @@
       <button type="button" class="ask" onclick={onsearch}>
         <img class="px" src={itemIcon('minecraft:spyglass')} alt="" onerror={hideBroken} />
         <b>{t('start.title')}</b>
-        <span class="hint">{t('nav.searchHint')}</span>
+        <span class="hint" use:marquee><span>{t('nav.searchHint')}</span></span>
         <kbd>Ctrl K</kbd>
       </button>
 
@@ -253,8 +254,8 @@
             <button type="button" class="tile main" disabled={!allowed(task)} title={allowed(task) ? undefined : t('start.noPermission')} style:--i={i} onclick={() => onstart(task.id)}>
               <span class="icon"><Icon srcs={[itemIcon(task.icon)]} kind="item" size={32} /></span>
               <span class="words">
-                <span class="title">{taskTitle(task.id)}</span>
-                <span class="text">{taskHint(task.id)}</span>
+                <span class="title" use:marquee><span>{taskTitle(task.id)}</span></span>
+                <span class="text" use:marquee><span>{taskHint(task.id)}</span></span>
               </span>
             </button>
           {/each}
@@ -273,12 +274,12 @@
             {#if off}
               <span class="tile off" title={t('nav.noWiki')} style:--i={quick.length + 1 + i}>
                 <span class="icon small"><Icon srcs={[itemIcon(entry.page.icon)]} kind={entry.pict} size={32} /></span>
-                <span class="title">{pageTitle(entry.id)}</span>
+                <span class="title" use:marquee><span>{pageTitle(entry.id)}</span></span>
               </span>
             {:else}
               <a class="tile" href={entry.page.hash} style:--i={quick.length + 1 + i}>
                 <span class="icon small"><Icon srcs={[itemIcon(entry.page.icon)]} kind={entry.pict} size={32} /></span>
-                <span class="title">{pageTitle(entry.id)}</span>
+                <span class="title" use:marquee><span>{pageTitle(entry.id)}</span></span>
                 {#if entry.id === 'recipes' && shownRecipes !== null}<span class="count">{shownRecipes.toLocaleString()}</span>{/if}
               </a>
             {/if}
@@ -310,7 +311,7 @@
           <button type="button" class="number" style:--i={i} disabled={stat.value === undefined} title={stat.hint} onclick={stat.open}>
             <img class="px" src={itemIcon(stat.icon)} alt="" onerror={hideBroken} />
             <b class="pixel">{#if stat.value === undefined}–{:else}<span use:countUp={stat.value}></span>{/if}</b>
-            <span>{t(`hub.stat.${stat.key}` as 'hub.stat.rules')}</span>
+            <span class="label" use:marquee><span>{t(`hub.stat.${stat.key}` as 'hub.stat.rules')}</span></span>
           </button>
         {/each}
       </div>
@@ -331,7 +332,7 @@
               <li>
                 <button type="button" class="recent" onclick={() => onopenrecent(entry)} title={entry.path}>
                   {#if task}<img class="px" src={itemIcon(task.icon)} alt="" onerror={hideBroken} />{:else}<span class="file-icon"><Pictogram kind="code" size={18} /></span>{/if}
-                  <span class="recent-what">{task ? `${taskTitle(task.id)} · ${fileName(entry.path)}` : fileName(entry.path)}</span>
+                  <span class="recent-what" use:marquee><span>{task ? `${taskTitle(task.id)} · ${fileName(entry.path)}` : fileName(entry.path)}</span></span>
                   <em>{whenText(entry.at)}</em>
                 </button>
               </li>
@@ -857,7 +858,7 @@
     text-shadow: 2px 2px 0 #000;
   }
 
-  .number > span {
+  .number .label {
     color: var(--text-muted);
     font-size: 12.5px;
     white-space: nowrap;

@@ -93,6 +93,27 @@
   }
 }
 
+/* Cut-off text sliding to its end and back (see ui/marquee.ts). */
+@keyframes marquee {
+  0%,
+  12% {
+    transform: none;
+  }
+  88%,
+  100% {
+    transform: translateX(var(--marquee-shift, 0));
+  }
+}
+
+.marquee-on {
+  text-overflow: clip !important;
+}
+
+.marquee-on > * {
+  display: inline-block;
+  animation: marquee calc(var(--marquee-time, 3s) + 0.6s) ease-in-out 250ms infinite alternate;
+}
+
 @keyframes sweep {
   from {
     background-position: -40% 0;
