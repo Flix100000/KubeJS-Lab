@@ -25,6 +25,9 @@
   import { GOALS, goalTitle } from './goals';
   import { itemIcon } from '../icons';
   import SearchResults from './SearchResults.svelte';
+  import { modCounts } from './modParts';
+  import HomePage from './pages/HomePage.svelte';
+  import ModsPage from './pages/ModsPage.svelte';
   import ClassPages from './pages/ClassPages.svelte';
   import EventPages from './pages/EventPages.svelte';
   import Overview from './pages/Overview.svelte';
@@ -99,6 +102,15 @@
     for (const plugin of meta?.plugins ?? []) if (plugin.mod) withContent.add(plugin.mod);
     return (meta?.mods ?? []).filter((mod) => withContent.has(mod.id));
   });
+  /** The mods for the home page: most to script first. */
+  const homeMods = $derived(
+    addons
+      .map((mod) => {
+        const c = modCounts(mod.id, { meta, groups, namespaces, classIndex, builders });
+        return { id: mod.id, name: mod.name, count: c.events + c.recipes + c.builders };
+      })
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+  );
   const visibleGroups = $derived(groups.filter((group) => group.events.some((event) => visible(event.scriptTypes))));
   const visibleBindings = $derived((classIndex?.bindings ?? []).filter((binding) => visible(binding.scriptTypes)));
   const isActive = (kind: WikiKind, id: string) => route.kind === kind && route.id === id;
@@ -195,8 +207,12 @@
       <p class="warning">{t('wiki.partsFailed', { parts: failed.join(', ') })}</p>
     {/if}
     {#key route.kind + '|' + route.id}
-      {#if route.kind === 'home' || route.kind === 'addon'}
-        <Overview kind={route.kind} id={route.id} {meta} {groups} {namespaces} {classIndex} {builders} />
+      {#if route.kind === 'home'}
+        <HomePage {meta} mods={homeMods} {results} />
+      {:else if route.kind === 'mods'}
+        <ModsPage {meta} {groups} {namespaces} {classIndex} {builders} />
+      {:else if route.kind === 'addon'}
+        <Overview id={route.id} {meta} {groups} {namespaces} {classIndex} {builders} />
       {:else if route.kind === 'group' || route.kind === 'event'}
         <EventPages kind={route.kind} id={route.id} {groups} />
       {:else if route.kind === 'namespace' || route.kind === 'recipe'}
