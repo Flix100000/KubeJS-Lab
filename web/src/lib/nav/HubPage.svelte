@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
-  import { t } from '../i18n.svelte';
+  import { locale, t } from '../i18n.svelte';
   import { itemIcon } from '../icons';
   import { settings } from '../settings.svelte';
   import type { Meta } from '../wiki/data';
@@ -9,9 +9,10 @@
   import Logo from '../ui/Logo.svelte';
   import Pictogram, { type PictKind } from '../ui/Pictogram.svelte';
   import { geodeUrl, loadGeodeTextures } from '../ui/geode';
-  import { scanPack, type PackCard } from '../pack/scan';
+  import { scanPack, type PackCard, type PackSection } from '../pack/scan';
+  import { packFocus } from '../pack/packFocus.svelte';
   import { recent, type RecentEntry } from './recent.svelte';
-  import { dayNumber, greetingPart, packStats } from './hubStats';
+  import { ago, dayNumber, greetingPart, packStats } from './hubStats';
   import { PAGES, pageTitle, START_GROUPS, taskHint, taskTitle, type PageLink, type StartTask } from './tasks';
 
   export interface HubProblem {
@@ -147,7 +148,26 @@
   const errors = $derived(problems.filter((p) => p.severity === 'error').length);
   const warnings = $derived(problems.length - errors);
   const title = $derived(settings.packName.trim() || 'KubeJS Lab');
-  const continueList = $derived(recent.list.slice(0, 3));
+  const continueList = $derived(recent.list.slice(0, 4));
+
+  /** "2 hours ago" in the page's language. */
+  function whenText(at: number): string {
+    const { value, unit } = ago(at, Date.now());
+    return new Intl.RelativeTimeFormat(locale.lang, { numeric: 'auto' }).format(-value, unit);
+  }
+
+  /** A number opens My pack showing only what it counts. */
+  function openPack(section: PackSection) {
+    packFocus.section = section;
+    location.hash = '#/pack';
+  }
+
+  const statTiles = $derived([
+    { key: 'objects', value: stats?.objects, icon: 'minecraft:emerald', hint: t('hub.stat.openPack'), open: () => openPack('objects') },
+    { key: 'recipes', value: stats?.recipes, icon: 'minecraft:crafting_table', hint: t('hub.stat.openPack'), open: () => openPack('recipes') },
+    { key: 'rules', value: stats?.rules, icon: 'minecraft:redstone', hint: t('hub.stat.openPack'), open: () => openPack('rules') },
+    { key: 'scripts', value: stats?.scripts, icon: 'minecraft:paper', hint: t('hub.stat.openCode'), open: () => (location.hash = '#/') },
+  ]);
 
   const fileName = (path: string) => path.split('/').pop() ?? path;
   const hideBroken = (e: Event) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden');
@@ -197,100 +217,128 @@
   </GeodeBand>
 
   <div class="column">
-    <div class="hello">
-      {#if greeting}<span class="greeting pixel">{greeting}</span>{/if}
-      <span class="day pixel" title={t('hub.dayHint')}>
-        <img class="px" src={itemIcon('minecraft:clock')} alt="" onerror={hideBroken} />
-        {t('hub.day', { n: String(day) })}
-      </span>
-    </div>
+    <div class="work">
+      {#if greeting}<div class="greeting pixel">{greeting}</div>{/if}
 
-    <button type="button" class="ask" onclick={onsearch}>
-      <img class="px" src={itemIcon('minecraft:spyglass')} alt="" onerror={hideBroken} />
-      <b>{t('start.title')}</b>
-      <span class="hint">{t('nav.searchHint')}</span>
-      <kbd>Ctrl K</kbd>
-    </button>
+      <button type="button" class="ask" onclick={onsearch}>
+        <img class="px" src={itemIcon('minecraft:spyglass')} alt="" onerror={hideBroken} />
+        <b>{t('start.title')}</b>
+        <span class="hint">{t('nav.searchHint')}</span>
+        <kbd>Ctrl K</kbd>
+      </button>
 
-    {#if problems.length > 0 && !offline}
-      <section class="problems">
-        <div class="group-label">{t('hub.notes')}</div>
-        <div class="card">
-          {#each problems.slice(0, 3) as problem, i (i)}
-            <button type="button" class="line" onclick={() => onopenproblem(problem)}>
-              <span class="dot" class:error={problem.severity === 'error'} class:warn={problem.severity === 'warning'}></span>
-              <span class="what">
-                {#if problem.path}<span class="mono where">{fileName(problem.path)}{problem.line > 0 ? `:${problem.line}` : ''}</span>{/if}
-                {problem.message}
+      {#if problems.length > 0 && !offline}
+        <section class="problems">
+          <div class="group-label">{t('hub.notes')}</div>
+          <div class="card">
+            {#each problems.slice(0, 3) as problem, i (i)}
+              <button type="button" class="line" onclick={() => onopenproblem(problem)}>
+                <span class="dot" class:error={problem.severity === 'error'} class:warn={problem.severity === 'warning'}></span>
+                <span class="what">
+                  {#if problem.path}<span class="mono where">{fileName(problem.path)}{problem.line > 0 ? `:${problem.line}` : ''}</span>{/if}
+                  {problem.message}
+                </span>
+                <em>{t('hub.notesOpen')}</em>
+              </button>
+            {/each}
+            {#if problems.length > 3}<div class="line static">{t('hub.notesMore', { count: String(problems.length - 3) })}</div>{/if}
+          </div>
+        </section>
+      {/if}
+
+      <section>
+        <div class="group-label">{t('hub.groupBuild')}</div>
+        <div class="build">
+          {#each quick as task, i (task.id)}
+            <button type="button" class="tile main" disabled={!allowed(task)} title={allowed(task) ? undefined : t('start.noPermission')} style:--i={i} onclick={() => onstart(task.id)}>
+              <span class="icon"><Icon srcs={[itemIcon(task.icon)]} kind="item" size={32} /></span>
+              <span class="words">
+                <span class="title">{taskTitle(task.id)}</span>
+                <span class="text">{taskHint(task.id)}</span>
               </span>
-              <em>{t('hub.notesOpen')}</em>
             </button>
           {/each}
-          {#if problems.length > 3}<div class="line static">{t('hub.notesMore', { count: String(problems.length - 3) })}</div>{/if}
+          <a class="tile main all" href="#/build" style:--i={quick.length}>
+            <span class="title">{t('hub.allTasks')}</span>
+            <span class="arrow" aria-hidden="true">→</span>
+          </a>
         </div>
       </section>
-    {/if}
 
-    <section>
-      <div class="group-label">{t('hub.groupBuild')}</div>
-      <div class="build">
-        {#each quick as task, i (task.id)}
-          <button type="button" class="tile main" disabled={!allowed(task)} title={allowed(task) ? undefined : t('start.noPermission')} style:--i={i} onclick={() => onstart(task.id)}>
-            <span class="icon"><Icon srcs={[itemIcon(task.icon)]} kind="item" size={32} /></span>
-            <span class="words">
-              <span class="title">{taskTitle(task.id)}</span>
-              <span class="text">{taskHint(task.id)}</span>
-            </span>
-          </button>
-        {/each}
-        <a class="tile main all" href="#/build" style:--i={quick.length}>
-          <span class="title">{t('hub.allTasks')}</span>
-          <span class="arrow" aria-hidden="true">→</span>
-        </a>
-      </div>
-    </section>
-
-    <section>
-      <div class="group-label">{t('hub.groupLookUp')}</div>
-      <div class="look">
-        {#each look as entry, i (entry.id)}
-          {@const off = entry.page.wiki && !wikiAllowed}
-          {#if off}
-            <span class="tile off" title={t('nav.noWiki')} style:--i={quick.length + 1 + i}>
-              <span class="icon small"><Icon srcs={[itemIcon(entry.page.icon)]} kind={entry.pict} size={32} /></span>
-              <span class="title">{pageTitle(entry.id)}</span>
-            </span>
-          {:else}
-            <a class="tile" href={entry.page.hash} style:--i={quick.length + 1 + i}>
-              <span class="icon small"><Icon srcs={[itemIcon(entry.page.icon)]} kind={entry.pict} size={32} /></span>
-              <span class="title">{pageTitle(entry.id)}</span>
-              {#if entry.id === 'recipes' && shownRecipes !== null}<span class="count">{shownRecipes.toLocaleString()}</span>{/if}
-            </a>
-          {/if}
-        {/each}
-      </div>
-    </section>
-
-    <div class="extras">
-      <section class="stats">
-        <div class="group-label">{t('hub.stats')}</div>
-        <div class="numbers">
-          {#each [
-            { key: 'objects', value: stats?.objects, icon: 'minecraft:emerald' },
-            { key: 'recipes', value: stats?.recipes, icon: 'minecraft:crafting_table' },
-            { key: 'rules', value: stats?.rules, icon: 'minecraft:redstone' },
-            { key: 'scripts', value: stats?.scripts, icon: 'minecraft:paper' },
-            { key: 'mods', value: meta?.mods.length, icon: 'minecraft:chest' },
-            { key: 'gameRecipes', value: recipeCount ?? undefined, icon: 'minecraft:knowledge_book' },
-          ] as stat, i (stat.key)}
-            <div class="number" style:--i={i}>
-              <img class="px" src={itemIcon(stat.icon)} alt="" onerror={hideBroken} />
-              <b class="pixel">{#if stat.value === undefined}–{:else}<span use:countUp={stat.value}></span>{/if}</b>
-              <span>{t(`hub.stat.${stat.key}` as 'hub.stat.mods')}</span>
-            </div>
+      <section>
+        <div class="group-label">{t('hub.groupLookUp')}</div>
+        <div class="look">
+          {#each look as entry, i (entry.id)}
+            {@const off = entry.page.wiki && !wikiAllowed}
+            {#if off}
+              <span class="tile off" title={t('nav.noWiki')} style:--i={quick.length + 1 + i}>
+                <span class="icon small"><Icon srcs={[itemIcon(entry.page.icon)]} kind={entry.pict} size={32} /></span>
+                <span class="title">{pageTitle(entry.id)}</span>
+              </span>
+            {:else}
+              <a class="tile" href={entry.page.hash} style:--i={quick.length + 1 + i}>
+                <span class="icon small"><Icon srcs={[itemIcon(entry.page.icon)]} kind={entry.pict} size={32} /></span>
+                <span class="title">{pageTitle(entry.id)}</span>
+                {#if entry.id === 'recipes' && shownRecipes !== null}<span class="count">{shownRecipes.toLocaleString()}</span>{/if}
+              </a>
+            {/if}
           {/each}
         </div>
       </section>
+
+      <footer>
+        <a class="side-link" href="#/">
+          <img class="px" src={itemIcon('minecraft:command_block')} alt="" onerror={hideBroken} />
+          {pageTitle('editor')} <span aria-hidden="true">→</span>
+        </a>
+        <a class="basics" href="#/wiki/basics" class:off={!wikiAllowed}>{t('hub.newHere')} {t('hub.basics')} · {t('hub.basicsTime')}</a>
+      </footer>
+    </div>
+
+    <!-- Your pack: the numbers (each one a door into My pack), where you left off, a tip. -->
+    <aside class="mine">
+      <div class="mine-head">
+        <b class="pixel">{t('hub.yourPack')}</b>
+        <span class="day" title={t('hub.dayHint')}>
+          <img class="px" src={itemIcon('minecraft:clock')} alt="" onerror={hideBroken} />
+          {t('hub.day', { n: String(day) })}
+        </span>
+      </div>
+
+      <div class="numbers">
+        {#each statTiles as stat, i (stat.key)}
+          <button type="button" class="number" style:--i={i} disabled={stat.value === undefined} title={stat.hint} onclick={stat.open}>
+            <img class="px" src={itemIcon(stat.icon)} alt="" onerror={hideBroken} />
+            <b class="pixel">{#if stat.value === undefined}–{:else}<span use:countUp={stat.value}></span>{/if}</b>
+            <span>{t(`hub.stat.${stat.key}` as 'hub.stat.rules')}</span>
+          </button>
+        {/each}
+      </div>
+
+      {#if meta || recipeCount !== null}
+        <div class="facts">
+          {#if meta}<span>{t('hub.stat.modsLine', { count: String(meta.mods.length) })}</span>{/if}
+          {#if recipeCount !== null}<span>{t('hub.stat.gameRecipesLine', { count: recipeCount.toLocaleString() })}</span>{/if}
+        </div>
+      {/if}
+
+      {#if continueList.length > 0}
+        <div class="recent-block">
+          <div class="group-label">{t('hub.continue')}</div>
+          <ol class="timeline">
+            {#each continueList as entry (`${entry.kind}:${entry.path}:${entry.task ?? ''}`)}
+              {@const task = entry.task ? allTasks.find((x) => x.id === entry.task?.split(':')[0]) : undefined}
+              <li>
+                <button type="button" class="recent" onclick={() => onopenrecent(entry)} title={entry.path}>
+                  {#if task}<img class="px" src={itemIcon(task.icon)} alt="" onerror={hideBroken} />{:else}<span class="file-icon"><Pictogram kind="code" size={18} /></span>{/if}
+                  <span class="recent-what">{task ? `${taskTitle(task.id)} · ${fileName(entry.path)}` : fileName(entry.path)}</span>
+                  <em>{whenText(entry.at)}</em>
+                </button>
+              </li>
+            {/each}
+          </ol>
+        </div>
+      {/if}
 
       <button type="button" class="tip" onclick={nextTip} title={t('hub.tipNext')}>
         <span class="tip-head">
@@ -300,28 +348,7 @@
         </span>
         {#key tip}<span class="tip-text">{t(`hub.tip.${tip}` as 'hub.tip.1')}</span>{/key}
       </button>
-    </div>
-
-    <footer>
-      <div class="continue">
-        {#if continueList.length > 0}
-          <span class="group-label inline">{t('hub.continue')}</span>
-          {#each continueList as entry (`${entry.kind}:${entry.path}:${entry.task ?? ''}`)}
-            {@const task = entry.task ? allTasks.find((x) => x.id === entry.task?.split(':')[0]) : undefined}
-            <button type="button" class="recent" onclick={() => onopenrecent(entry)} title={entry.path}>
-              {#if task}<img class="px" src={itemIcon(task.icon)} alt="" onerror={hideBroken} />{:else}<span class="file-icon"><Pictogram kind="code" size={18} /></span>{/if}
-              <span>{task ? `${taskTitle(task.id)} · ${fileName(entry.path)}` : fileName(entry.path)}</span>
-            </button>
-          {/each}
-        {/if}
-      </div>
-      <a class="side-link" href="#/">
-        <img class="px" src={itemIcon('minecraft:command_block')} alt="" onerror={hideBroken} />
-        {pageTitle('editor')} <span aria-hidden="true">→</span>
-      </a>
-    </footer>
-
-    <a class="basics" href="#/wiki/basics" class:off={!wikiAllowed}>{t('hub.newHere')} {t('hub.basics')} · {t('hub.basicsTime')}</a>
+    </aside>
   </div>
 
   <!-- The page stands on the geode's floor: calcite, then amethyst. -->
@@ -349,7 +376,7 @@
     align-items: flex-end;
     gap: 16px;
     flex-wrap: wrap;
-    max-width: 960px;
+    max-width: 1176px;
     margin: 0 auto;
   }
 
@@ -396,51 +423,36 @@
     padding: 5px 10px;
   }
 
-  /* One calm column: search, build, look things up, then where you left off. */
+  /* Two columns: doing things on the left, your pack on the right. */
   .column {
     width: 100%;
-    max-width: 960px;
+    max-width: 1240px;
     box-sizing: border-box;
     flex: 1 0 auto;
     margin: 0 auto;
     padding: 30px 32px 56px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 40px;
+    align-items: start;
+  }
+
+  .work {
     display: flex;
     flex-direction: column;
-    gap: 40px;
+    gap: 36px;
+    min-width: 0;
   }
 
   .group-label {
     margin: 0 0 12px;
   }
 
-  .hello {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    margin-bottom: -22px;
-    animation: rise-in var(--dur-slow) var(--ease) both;
-  }
-
   .greeting {
+    margin-bottom: -18px;
     font-size: 24px;
     text-shadow: 2px 2px 0 #000;
-  }
-
-  .day {
-    margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 12px 5px 8px;
-    background: var(--surface);
-    color: var(--text-muted);
-    font-size: 15px;
-    cursor: help;
-  }
-
-  .day img {
-    width: 20px;
-    height: 20px;
+    animation: rise-in var(--dur-slow) var(--ease) both;
   }
 
   .ask {
@@ -704,55 +716,28 @@
   footer {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 16px;
     flex-wrap: wrap;
-    padding-top: 14px;
+    padding-top: 16px;
     border-top: 1px solid var(--line);
   }
 
-  .continue {
-    display: flex;
-    align-items: center;
-    gap: 6px 14px;
-    flex-wrap: wrap;
-    min-width: 0;
-    flex: 1;
-  }
-
-  .group-label.inline {
-    margin: 0;
-  }
-
-  .recent,
   .side-link {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    padding: 2px 0;
-    background: none;
-    color: var(--text);
+    gap: 8px;
+    color: var(--text-muted);
     font-size: 14px;
-    font-weight: 400;
     text-decoration: none;
-    border-radius: 0;
-    box-shadow: none;
-    max-width: 260px;
   }
 
-  .recent span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .recent:hover:not(:disabled),
   .side-link:hover {
-    background: none;
     color: var(--brand);
   }
 
-  .recent img,
   .side-link img,
+  .recent img,
   .file-icon {
     width: 18px;
     height: 18px;
@@ -764,17 +749,10 @@
     place-items: center;
   }
 
-  .side-link {
-    margin-left: auto;
-    color: var(--text-muted);
-  }
-
   .basics {
-    align-self: center;
     color: var(--text-faint);
     font-size: 13px;
     text-decoration: none;
-    margin-top: -6px;
   }
 
   .basics:hover {
@@ -786,55 +764,173 @@
     opacity: 0.45;
   }
 
+  /* Your pack, beside the work: a panel that stays in view while the left side scrolls. */
+  .mine {
+    position: sticky;
+    top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 20px;
+    background: var(--surface);
+    animation: rise-in var(--dur-slow) var(--ease) both;
+    animation-delay: 200ms;
+  }
 
-  .extras {
-    display: grid;
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-    gap: 24px;
-    align-items: stretch;
+  .mine-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .mine-head b {
+    font-size: 18px;
+    text-shadow: 2px 2px 0 #000;
+  }
+
+  .day {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-muted);
+    font-size: 13px;
+    cursor: help;
+  }
+
+  .day img {
+    width: 18px;
+    height: 18px;
   }
 
   .numbers {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 
   .number {
     display: grid;
     grid-template-columns: auto 1fr;
     grid-template-rows: auto auto;
-    column-gap: 12px;
+    column-gap: 10px;
     align-items: center;
-    padding: 14px 16px;
-    background: var(--surface);
+    padding: 12px;
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+    font-weight: 400;
+    text-align: left;
+    border-radius: 0;
+    box-shadow: none;
     animation: rise-in var(--dur-slow) var(--ease) both;
     animation-delay: calc(300ms + var(--i, 0) * 50ms);
+    transition: background var(--dur-fast) var(--ease);
+  }
+
+  .number:hover:not(:disabled) {
+    background: var(--brand-tint);
+  }
+
+  .number:active:not(:disabled) {
+    transform: none;
+    box-shadow: none;
+  }
+
+  .number:disabled {
+    cursor: default;
   }
 
   .number img {
     grid-row: span 2;
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
+  }
+
+  .number:hover:not(:disabled) img {
+    animation: item-hop 420ms var(--ease);
   }
 
   .number b {
-    font-size: 26px;
+    font-size: 24px;
     line-height: 1;
     text-shadow: 2px 2px 0 #000;
   }
 
-  .number span {
+  .number > span {
     color: var(--text-muted);
-    font-size: 13px;
+    font-size: 12.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin-top: -10px;
+    color: var(--text-faint);
+    font-size: 12.5px;
+  }
+
+  /* Where you left off, as a little timeline. */
+  .timeline {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 0 12px;
+    border-left: 2px solid var(--brand-strong);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .recent {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 5px 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 400;
+    text-align: left;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .recent:hover:not(:disabled) {
+    background: none;
+    color: var(--brand);
+  }
+
+  .recent:active:not(:disabled) {
+    transform: none;
+    box-shadow: none;
+  }
+
+  .recent-what {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .recent em {
+    font-style: normal;
+    font-size: 12px;
+    color: var(--text-faint);
+    white-space: nowrap;
   }
 
   .tip {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    margin-top: 30px;
-    padding: 18px 20px;
+    gap: 8px;
+    padding: 14px 16px;
     background: var(--brand-tint);
     border: none;
     border-left: 4px solid var(--brand);
@@ -844,8 +940,6 @@
     text-align: left;
     border-radius: 0;
     box-shadow: none;
-    animation: rise-in var(--dur-slow) var(--ease) both;
-    animation-delay: 420ms;
   }
 
   .tip:hover:not(:disabled) {
@@ -860,16 +954,16 @@
   .tip-head {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
   }
 
   .tip-head img {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
   }
 
   .tip-head b {
-    font-size: 16px;
+    font-size: 15px;
     color: var(--brand);
     text-shadow: 2px 2px 0 #000;
   }
@@ -886,7 +980,7 @@
   }
 
   .tip-text {
-    font-size: 15px;
+    font-size: 14px;
     line-height: 1.5;
     animation: fade-in var(--dur) var(--ease);
   }
@@ -916,15 +1010,22 @@
     background: var(--amethyst) 0 0 / 32px 32px;
   }
 
-  @media (max-width: 900px) {
-    .extras {
+  /* Narrower: your pack moves under the work. */
+  @media (max-width: 1100px) {
+    .column {
       grid-template-columns: 1fr;
     }
 
-    .tip {
-      margin-top: 0;
+    .mine {
+      position: static;
     }
 
+    .numbers {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 900px) {
     .look {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
@@ -940,16 +1041,13 @@
     }
 
     .build,
-    .look {
+    .look,
+    .numbers {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .ask .hint {
       display: none;
-    }
-
-    .numbers {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 </style>

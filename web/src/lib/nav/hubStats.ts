@@ -42,3 +42,19 @@ export function dayNumber(firstVisit: number, now: number): number {
   const b = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
   return Math.max(1, Math.round((b - a) / DAY) + 1);
 }
+
+export interface Ago {
+  value: number;
+  unit: 'minute' | 'hour' | 'day' | 'week';
+}
+
+/** How long ago, in the largest whole unit (at least a minute), for Intl.RelativeTimeFormat. */
+export function ago(at: number, now: number): Ago {
+  const minutes = Math.max(1, Math.floor((now - at) / 60000));
+  if (minutes < 60) return { value: minutes, unit: 'minute' };
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return { value: hours, unit: 'hour' };
+  const days = Math.floor(hours / 24);
+  if (days < 7) return { value: days, unit: 'day' };
+  return { value: Math.floor(days / 7), unit: 'week' };
+}

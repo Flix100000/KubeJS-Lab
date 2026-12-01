@@ -4,7 +4,8 @@
   // Everything this pack changes as cards, grouped by what it is. A click opens its form.
   import { itemIcon } from '../api';
   import { t } from '../i18n.svelte';
-  import { PACK_SECTIONS, scanPack, type PackCard } from './scan';
+  import { PACK_SECTIONS, scanPack, type PackCard, type PackSection } from './scan';
+  import { packFocus } from './packFocus.svelte';
 
   interface Props {
     /** All files under kubejs/. */
@@ -18,6 +19,9 @@
   let cards = $state<PackCard[]>([]);
   let scanning = $state(true);
   let filter = $state('');
+  // Opened from a number on the main menu: only that section, until "show everything".
+  let only = $state<PackSection | null>(packFocus.section);
+  packFocus.section = null;
 
   $effect(() => {
     const list = paths;
@@ -47,7 +51,7 @@
       return words.every((w) => text.includes(w));
     }),
   );
-  const sections = $derived(PACK_SECTIONS.map((s) => ({ id: s, cards: shown.filter((c) => c.section === s) })).filter((s) => s.cards.length));
+  const sections = $derived(PACK_SECTIONS.filter((s) => only === null || s === only).map((s) => ({ id: s, cards: shown.filter((c) => c.section === s) })).filter((s) => s.cards.length));
 </script>
 
 <div class="pack">
@@ -55,7 +59,14 @@
     <h1>{t('pack.title')}</h1>
     <p class="intro">{t('pack.intro', { count: String(cards.length) })}</p>
     <!-- svelte-ignore a11y_autofocus -->
-    <input class="search" bind:value={filter} placeholder={t('pack.search')} spellcheck="false" autofocus />
+    <div class="find">
+      <input class="search" bind:value={filter} placeholder={t('pack.search')} spellcheck="false" autofocus />
+      {#if only}
+        <button type="button" class="only" onclick={() => (only = null)} title={t('pack.showAll')}>
+          {t('pack.onlySection', { section: t(`pack.section.${only}` as 'pack.section.objects') })} <span aria-hidden="true">✕</span>
+        </button>
+      {/if}
+    </div>
   </header>
 
   {#if scanning}
@@ -112,7 +123,26 @@
     margin: 0;
     color: var(--text-muted);
   }
+  .find {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .only {
+    padding: 6px 10px;
+    background: var(--brand-tint);
+    color: var(--text);
+    font-size: 13.5px;
+    font-weight: 500;
+    border-radius: var(--radius);
+    box-shadow: none;
+  }
+  .only:hover:not(:disabled) {
+    background: var(--brand-tint-2);
+  }
   .search {
+    flex: 1;
     max-width: 420px;
     font: inherit;
     color: var(--text);
