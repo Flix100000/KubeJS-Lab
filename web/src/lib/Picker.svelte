@@ -205,7 +205,9 @@
     if (parsed.mods.length === 0 && parsed.tags.length === 0 && parsed.words.length === 0) return rows;
     return rows.filter((r) => matchesQuery(r, parsed, tagIndex));
   });
-  const shown = $derived(matches.slice(0, LIMIT));
+  /** How many rows are listed; grows with "show more", back to LIMIT on a new search. */
+  let limit = $state(LIMIT);
+  const shown = $derived(matches.slice(0, limit));
 
   $effect(() => {
     // A new search or list starts at the top.
@@ -215,6 +217,7 @@
     void otherRegistry;
     void modFilter;
     active = 0;
+    limit = LIMIT;
   });
 
   $effect(() => {
@@ -388,8 +391,12 @@
           <li class="muted">{t('picker.none')}</li>
         {/each}
       </ul>
-      {#if matches.length > LIMIT}
-        <p class="muted">{t('picker.more', { count: String(matches.length - LIMIT) })}</p>
+      {#if matches.length > limit}
+        <p class="more">
+          <span class="muted">{t('picker.more', { count: String(matches.length - limit) })}</span>
+          <button type="button" class="quiet small" onclick={() => (limit += LIMIT)}>{t('picker.showMore', { count: String(Math.min(LIMIT, matches.length - limit)) })}</button>
+          <button type="button" class="quiet small" onclick={() => (limit = matches.length)}>{t('picker.showAll', { count: String(matches.length) })}</button>
+        </p>
       {/if}
       <p class="hint">{forField ? t('picker.hintField') : t('picker.hint')}{kind === 'block' ? ` ${t('picker.state.hintList')}` : ''}</p>
     {/if}
@@ -397,6 +404,13 @@
 </div>
 
 <style>
+  .more {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 6px 0 0;
+  }
   .item-slot {
     width: 32px;
     height: 32px;

@@ -10,11 +10,12 @@ const LEVEL_KEY = 'kjslab.help';
 
 function initialLevel(): HelpLevel {
   try {
-    if (localStorage.getItem(LEVEL_KEY) === 'compact') return 'compact';
+    if (localStorage.getItem(LEVEL_KEY) === 'beginner') return 'beginner';
   } catch {
-    // Storage can be blocked; beginners are the safer default.
+    // Storage can be blocked: compact, the default.
   }
-  return 'beginner';
+  // Compact by default (maintainer, 2026-12-01): the texts stay one click away behind the ?.
+  return 'compact';
 }
 
 export const help = $state<{ level: HelpLevel; flipped: Record<string, boolean> }>({ level: initialLevel(), flipped: {} });
