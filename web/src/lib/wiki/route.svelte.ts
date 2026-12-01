@@ -1,7 +1,7 @@
 // Where the app is, kept in the URL hash: `#/wiki/event/ServerEvents.recipes`. That way the back
 // button works and a wiki page can be shared as a link (the token never is: it leaves the hash on load).
 
-export type WikiKind = 'home' | 'basics' | 'addon' | 'group' | 'event' | 'binding' | 'recipe' | 'namespace' | 'registry' | 'class' | 'package' | 'search';
+export type WikiKind = 'home' | 'basics' | 'addon' | 'group' | 'event' | 'binding' | 'recipe' | 'namespace' | 'registry' | 'class' | 'package' | 'search' | 'goal' | 'mods';
 
 export interface Route {
   mode: 'start' | 'build' | 'pack' | 'editor' | 'wiki' | 'recipes' | 'tags' | 'objects';
@@ -29,6 +29,9 @@ export function parseHash(hash: string): Route {
 export const route = $state<Route>(parseHash(location.hash));
 
 addEventListener('hashchange', () => Object.assign(route, parseHash(location.hash)));
+
+/** Where KubeJS itself is explained; this wiki only shows what the pack has. */
+export const OFFICIAL_WIKI = 'https://kubejs.com/wiki';
 
 /** The link to a wiki page, for href attributes. */
 export function wikiHref(kind: WikiKind, id = ''): string {

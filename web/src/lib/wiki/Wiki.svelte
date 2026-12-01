@@ -17,9 +17,19 @@
     type RegistryInfo,
     type ScriptType,
   } from './data';
-  import { eventDescription } from './examples';
   import { shown, toggle, visible } from './filter.svelte';
-  import { route, wikiHref, type WikiKind } from './route.svelte';
+  import { OFFICIAL_WIKI, route, wikiHref, type WikiKind } from './route.svelte';
+  import { eventHits, goalHits, searchWiki, type WikiHit } from './search';
+  import { eventTitle, groupTitle, prettyId } from './names';
+  import { wikiQuery } from './query.svelte';
+  import { GOALS, goalTitle, type PackContents, type WikiRef } from './goals';
+  import GoalPage from './pages/GoalPage.svelte';
+  import { itemIcon } from '../icons';
+  import SearchResults from './SearchResults.svelte';
+  import { modCounts } from './modParts';
+  import { countLabel, type PartState } from './count';
+  import HomePage from './pages/HomePage.svelte';
+  import ModsPage from './pages/ModsPage.svelte';
   import ClassPages from './pages/ClassPages.svelte';
   import EventPages from './pages/EventPages.svelte';
   import Overview from './pages/Overview.svelte';
@@ -36,6 +46,7 @@
 
   let { canEditRecipes, oneditrecipe }: Props = $props();
 
+
   let meta = $state<Meta | null>(null);
   let groups = $state<EventGroup[]>([]);
   let classIndex = $state<ClassIndex | null>(null);
@@ -45,10 +56,21 @@
   /** Namespaces of recipe types the pack uses, so mods without KubeJS support show up too. */
   let recipeMods = $state<string[]>([]);
   let failed = $state<string[]>([]);
+  /** How far each part has come, so a count reads … instead of 0 until it is there. */
+  let parts = $state<Record<string, PartState>>({});
+  const partState = (name: string): PartState => parts[name] ?? 'loading';
 
   // Each part on its own: one that fails (e.g. no permission) leaves the others usable.
   function take<T>(name: string, promise: Promise<T>, set: (value: T) => void) {
-    promise.then(set).catch(() => (failed = [...failed, name]));
+    promise
+      .then((value) => {
+        set(value);
+        parts[name] = 'loaded';
+      })
+      .catch(() => {
+        failed = [...failed, name];
+        parts[name] = 'failed';
+      });
   }
   take('meta', loadMeta(), (v) => (meta = v));
   take('events', loadEvents(), (v) => (groups = v));
@@ -58,83 +80,35 @@
   take('builders', loadBuilders(), (v) => (builders = v));
   take('recipe ids', loadRecipeIds(), (list) => (recipeMods = [...new Set(list.map((r) => r.serializer?.split(':')[0]).filter((ns): ns is string => !!ns))]));
 
-  interface Hit {
-    label: string;
-    detail: string;
-    kind: WikiKind;
-    id: string;
-    types?: ScriptType[];
-    /** What it is for, in words: searched too, after the names. */
-    text?: string;
-  }
-
   /** Everything the search can find. Class members need their package loaded, so only class names. */
   const searchable = $derived.by(() => {
-    const hits: Hit[] = [];
-    for (const mod of meta?.mods ?? []) hits.push({ label: mod.name, detail: t('wiki.kind.addon'), kind: 'addon', id: mod.id });
-    for (const group of groups) {
-      hits.push({ label: group.name, detail: t('wiki.kind.group'), kind: 'group', id: group.name });
-      for (const event of group.events) {
-        hits.push({
-          label: `${group.name}.${event.name}`,
-          detail: t('wiki.kind.event'),
-          kind: 'event',
-          id: `${group.name}.${event.name}`,
-          types: event.scriptTypes,
-          text: eventDescription(group.name, event.name)?.toLowerCase(),
-        });
-      }
-    }
-    for (const binding of classIndex?.bindings ?? []) {
-      hits.push({ label: binding.name, detail: t('wiki.kind.binding'), kind: 'binding', id: binding.name, types: binding.scriptTypes });
-    }
-    for (const ns of namespaces) {
-      for (const type of ns.types) hits.push({ label: type.id, detail: t('wiki.kind.recipe'), kind: 'recipe', id: type.id });
-    }
-    for (const registry of registries) hits.push({ label: registry.name, detail: t('wiki.kind.registry'), kind: 'registry', id: registry.name });
-    for (const pkg of classIndex?.packages ?? []) {
-      for (const name of pkg.classes) {
-        hits.push({ label: shortName(name), detail: pkg.name, kind: 'class', id: `${pkg.name}.${name}` });
-      }
-    }
+    const hits: WikiHit[] = [];
+    const add = (kind: WikiKind, id: string, label: string, detail: string, extra: Partial<WikiHit> = {}) =>
+      hits.push({ label, detail, kind, href: wikiHref(kind, id), key: `${kind}:${id}`, ...extra });
+    for (const mod of meta?.mods ?? []) add('addon', mod.id, mod.name, t('wiki.kind.addon'));
+    hits.push(...eventHits(groups));
+    for (const binding of classIndex?.bindings ?? []) add('binding', binding.name, binding.name, t('wiki.kind.binding'), { types: binding.scriptTypes });
+    for (const ns of namespaces) for (const type of ns.types) add('recipe', type.id, type.id, t('wiki.kind.recipe'));
+    for (const registry of registries) add('registry', registry.name, registry.name, t('wiki.kind.registry'));
+    for (const pkg of classIndex?.packages ?? []) for (const name of pkg.classes) add('class', `${pkg.name}.${name}`, shortName(name), pkg.name);
     return hits;
   });
 
-  let query = $state('');
-  /** The words of the query without common endings, so "Truhe öffnen" finds "öffnet eine Truhe". */
-  const stems = $derived(
-    query
-      .trim()
-      .toLowerCase()
-      .split(/\s+/)
-      .filter(Boolean)
-      .map((word) => (word.length > 4 ? word.replace(/(en|e|n|s|ed|ing)$/, '') : word)),
-  );
+  const results = $derived([...goalHits(wikiQuery.text), ...searchWiki(wikiQuery.text, searchable, visible)]);
 
-  const results = $derived.by(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    const scored: { hit: Hit; score: number }[] = [];
-    for (const hit of searchable) {
-      if (hit.types && !visible(hit.types)) continue;
-      const label = hit.label.toLowerCase();
-      const at = label.indexOf(q);
-      if (at < 0) {
-        // Not in the name, but in what it does: after every name match.
-        if (hit.text && stems.every((stem) => hit.text!.includes(stem))) scored.push({ hit: { ...hit, detail: `${hit.detail} · ${t('wiki.searchByMeaning')}` }, score: 2500 + label.length });
-        continue;
-      }
-      // Exact first, then names starting with it, then the rest; shorter names before longer.
-      // Java classes come after script vocabulary: there are thousands, and most people look for events.
-      const match = label === q ? 0 : at === 0 || label[at - 1] === '.' || label[at - 1] === ':' ? 1 : 2;
-      const score = (hit.kind === 'class' ? 3000 : 0) + match * 1000 + label.length;
-      scored.push({ hit, score });
+  /** How a goal page names what is behind it: plain names where there are some. */
+  function refLabel(ref: WikiRef): string {
+    if (ref.kind === 'group') return groupTitle(ref.id);
+    if (ref.kind === 'event') {
+      const dot = ref.id.lastIndexOf('.');
+      return eventTitle(ref.id.slice(0, dot), ref.id.slice(dot + 1)) ?? ref.id;
     }
-    scored.sort((a, b) => a.score - b.score);
-    return scored.slice(0, 80).map((s) => s.hit);
-  });
+    if (ref.kind === 'registry' || ref.kind === 'namespace') return prettyId(ref.id);
+    return ref.id;
+  }
 
-  let open = $state<Record<string, boolean>>({ addons: true, events: true });
+  // Folded at first: the goals above are the way in, the lists are for looking things up.
+  let open = $state<Record<string, boolean>>({});
 
   const addons = $derived.by(() => {
     // Only mods that bring something scripts can use.
@@ -145,6 +119,22 @@
     for (const plugin of meta?.plugins ?? []) if (plugin.mod) withContent.add(plugin.mod);
     return (meta?.mods ?? []).filter((mod) => withContent.has(mod.id));
   });
+  /** What the pack has, so goal pages only link to pages that exist. */
+  const have = $derived<PackContents>({
+    groups: groups.map((g) => g.name),
+    events: groups.flatMap((g) => g.events.map((e) => `${g.name}.${e.name}`)),
+    registries: registries.map((r) => r.name),
+    namespaces: namespaces.map((ns) => ns.name),
+  });
+  /** The mods for the home page: most to script first. */
+  const homeMods = $derived(
+    addons
+      .map((mod) => {
+        const c = modCounts(mod.id, { meta, groups, namespaces, classIndex, builders });
+        return { id: mod.id, name: mod.name, count: c.events + c.recipes + c.builders };
+      })
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+  );
   const visibleGroups = $derived(groups.filter((group) => group.events.some((event) => visible(event.scriptTypes))));
   const visibleBindings = $derived((classIndex?.bindings ?? []).filter((binding) => visible(binding.scriptTypes)));
   const isActive = (kind: WikiKind, id: string) => route.kind === kind && route.id === id;
@@ -152,46 +142,40 @@
 
 <div class="wiki">
   <nav>
-    <input class="search" type="search" bind:value={query} placeholder={t('wiki.search')} aria-label={t('wiki.search')} />
+    <input class="search" type="search" bind:value={wikiQuery.text} placeholder={t('wiki.search')} aria-label={t('wiki.search')} />
     <div class="types" role="group" aria-label={t('wiki.filter')}>
       {#each ['startup', 'server', 'client'] as const as type (type)}
         <button class="chip" class:on={shown[type]} aria-pressed={shown[type]} onclick={() => toggle(type)}>{type}</button>
       {/each}
     </div>
 
-    {#if query.trim()}
-      <ul class="list">
-        {#each results as hit (hit.kind + hit.id)}
-          <li>
-            <a href={wikiHref(hit.kind, hit.id)} class:active={isActive(hit.kind, hit.id)}>
-              <span class="label">{hit.label}</span>
-              <span class="detail">{hit.detail}</span>
-            </a>
-          </li>
-        {:else}
-          <li class="none">{t('wiki.noResults')}</li>
-        {/each}
-      </ul>
+    {#if wikiQuery.text.trim() && route.kind !== 'home'}
+      <SearchResults hits={results} />
     {:else}
       <a class="home" href={wikiHref('home')} class:active={route.kind === 'home'}>{t('wiki.home')}</a>
-      <a class="home" href={wikiHref('basics')} class:active={route.kind === 'basics'}>{t('wiki.basics')}</a>
 
-      {#snippet section(key: string, title: string, count: number)}
+      <h2 class="heading">{t('wiki.nav.goals')}</h2>
+      <ul class="list">
+        {#each GOALS as goal (goal.id)}
+          <li>
+            <a class="goal" href={wikiHref('goal', goal.id)} class:active={isActive('goal', goal.id)}>
+              <img class="px" src={itemIcon(goal.icon)} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />
+              {goalTitle(goal.id)}
+            </a>
+          </li>
+        {/each}
+      </ul>
+
+      <h2 class="heading">{t('wiki.nav.lookup')}</h2>
+      <a class="home" href={wikiHref('mods')} class:active={route.kind === 'mods'}>{t('wiki.nav.mods')}<span class="count">{countLabel(addons.length, partState('meta'))}</span></a>
+
+      {#snippet section(key: string, title: string, count: number | string)}
         <button class="section" aria-expanded={!!open[key]} onclick={() => (open[key] = !open[key])}>
           <span class="arrow">{open[key] ? '▾' : '▸'}</span>{title}<span class="count">{count}</span>
         </button>
       {/snippet}
 
-      {@render section('addons', t('wiki.addons'), addons.length)}
-      {#if open.addons}
-        <ul class="list">
-          {#each addons as mod (mod.id)}
-            <li><a href={wikiHref('addon', mod.id)} class:active={isActive('addon', mod.id)}>{mod.name}</a></li>
-          {/each}
-        </ul>
-      {/if}
-
-      {@render section('events', t('wiki.events'), visibleGroups.length)}
+      {@render section('events', t('wiki.events'), countLabel(visibleGroups.length, partState('events')))}
       {#if open.events}
         <ul class="list">
           {#each visibleGroups as group (group.name)}
@@ -200,16 +184,7 @@
         </ul>
       {/if}
 
-      {@render section('bindings', t('wiki.bindings'), visibleBindings.length)}
-      {#if open.bindings}
-        <ul class="list">
-          {#each visibleBindings as binding (binding.name)}
-            <li><a href={wikiHref('binding', binding.name)} class:active={isActive('binding', binding.name)}>{binding.name}</a></li>
-          {/each}
-        </ul>
-      {/if}
-
-      {@render section('recipes', t('wiki.recipes'), namespaces.length)}
+      {@render section('recipes', t('wiki.recipeTypes'), countLabel(namespaces.length, partState('recipes')))}
       {#if open.recipes}
         <ul class="list">
           {#each namespaces as ns (ns.name)}
@@ -218,7 +193,7 @@
         </ul>
       {/if}
 
-      {@render section('registries', t('wiki.registries'), registries.length)}
+      {@render section('registries', t('wiki.registries'), countLabel(registries.length, partState('registries')))}
       {#if open.registries}
         <ul class="list">
           {#each registries as registry (registry.name)}
@@ -227,14 +202,27 @@
         </ul>
       {/if}
 
-      {@render section('packages', t('wiki.packages'), classIndex?.packages.length ?? 0)}
-      {#if open.packages}
+      <div class="pro">
+        {@render section('java', t('wiki.nav.java'), countLabel(classIndex?.classCount ?? 0, partState('classes')))}
+      </div>
+      {#if open.java}
+        <h3 class="sub">{t('wiki.bindings')}</h3>
+        <ul class="list">
+          {#each visibleBindings as binding (binding.name)}
+            <li><a href={wikiHref('binding', binding.name)} class:active={isActive('binding', binding.name)}>{binding.name}</a></li>
+          {/each}
+        </ul>
+        <h3 class="sub">{t('wiki.packages')}</h3>
         <ul class="list">
           {#each classIndex?.packages ?? [] as pkg (pkg.name)}
             <li><a href={wikiHref('package', pkg.name)} class:active={isActive('package', pkg.name)}>{pkg.name}<span class="count">{pkg.classes.length}</span></a></li>
           {/each}
         </ul>
       {/if}
+
+      <a class="home" href={wikiHref('basics')} class:active={route.kind === 'basics'}>{t('wiki.basics')}</a>
+
+      <a class="official" href={OFFICIAL_WIKI} target="_blank" rel="noopener">↗ {t('wiki.nav.official')}</a>
     {/if}
   </nav>
 
@@ -243,8 +231,14 @@
       <p class="warning">{t('wiki.partsFailed', { parts: failed.join(', ') })}</p>
     {/if}
     {#key route.kind + '|' + route.id}
-      {#if route.kind === 'home' || route.kind === 'addon'}
-        <Overview kind={route.kind} id={route.id} {meta} {groups} {namespaces} {classIndex} {builders} />
+      {#if route.kind === 'home'}
+        <HomePage {meta} mods={homeMods} {results} />
+      {:else if route.kind === 'goal'}
+        <GoalPage id={route.id} {have} {refLabel} />
+      {:else if route.kind === 'mods'}
+        <ModsPage {meta} {groups} {namespaces} {classIndex} {builders} />
+      {:else if route.kind === 'addon'}
+        <Overview id={route.id} {meta} {groups} {namespaces} {classIndex} {builders} />
       {:else if route.kind === 'group' || route.kind === 'event'}
         <EventPages kind={route.kind} id={route.id} {groups} />
       {:else if route.kind === 'namespace' || route.kind === 'recipe'}
@@ -303,6 +297,7 @@
   .section {
     display: flex;
     align-items: center;
+    box-sizing: border-box;
     width: 100%;
     padding: 5px 12px;
     background: none;
@@ -356,25 +351,48 @@
     color: var(--text);
     box-shadow: inset 3px 0 0 var(--brand);
   }
-  .label {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .heading {
+    margin: 14px 0 4px;
+    padding: 0 12px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-faint);
   }
-  /* The detail (often a long package name) gives way first, so the name stays readable. */
-  .detail {
-    flex: 0 100 auto;
-    min-width: 0;
-    margin-left: auto;
-    color: var(--text-muted);
+  .list a.goal {
+    align-items: center;
+    gap: 8px;
+    padding-left: 12px;
+  }
+  .px {
+    width: 18px;
+    height: 18px;
+    image-rendering: pixelated;
+    flex: none;
+  }
+  /* Java is for experts: there, but quieter. */
+  .pro {
+    opacity: 0.7;
+  }
+  .sub {
+    margin: 4px 0 2px;
+    padding-left: 26px;
     font-size: 12px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-weight: 600;
+    color: var(--text-faint);
   }
-  .none {
-    padding: 2px 12px;
-    color: var(--text-muted);
+  .official {
+    display: block;
+    margin: 14px 12px 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    color: var(--brand);
+    font-size: 13.5px;
+    text-decoration: none;
+  }
+  .official:hover {
+    text-decoration: underline;
   }
   article {
     overflow: auto;

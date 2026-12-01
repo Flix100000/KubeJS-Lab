@@ -1,60 +1,26 @@
 <script lang="ts">
   import { t } from '../../i18n.svelte';
-  import { loadRecipeIds, type BuilderRegistry, type ClassIndex, type EventGroup, type Meta, type RecipeEntry, type RecipeNamespace, type RecipeType } from '../data';
+  import { loadRecipeIds, type RecipeEntry, type RecipeType } from '../data';
+  import Breadcrumb from '../Breadcrumb.svelte';
+  import { modParts, type PackData } from '../modParts';
   import { recipesHref, wikiHref } from '../route.svelte';
 
-  interface Props {
-    kind: 'home' | 'addon';
+  interface Props extends PackData {
     id: string;
-    meta: Meta | null;
-    groups: EventGroup[];
-    namespaces: RecipeNamespace[];
-    classIndex: ClassIndex | null;
-    builders: BuilderRegistry[];
   }
 
-  let { kind, id, meta, groups, namespaces, classIndex, builders }: Props = $props();
+  let { id, meta, groups, namespaces, classIndex, builders }: Props = $props();
 
-  const eventCount = $derived(groups.reduce((sum, group) => sum + group.events.length, 0));
-  const recipeCount = $derived(namespaces.reduce((sum, ns) => sum + ns.types.length, 0));
   const allTypes = $derived(namespaces.flatMap((ns) => ns.types));
-  const allBuilderTypes = $derived(builders.flatMap((r) => r.types.map((tp) => ({ ...tp, registry: r.registry }))));
-
-  /** Everything one mod brings to scripts, told by where the Java code comes from. */
-  function partsOf(modId: string) {
-    const ownNamespace = namespaces.find((ns) => ns.name === modId);
-    return {
-      groups: groups.filter((g) => g.mod === modId),
-      bindings: (classIndex?.bindings ?? []).filter((b) => b.mod === modId),
-      // Recipe types of the mod's own namespace, and types of other mods this one makes scriptable.
-      ownRecipes: ownNamespace?.types ?? [],
-      addedRecipes: allTypes.filter((tp) => tp.addon === modId && !tp.id.startsWith(`${modId}:`)),
-      // Who makes this mod's recipe types scriptable, when that is another mod.
-      helpedBy: [...new Set((ownNamespace?.types ?? []).map((tp) => tp.addon).filter((a): a is string => !!a && a !== modId))],
-      builderTypes: allBuilderTypes.filter((tp) => tp.mod === modId),
-      plugins: (meta?.plugins ?? []).filter((plugin) => plugin.mod === modId),
-    };
-  }
-  const counts = (modId: string) => {
-    const p = partsOf(modId);
-    return {
-      events: p.groups.reduce((sum, g) => sum + g.events.length, 0),
-      bindings: p.bindings.length,
-      recipes: p.ownRecipes.length + p.addedRecipes.length,
-      builders: p.builderTypes.length,
-      // KubeJS itself ships the base plugin; it is not an addon of itself.
-      addon: p.plugins.length > 0 && modId !== 'kubejs',
-    };
-  };
   const nameOf = (modId: string) => meta?.mods.find((m) => m.id === modId)?.name ?? modId;
   const mod = $derived(meta?.mods.find((m) => m.id === id));
-  const parts = $derived(partsOf(id));
+  const parts = $derived(modParts(id, { meta, groups, namespaces, classIndex, builders }));
   const empty = $derived(
     !parts.groups.length && !parts.bindings.length && !parts.ownRecipes.length && !parts.addedRecipes.length && !parts.builderTypes.length && !parts.plugins.length,
   );
   let packRecipes = $state<RecipeEntry[]>([]);
   $effect(() => {
-    if (kind === 'addon') loadRecipeIds().then((list) => (packRecipes = list)).catch(() => {});
+    loadRecipeIds().then((list) => (packRecipes = list)).catch(() => {});
   });
   const namespaceOf = (id: string) => (id.includes(':') ? id.split(':')[0] : 'minecraft');
   /** Recipes in the pack whose type belongs to this mod. */
@@ -85,55 +51,8 @@
 </script>
 
 <div class="wiki-page">
-  {#if kind === 'home'}
-    <h1>{t('wiki.title')}</h1>
-    {#if meta}
-      <p class="subtitle">
-        Minecraft {meta.minecraft} · NeoForge {meta.neoforge} · KubeJS {meta.kubejs}
-      </p>
-    {/if}
-    <p>{t('wiki.intro')}</p>
-    <table class="stats">
-      <tbody>
-        <tr><th>{t('wiki.events')}</th><td>{eventCount}</td></tr>
-        <tr><th>{t('wiki.bindings')}</th><td>{classIndex?.bindings.length ?? '…'}</td></tr>
-        <tr><th>{t('wiki.recipeTypes')}</th><td>{recipeCount}</td></tr>
-        <tr><th>{t('wiki.classes')}</th><td>{classIndex?.classCount ?? '…'}</td></tr>
-      </tbody>
-    </table>
-
-    <h2>{t('wiki.addons')}</h2>
-    <p class="muted">{t('wiki.addonsHint')}</p>
-    <table>
-      <thead>
-        <tr>
-          <th>{t('wiki.addon')}</th>
-          <th>{t('wiki.version')}</th>
-          <th>{t('wiki.events')}</th>
-          <th>{t('wiki.bindings')}</th>
-          <th>{t('wiki.recipeTypes')}</th>
-          <th>{t('wiki.builderTypes')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each meta?.mods ?? [] as m (m.id)}
-          {@const c = counts(m.id)}
-          <tr>
-            <td>
-              <a href={wikiHref('addon', m.id)}>{m.name}</a>
-              {#if c.addon}<span class="badge" title={t('wiki.kubejsAddonHint')}>{t('wiki.kubejsAddon')}</span>{/if}
-              <span class="muted">{m.id}</span>
-            </td>
-            <td class="muted">{m.version}</td>
-            <td>{c.events || ''}</td>
-            <td>{c.bindings || ''}</td>
-            <td>{c.recipes || ''}</td>
-            <td>{c.builders || ''}</td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-  {:else if mod}
+  {#if mod}
+    <Breadcrumb items={[{ label: t('wiki.nav.mods'), href: wikiHref('mods') }]} />
     <h1>{mod.name} {#if parts.plugins.length && mod.id !== 'kubejs'}<span class="badge">{t('wiki.kubejsAddon')}</span>{/if}</h1>
     <p class="subtitle">{mod.id} · {mod.version}</p>
     {#if mod.description}<p class="lead">{mod.description}</p>{/if}
@@ -236,13 +155,6 @@
   .muted {
     color: var(--text-muted);
     font-size: 13px;
-  }
-  .stats {
-    width: auto;
-    margin-top: 12px;
-  }
-  .stats th {
-    padding-right: 24px;
   }
   ul {
     margin: 0;

@@ -3,6 +3,7 @@
   // id, so badges and other pages can link straight to it: `#/wiki/basics/server`.
   import { t, type Key } from '../../i18n.svelte';
   import CodeExample from '../CodeExample.svelte';
+  import { OFFICIAL_WIKI } from '../route.svelte';
 
   interface Props {
     /** The section to scroll to, or '' for the top. */
@@ -20,16 +21,12 @@
   }
 
   const SECTIONS: Section[] = $derived([
-    { id: 'scripts', title: 'basics.scripts.title', text: 'basics.scripts.text' },
     { id: 'startup', title: 'basics.startup.title', text: 'basics.startup.text', badge: 'startup' },
     { id: 'server', title: 'basics.server.title', text: 'basics.server.text', badge: 'server' },
     { id: 'client', title: 'basics.client.title', text: 'basics.client.text', badge: 'client' },
-    { id: 'reload', title: 'basics.reload.title', text: 'basics.reload.text' },
-    { id: 'event', title: 'basics.event.title', text: 'basics.event.text', example: `PlayerEvents.loggedIn(event => {\n  event.player.tell('${t('wiki.ex.welcome')}')\n})` },
     { id: 'id', title: 'basics.id.title', text: 'basics.id.text', example: "'minecraft:diamond'\n'farmersdelight:tomato'" },
     { id: 'tag', title: 'basics.tag.title', text: 'basics.tag.text', example: "'#minecraft:logs'\n'#c:gems'" },
     { id: 'ingredient', title: 'basics.ingredient.title', text: 'basics.ingredient.text', example: "'minecraft:coal'\n'#minecraft:coals'\n'@farmersdelight'\n'2x minecraft:stick'" },
-    { id: 'errors', title: 'basics.errors.title', text: 'basics.errors.text' },
   ]);
 
   let page = $state<HTMLElement>();
@@ -42,6 +39,7 @@
 <div class="wiki-page" bind:this={page}>
   <h1>{t('basics.title')}</h1>
   <p class="lead">{t('basics.intro')}</p>
+  <p><a href={OFFICIAL_WIKI} target="_blank" rel="noopener">↗ {t('wiki.nav.official')}</a></p>
   <ul class="toc">
     {#each SECTIONS as section (section.id)}
       <li><a href={`#/wiki/basics/${section.id}`}>{t(section.title)}</a></li>

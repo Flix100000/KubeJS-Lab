@@ -8,6 +8,8 @@
   import TaskButton from '../TaskButton.svelte';
   import { recipeTask } from '../tasks';
   import TypeRef from '../TypeRef.svelte';
+  import Breadcrumb from '../Breadcrumb.svelte';
+  import { prettyId } from '../names';
 
   interface Props {
     kind: 'namespace' | 'recipe';
@@ -28,6 +30,7 @@
 
 <div class="wiki-page">
   {#if kind === 'namespace' && ns}
+    <Breadcrumb items={[{ label: t('wiki.recipeTypes') }]} />
     <h1>{ns.name}</h1>
     <p class="subtitle">{t('wiki.recipeNamespace')} · <a href={wikiHref('addon', ns.name)}>{t('wiki.kind.addon')}</a></p>
     <table>
@@ -35,16 +38,17 @@
       <tbody>
         {#each ns.types as r (r.id)}
           <tr>
-            <td><a href={wikiHref('recipe', r.id)}>{r.id}</a></td>
+            <td><a href={wikiHref('recipe', r.id)}>{prettyId(r.id)}</a> <code class="muted">{r.id}</code></td>
             <td><code class="muted">{recipeSignatures(r)[0] ?? ''}</code></td>
           </tr>
         {/each}
       </tbody>
     </table>
   {:else if kind === 'recipe' && type}
-    <h1>{type.id}</h1>
+    <Breadcrumb items={[{ label: t('wiki.recipeTypes') }, { label: type.id.split(':')[0], href: wikiHref('namespace', type.id.split(':')[0]) }]} />
+    <h1>{prettyId(type.id)}</h1>
     <p class="subtitle">
-      {t('wiki.recipeType')} · <a class="badge server" href={wikiHref('basics', 'server')} title={t('wiki.badgeHint')}>server</a>
+      <code>{type.id}</code> · {t('wiki.recipeType')} · <a class="badge server" href={wikiHref('basics', 'server')} title={t('wiki.badgeHint')}>server</a>
       {#if type.parent} · {t('wiki.basedOn')} <a href={wikiHref('recipe', type.parent)}>{type.parent}</a>{/if}
     </p>
 

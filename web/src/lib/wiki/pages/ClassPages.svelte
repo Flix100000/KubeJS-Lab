@@ -4,6 +4,7 @@
   import { loadClass, loadPackage, shortName, type ClassEntry, type ClassIndex } from '../data';
   import { wikiHref } from '../route.svelte';
   import TypeRef from '../TypeRef.svelte';
+  import Breadcrumb from '../Breadcrumb.svelte';
 
   interface Props {
     kind: 'binding' | 'class' | 'package';
@@ -12,6 +13,16 @@
   }
 
   let { kind, id, classIndex }: Props = $props();
+
+  /** Java classes › the class's package (bindings have none of their own). */
+  const crumbs = $derived.by(() => {
+    const items: { label: string; href?: string }[] = [{ label: t('wiki.nav.java') }];
+    if (kind === 'class' && id.includes('.')) {
+      const pkg = id.slice(0, id.lastIndexOf('.'));
+      items.push({ label: pkg, href: wikiHref('package', pkg) });
+    }
+    return items;
+  });
 
   const binding = $derived(kind === 'binding' ? classIndex?.bindings.find((b) => b.name === id) : undefined);
   const className = $derived(kind === 'class' ? id : binding && binding.kind !== 'value' ? binding.type : undefined);
@@ -35,6 +46,7 @@
 </script>
 
 <div class="wiki-page">
+  <Breadcrumb items={crumbs} />
   {#if kind === 'binding'}
     {#if binding}
       <h1><code>{binding.name}</code></h1>
