@@ -22,7 +22,8 @@
   import { route, wikiHref, type WikiKind } from './route.svelte';
   import { goalHits, searchWiki, type WikiHit } from './search';
   import { wikiQuery } from './query.svelte';
-  import { GOALS, goalTitle } from './goals';
+  import { GOALS, goalTitle, type PackContents } from './goals';
+  import GoalPage from './pages/GoalPage.svelte';
   import { itemIcon } from '../icons';
   import SearchResults from './SearchResults.svelte';
   import { modCounts } from './modParts';
@@ -101,6 +102,13 @@
     for (const ns of recipeMods) withContent.add(ns);
     for (const plugin of meta?.plugins ?? []) if (plugin.mod) withContent.add(plugin.mod);
     return (meta?.mods ?? []).filter((mod) => withContent.has(mod.id));
+  });
+  /** What the pack has, so goal pages only link to pages that exist. */
+  const have = $derived<PackContents>({
+    groups: groups.map((g) => g.name),
+    events: groups.flatMap((g) => g.events.map((e) => `${g.name}.${e.name}`)),
+    registries: registries.map((r) => r.name),
+    namespaces: namespaces.map((ns) => ns.name),
   });
   /** The mods for the home page: most to script first. */
   const homeMods = $derived(
@@ -209,6 +217,8 @@
     {#key route.kind + '|' + route.id}
       {#if route.kind === 'home'}
         <HomePage {meta} mods={homeMods} {results} />
+      {:else if route.kind === 'goal'}
+        <GoalPage id={route.id} {have} refLabel={(ref) => ref.id} />
       {:else if route.kind === 'mods'}
         <ModsPage {meta} {groups} {namespaces} {classIndex} {builders} />
       {:else if route.kind === 'addon'}
@@ -271,6 +281,7 @@
   .section {
     display: flex;
     align-items: center;
+    box-sizing: border-box;
     width: 100%;
     padding: 5px 12px;
     background: none;
