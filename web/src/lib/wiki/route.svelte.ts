@@ -30,6 +30,9 @@ export const route = $state<Route>(parseHash(location.hash));
 
 addEventListener('hashchange', () => Object.assign(route, parseHash(location.hash)));
 
+/** Where KubeJS itself is explained; this wiki only shows what the pack has. */
+export const OFFICIAL_WIKI = 'https://kubejs.com/wiki';
+
 /** The link to a wiki page, for href attributes. */
 export function wikiHref(kind: WikiKind, id = ''): string {
   return id ? `#/wiki/${kind}/${encodeURIComponent(id)}` : `#/wiki/${kind}`;

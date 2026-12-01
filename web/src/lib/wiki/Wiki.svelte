@@ -18,7 +18,7 @@
     type ScriptType,
   } from './data';
   import { shown, toggle, visible } from './filter.svelte';
-  import { route, wikiHref, type WikiKind } from './route.svelte';
+  import { OFFICIAL_WIKI, route, wikiHref, type WikiKind } from './route.svelte';
   import { eventHits, goalHits, searchWiki, type WikiHit } from './search';
   import { eventTitle, groupTitle, prettyId } from './names';
   import { wikiQuery } from './query.svelte';
@@ -45,7 +45,6 @@
 
   let { canEditRecipes, oneditrecipe }: Props = $props();
 
-  const OFFICIAL_WIKI = 'https://kubejs.com/wiki';
 
   let meta = $state<Meta | null>(null);
   let groups = $state<EventGroup[]>([]);
