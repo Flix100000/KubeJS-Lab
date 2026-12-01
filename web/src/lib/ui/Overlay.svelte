@@ -63,7 +63,9 @@
   .backdrop {
     position: fixed;
     inset: 0;
-    z-index: 40;
+    /* Below what a form opens on top of itself: the picker (30), the texture editor (27), the
+       change preview (45). Above the app menu (20). */
+    z-index: 25;
     display: flex;
     align-items: center;
     justify-content: center;
