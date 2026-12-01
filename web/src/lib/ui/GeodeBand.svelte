@@ -18,16 +18,25 @@
   });
 
   // Crystals hang from the amethyst layer, spaced so they never sit behind the title on the left.
+  // `spark`: how long one cycle of its falling dust takes; different lengths keep them out of step.
   const crystals = [
-    { left: 40, name: 'amethyst_cluster', delay: 0 },
-    { left: 53, name: 'large_amethyst_bud', delay: 0.8 },
-    { left: 67, name: 'amethyst_cluster', delay: 1.6 },
-    { left: 93, name: 'large_amethyst_bud', delay: 2.3 },
+    { left: 40, name: 'amethyst_cluster', delay: 0, spark: 9 },
+    { left: 53, name: 'large_amethyst_bud', delay: 0.8, spark: 13 },
+    { left: 67, name: 'amethyst_cluster', delay: 1.6, spark: 11 },
+    { left: 93, name: 'large_amethyst_bud', delay: 2.3, spark: 15 },
   ] as const;
 </script>
 
 {#if variant === 'hub'}
-  <div class="hub" class:textured={textures} style:--basalt={`url(${geodeUrl('smooth_basalt')})`} style:--calcite={`url(${geodeUrl('calcite')})`} style:--amethyst={`url(${geodeUrl('amethyst_block')})`}>
+  <div
+    class="hub"
+    class:textured={textures}
+    class:ok={progress === 'ok'}
+    class:error={progress === 'error'}
+    style:--basalt={`url(${geodeUrl('smooth_basalt')})`}
+    style:--calcite={`url(${geodeUrl('calcite')})`}
+    style:--amethyst={`url(${geodeUrl('amethyst_block')})`}
+  >
     <div class="layer basalt"></div>
     <div class="layer calcite"></div>
     <div class="layer amethyst"></div>
@@ -38,6 +47,7 @@
       {:else}
         <span class="crystal plain" style:left={`${crystal.left}%`} style:animation-delay={`${crystal.delay}s`}></span>
       {/if}
+      <span class="spark" style:left={`calc(${crystal.left}% + 15px)`} style:animation-duration={`${crystal.spark}s`} style:animation-delay={`${crystal.delay * 2}s`}></span>
     {/each}
     <div class="fade"></div>
     {#if children}<div class="content">{@render children()}</div>{/if}
@@ -111,6 +121,28 @@
     background: #b18cff;
     clip-path: polygon(50% 100%, 0 30%, 25% 0, 75% 0, 100% 30%);
     transform: none;
+  }
+
+  /* After a reload the crystals light up once in its colour, then go back to shimmering. */
+  .hub.ok .crystal {
+    animation: crystal-ok 1.2s var(--ease);
+  }
+
+  .hub.error .crystal {
+    animation: crystal-error 1.2s var(--ease);
+  }
+
+  .spark {
+    position: absolute;
+    top: 104px;
+    width: 3px;
+    height: 3px;
+    background: #e3d2ff;
+    box-shadow: 0 0 4px var(--brand);
+    opacity: 0;
+    animation: sparkle-fall 11s linear infinite;
+    pointer-events: none;
+    z-index: 1;
   }
 
   .fade {

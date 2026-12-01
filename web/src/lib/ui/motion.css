@@ -50,6 +50,49 @@
   }
 }
 
+/* An item lying on the ground: up a little and back. */
+@keyframes item-hop {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: translateY(-5px);
+  }
+  70% {
+    transform: translateY(1px);
+  }
+}
+
+/* A speck of amethyst dust: falls from a crystal and fades. Mostly idle, so sparks stay rare. */
+@keyframes sparkle-fall {
+  0%,
+  78% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(46px);
+  }
+}
+
+/* The crystals answer a reload: green when it went well, red with errors. */
+@keyframes crystal-ok {
+  30% {
+    filter: brightness(1.4) drop-shadow(0 0 8px var(--ok)) hue-rotate(-150deg);
+  }
+}
+
+@keyframes crystal-error {
+  30% {
+    filter: brightness(1.3) drop-shadow(0 0 8px var(--error)) hue-rotate(80deg);
+  }
+}
+
 @keyframes sweep {
   from {
     background-position: -40% 0;

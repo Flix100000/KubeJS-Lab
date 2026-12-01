@@ -5,11 +5,11 @@
   import { settings } from '../settings.svelte';
   import type { Meta } from '../wiki/data';
   import GeodeBand from '../ui/GeodeBand.svelte';
+  import Icon from '../ui/Icon.svelte';
   import Logo from '../ui/Logo.svelte';
-  import Pictogram from '../ui/Pictogram.svelte';
-  import MenuRow from '../ui/MenuRow.svelte';
+  import Pictogram, { type PictKind } from '../ui/Pictogram.svelte';
   import { recent, type RecentEntry } from './recent.svelte';
-  import { pageText, pageTitle, START_GROUPS, taskTitle, type StartTask } from './tasks';
+  import { PAGES, pageTitle, START_GROUPS, taskHint, taskTitle, type PageLink, type StartTask } from './tasks';
 
   export interface HubProblem {
     severity: 'error' | 'warning';
@@ -33,23 +33,36 @@
     onopenproblem: (problem: HubProblem) => void;
     /** The game does not answer: the status says so instead of the last reload's result. */
     offline?: boolean;
+    /** The last reload's outcome; the crystals flash with it. */
+    progress?: 'idle' | 'running' | 'ok' | 'error';
     /** Console, language and settings (the ⋯ menu other pages have in their top bar). */
     menu?: Snippet;
   }
 
-  let { meta, recipeCount, problems, reloading, canReload, canWrite, wikiAllowed, onstart, onsearch, onreload, onopenrecent, onopenproblem, menu, offline = false }: Props = $props();
+  let { meta, recipeCount, problems, reloading, canReload, canWrite, wikiAllowed, onstart, onsearch, onreload, onopenrecent, onopenproblem, menu, offline = false, progress = 'idle' }: Props = $props();
 
   const allTasks = START_GROUPS.flatMap((g) => g.tasks);
-  const QUICK = ['item', 'block', 'recipe', 'rule', 'ore'];
+  const QUICK = ['item', 'block', 'recipe', 'ore', 'rule'];
   const quick = QUICK.map((id) => allTasks.find((task) => task.id === id)!).filter(Boolean);
   const allowed = (task: StartTask) => task.writes === null || canWrite(task.writes);
+
+  /** The "look things up" row, in this order; each page once. */
+  const LOOK: { id: PageLink['id']; pict: PictKind }[] = [
+    { id: 'pack', pict: 'book' },
+    { id: 'recipes', pict: 'recipe' },
+    { id: 'tags', pict: 'tag' },
+    { id: 'objects', pict: 'item' },
+    { id: 'wiki', pict: 'book' },
+  ];
+  const look = LOOK.map((l) => ({ ...l, page: PAGES.find((p) => p.id === l.id)! }));
 
   const errors = $derived(problems.filter((p) => p.severity === 'error').length);
   const warnings = $derived(problems.length - errors);
   const title = $derived(settings.packName.trim() || 'KubeJS Lab');
-  const noWiki = $derived(wikiAllowed ? undefined : t('nav.noWiki'));
+  const continueList = $derived(recent.list.slice(0, 3));
 
   const fileName = (path: string) => path.split('/').pop() ?? path;
+  const hideBroken = (e: Event) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden');
 
   /** The recipe count rises to its value once, quickly (none for people who asked for less motion). */
   let shownRecipes = $state<number | null>(null);
@@ -71,16 +84,16 @@
 </script>
 
 <div class="hub">
-  <GeodeBand variant="hub">
+  <GeodeBand variant="hub" {progress}>
     <div class="pack">
       <Logo size={64} alive />
-      <div>
+      <div class="name">
         {#if settings.packName.trim()}<div class="kicker pixel">KubeJS <b>Lab</b></div>{/if}
         <h1 class="pixel">{title}</h1>
+        {#if meta}
+          <span class="versions">{t('hub.versionLine', { mc: meta.minecraft, mods: String(meta.mods.length), kubejs: meta.kubejs })}</span>
+        {/if}
       </div>
-      {#if meta}
-        <span class="versions">{t('hub.versionLine', { mc: meta.minecraft, mods: String(meta.mods.length), kubejs: meta.kubejs })}</span>
-      {/if}
       <div class="status">
         {#if offline}
           <span class="chip error">{t('conn.offline.title')}</span>
@@ -95,71 +108,18 @@
     </div>
   </GeodeBand>
 
-  <div class="columns">
-    <div class="left">
-      <button type="button" class="ask" onclick={onsearch}>
-        <img class="px" src={itemIcon('minecraft:spyglass')} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />
-        <b>{t('start.title')}</b>
-        <span class="hint">{t('nav.searchHint')}</span>
-        <kbd>Ctrl K</kbd>
-      </button>
+  <div class="column">
+    <button type="button" class="ask" onclick={onsearch}>
+      <img class="px" src={itemIcon('minecraft:spyglass')} alt="" onerror={hideBroken} />
+      <b>{t('start.title')}</b>
+      <span class="hint">{t('nav.searchHint')}</span>
+      <kbd>Ctrl K</kbd>
+    </button>
 
-      <MenuRow featured icon="minecraft:emerald" title={pageTitle('build')} text={pageText('build')} href="#/build" index={0} />
-      <div class="quick">
-        {#each quick as task, i (task.id)}
-          <button type="button" class="pick" disabled={!allowed(task)} title={allowed(task) ? '' : t('start.noPermission')} style:--i={i} onclick={() => onstart(task.id)}>
-            <img class="px" src={itemIcon(task.icon)} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />
-            {taskTitle(task.id)}
-          </button>
-        {/each}
-        <a class="pick more" href="#/build">{t('hub.quickAll')}</a>
-      </div>
-
-      <div class="group-label">{t('hub.groupLookUp')}</div>
-      <div class="rows">
-        <MenuRow icon="minecraft:writable_book" pict="book" title={pageTitle('pack')} text={pageText('pack')} href="#/pack" index={1} />
-        <MenuRow
-          icon="minecraft:knowledge_book"
-          pict="recipe"
-          title={pageTitle('recipes')}
-          text={pageText('recipes')}
-          count={shownRecipes === null ? undefined : shownRecipes.toLocaleString()}
-          href="#/recipes"
-          disabled={!wikiAllowed}
-          reason={noWiki}
-          index={2}
-        />
-        <MenuRow icon="minecraft:name_tag" pict="tag" title={pageTitle('tags')} text={pageText('tags')} href="#/tags" disabled={!wikiAllowed} reason={noWiki} index={3} />
-        <MenuRow icon="minecraft:book" title={pageTitle('objects')} text={pageText('objects')} href="#/objects" disabled={!wikiAllowed} reason={noWiki} index={4} />
-        <MenuRow icon="minecraft:bookshelf" pict="book" title={pageTitle('wiki')} text={pageText('wiki')} href="#/wiki" disabled={!wikiAllowed} reason={noWiki} index={5} />
-      </div>
-
-      <div class="group-label">{t('hub.groupPros')}</div>
-      <div class="rows">
-        <MenuRow icon="minecraft:command_block" pict="code" title={pageTitle('editor')} text={pageText('editor')} href="#/" index={6} />
-      </div>
-    </div>
-
-    <div class="right">
-      {#if recent.list.length > 0}
-        <div class="group-label">{t('hub.continue')}</div>
+    {#if problems.length > 0 && !offline}
+      <section class="problems">
+        <div class="group-label">{t('hub.notes')}</div>
         <div class="card">
-          {#each recent.list as entry (`${entry.kind}:${entry.path}:${entry.task ?? ''}`)}
-            {@const task = entry.task ? allTasks.find((x) => x.id === entry.task?.split(":")[0]) : undefined}
-            <button type="button" class="line" onclick={() => onopenrecent(entry)}>
-              {#if task}<img class="px" src={itemIcon(task.icon)} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />{:else}<span class="file-icon"><Pictogram kind="code" size={20} /></span>{/if}
-              <span class="what">{task ? `${taskTitle(task.id)} · ${fileName(entry.path)}` : entry.path}</span>
-              <em>{entry.kind === 'form' ? t('hub.continue.form') : t('hub.continue.file')}</em>
-            </button>
-          {/each}
-        </div>
-      {/if}
-
-      <div class="group-label">{t('hub.notes')}</div>
-      <div class="card">
-        {#if problems.length === 0}
-          <div class="line static"><span class="dot ok"></span>{t('hub.notesOk')}</div>
-        {:else}
           {#each problems.slice(0, 3) as problem, i (i)}
             <button type="button" class="line" onclick={() => onopenproblem(problem)}>
               <span class="dot" class:error={problem.severity === 'error'} class:warn={problem.severity === 'warning'}></span>
@@ -170,19 +130,71 @@
               <em>{t('hub.notesOpen')}</em>
             </button>
           {/each}
-          {#if problems.length > 3}<div class="line static more-line">{t('hub.notesMore', { count: String(problems.length - 3) })}</div>{/if}
-        {/if}
-      </div>
+          {#if problems.length > 3}<div class="line static">{t('hub.notesMore', { count: String(problems.length - 3) })}</div>{/if}
+        </div>
+      </section>
+    {/if}
 
-      <div class="group-label">{t('hub.newHere')}</div>
-      <div class="card">
-        <a class="line" href="#/wiki/basics" class:off={!wikiAllowed}>
-          <img class="px" src={itemIcon('minecraft:book')} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />
-          <span class="what">{t('hub.basics')}</span>
-          <em>{t('hub.basicsTime')}</em>
+    <section>
+      <div class="group-label">{t('hub.groupBuild')}</div>
+      <div class="build">
+        {#each quick as task, i (task.id)}
+          <button type="button" class="tile main" disabled={!allowed(task)} title={allowed(task) ? undefined : t('start.noPermission')} style:--i={i} onclick={() => onstart(task.id)}>
+            <span class="icon"><Icon srcs={[itemIcon(task.icon)]} kind="item" size={32} /></span>
+            <span class="words">
+              <span class="title">{taskTitle(task.id)}</span>
+              <span class="text">{taskHint(task.id)}</span>
+            </span>
+          </button>
+        {/each}
+        <a class="tile main all" href="#/build" style:--i={quick.length}>
+          <span class="title">{t('hub.allTasks')}</span>
+          <span class="arrow" aria-hidden="true">→</span>
         </a>
       </div>
-    </div>
+    </section>
+
+    <section>
+      <div class="group-label">{t('hub.groupLookUp')}</div>
+      <div class="look">
+        {#each look as entry, i (entry.id)}
+          {@const off = entry.page.wiki && !wikiAllowed}
+          {#if off}
+            <span class="tile off" title={t('nav.noWiki')} style:--i={quick.length + 1 + i}>
+              <span class="icon small"><Icon srcs={[itemIcon(entry.page.icon)]} kind={entry.pict} size={24} /></span>
+              <span class="title">{pageTitle(entry.id)}</span>
+            </span>
+          {:else}
+            <a class="tile" href={entry.page.hash} style:--i={quick.length + 1 + i}>
+              <span class="icon small"><Icon srcs={[itemIcon(entry.page.icon)]} kind={entry.pict} size={24} /></span>
+              <span class="title">{pageTitle(entry.id)}</span>
+              {#if entry.id === 'recipes' && shownRecipes !== null}<span class="count">{shownRecipes.toLocaleString()}</span>{/if}
+            </a>
+          {/if}
+        {/each}
+      </div>
+    </section>
+
+    <footer>
+      <div class="continue">
+        {#if continueList.length > 0}
+          <span class="group-label inline">{t('hub.continue')}</span>
+          {#each continueList as entry (`${entry.kind}:${entry.path}:${entry.task ?? ''}`)}
+            {@const task = entry.task ? allTasks.find((x) => x.id === entry.task?.split(':')[0]) : undefined}
+            <button type="button" class="recent" onclick={() => onopenrecent(entry)} title={entry.path}>
+              {#if task}<img class="px" src={itemIcon(task.icon)} alt="" onerror={hideBroken} />{:else}<span class="file-icon"><Pictogram kind="code" size={18} /></span>{/if}
+              <span>{task ? `${taskTitle(task.id)} · ${fileName(entry.path)}` : fileName(entry.path)}</span>
+            </button>
+          {/each}
+        {/if}
+      </div>
+      <a class="side-link" href="#/">
+        <img class="px" src={itemIcon('minecraft:command_block')} alt="" onerror={hideBroken} />
+        {pageTitle('editor')} <span aria-hidden="true">→</span>
+      </a>
+    </footer>
+
+    <a class="basics" href="#/wiki/basics" class:off={!wikiAllowed}>{t('hub.newHere')} {t('hub.basics')} · {t('hub.basicsTime')}</a>
   </div>
 </div>
 
@@ -197,6 +209,12 @@
     align-items: flex-end;
     gap: 16px;
     flex-wrap: wrap;
+    max-width: 820px;
+    margin: 0 auto;
+  }
+
+  .name {
+    min-width: 0;
   }
 
   .kicker {
@@ -219,9 +237,10 @@
   }
 
   .versions {
+    display: block;
+    margin-top: 6px;
     color: var(--text-muted);
     font-size: 14px;
-    padding-bottom: 4px;
   }
 
   .status {
@@ -237,13 +256,18 @@
     padding: 5px 10px;
   }
 
-  .columns {
-    display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-    gap: 40px;
-    max-width: 1320px;
+  /* One calm column: search, build, look things up, then where you left off. */
+  .column {
+    max-width: 820px;
     margin: 0 auto;
-    padding: 18px 28px 40px;
+    padding: 22px 28px 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  .group-label {
+    margin: 0 0 8px;
   }
 
   .ask {
@@ -251,8 +275,7 @@
     align-items: center;
     gap: 12px;
     width: 100%;
-    margin-bottom: 18px;
-    padding: 12px 14px;
+    padding: 13px 16px;
     background: var(--bg-sunken);
     border: 2px solid var(--line-strong);
     color: var(--text-faint);
@@ -260,6 +283,7 @@
     text-align: left;
     box-shadow: none;
     border-radius: var(--radius);
+    animation: rise-in var(--dur-slow) var(--ease) both;
   }
 
   .ask:hover:not(:disabled) {
@@ -288,61 +312,149 @@
     margin-left: auto;
   }
 
-  .quick {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin: 6px 0 4px;
+  .build {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
   }
 
-  .pick {
+  .look {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .tile {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 5px 10px 5px 6px;
+    gap: 12px;
+    min-width: 0;
+    padding: 12px 14px;
     background: var(--surface);
     color: var(--text);
-    font-size: 14px;
-    font-weight: 500;
+    font: inherit;
+    font-weight: 400;
+    text-align: left;
     text-decoration: none;
     border-radius: 0;
     box-shadow: none;
+    overflow: hidden;
     animation: rise-in var(--dur-slow) var(--ease) both;
-    animation-delay: calc(60ms + var(--i, 5) * 30ms);
+    animation-delay: calc(60ms + var(--i, 0) * 35ms);
+    transition: background var(--dur-fast) var(--ease);
   }
 
-  .pick:hover:not(:disabled) {
+  /* The purple bar of the menu rows, along the bottom edge of a tile. */
+  .tile::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: var(--brand);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform var(--dur) var(--ease);
+  }
+
+  .tile:hover:not(:disabled):not(.off)::after {
+    transform: none;
+  }
+
+  .tile:hover:not(:disabled):not(.off) {
+    background: var(--surface-2);
+  }
+
+  .tile:active:not(:disabled) {
+    transform: none;
+    box-shadow: none;
+  }
+
+  .tile.main {
     background: var(--brand-tint);
   }
 
-  .pick img {
-    width: 18px;
-    height: 18px;
+  .tile.main:hover:not(:disabled) {
+    background: var(--brand-tint-2);
   }
 
-  .pick.more {
-    color: var(--text-muted);
+  .tile:disabled,
+  .tile.off {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 
-  .group-label {
-    margin: 20px 0 6px;
+  .look .tile {
+    padding: 10px 12px;
+    gap: 10px;
   }
 
-  .right > .group-label:first-child {
-    margin-top: 0;
+  .icon {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
   }
 
-  .rows {
+  .icon.small {
+    width: 24px;
+    height: 24px;
+  }
+
+  /* A little hop, like an item lying on the ground. */
+  .tile:hover:not(:disabled):not(.off) .icon {
+    animation: item-hop 420ms var(--ease);
+  }
+
+  .words {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    min-width: 0;
+  }
+
+  .title {
+    font-weight: 600;
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .text {
+    color: var(--text-muted);
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tile.all {
+    justify-content: space-between;
+  }
+
+  .tile.all .title {
+    color: var(--brand);
+  }
+
+  .arrow {
+    color: var(--brand);
+    transition: transform var(--dur) var(--ease);
+  }
+
+  .tile.all:hover .arrow {
+    transform: translateX(4px);
+  }
+
+  .count {
+    margin-left: auto;
+    font: 12.5px var(--font-mono);
+    color: var(--text-faint);
   }
 
   .card {
     background: var(--surface);
     padding: 2px 14px;
-    animation: rise-in var(--dur-slow) var(--ease) both;
-    animation-delay: 120ms;
   }
 
   .line {
@@ -356,7 +468,6 @@
     font-size: 14px;
     font-weight: 400;
     text-align: left;
-    text-decoration: none;
     border-radius: 0;
     box-shadow: none;
     border-bottom: 1px solid var(--line);
@@ -366,31 +477,14 @@
     border-bottom: none;
   }
 
-  button.line:hover:not(:disabled),
-  a.line:hover {
+  button.line:hover:not(:disabled) {
     background: none;
     color: var(--brand);
   }
 
   .line.static {
     color: var(--text-muted);
-  }
-
-  .line.off {
-    pointer-events: none;
-    opacity: 0.45;
-  }
-
-  .line img,
-  .file-icon {
-    width: 20px;
-    height: 20px;
-    flex-shrink: 0;
-  }
-
-  .file-icon {
-    display: grid;
-    place-items: center;
+    font-size: 13px;
   }
 
   .what {
@@ -418,10 +512,6 @@
     background: var(--text-faint);
   }
 
-  .dot.ok {
-    background: var(--ok);
-  }
-
   .dot.warn {
     background: var(--warn);
   }
@@ -430,18 +520,113 @@
     background: var(--error);
   }
 
-  .more-line {
+  footer {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+
+  .continue {
+    display: flex;
+    align-items: center;
+    gap: 6px 14px;
+    flex-wrap: wrap;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .group-label.inline {
+    margin: 0;
+  }
+
+  .recent,
+  .side-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 2px 0;
+    background: none;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 400;
+    text-decoration: none;
+    border-radius: 0;
+    box-shadow: none;
+    max-width: 260px;
+  }
+
+  .recent span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .recent:hover:not(:disabled),
+  .side-link:hover {
+    background: none;
+    color: var(--brand);
+  }
+
+  .recent img,
+  .side-link img,
+  .file-icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+
+  .file-icon {
+    display: grid;
+    place-items: center;
+  }
+
+  .side-link {
+    margin-left: auto;
+    color: var(--text-muted);
+  }
+
+  .basics {
+    align-self: center;
+    color: var(--text-faint);
     font-size: 13px;
+    text-decoration: none;
+    margin-top: -6px;
+  }
+
+  .basics:hover {
+    color: var(--brand);
+  }
+
+  .basics.off {
+    pointer-events: none;
+    opacity: 0.45;
   }
 
   @media (max-width: 900px) {
-    .columns {
-      grid-template-columns: 1fr;
-      padding: 16px;
+    .look {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
     .status {
       margin-left: 0;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .column {
+      padding: 16px;
+    }
+
+    .build,
+    .look {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ask .hint {
+      display: none;
     }
   }
 </style>

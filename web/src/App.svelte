@@ -2649,6 +2649,7 @@
         onreload={reloadScripts}
         onopenrecent={openRecent}
         offline={connection !== 'ok'}
+        progress={reloadProgress}
         onopenproblem={(problem) => {
           openEditor();
           void jumpTo(problem);
