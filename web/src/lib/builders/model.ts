@@ -88,7 +88,8 @@ function paramWidget(type: string, method: string, enums: Set<string>): Widget |
   if (NUMBER.test(type) || type.endsWith('.TickDuration')) return { kind: 'number', integer: true };
   if (DECIMAL.test(type)) return { kind: 'number', integer: false };
   if (type === 'boolean' || type === 'java.lang.Boolean') return { kind: 'bool' };
-  if (type === 'java.lang.String' || type.endsWith('.Component')) return { kind: 'text' };
+  // A colour is written as text like '#33cc66', which KubeJS reads (a name or a number works too).
+  if (type === 'java.lang.String' || type.endsWith('.Component') || type.endsWith('.KubeColor')) return { kind: 'text' };
   if (type.endsWith('.ResourceLocation')) return /item/i.test(method) ? { kind: 'ingredient', pick: 'item' } : { kind: 'text' };
   if (type.endsWith('.ResourceLocation[]')) return { kind: 'list', of: { kind: 'text' } };
   if (type === 'net.minecraft.world.item.ItemStack') return { kind: 'item' };
@@ -149,7 +150,7 @@ export const infoOf = (overloads: MethodEntry[]) => overloads.find((m) => m.info
 export const COMMON: Record<string, string[]> = {
   'minecraft:item': ['tier', 'material', 'displayName', 'maxStackSize', 'unstackable', 'maxDamage', 'rarity', 'fireResistant', 'burnTime', 'food', 'tag', 'containerItem'],
   'minecraft:armor_material': ['defense', 'toughness', 'knockbackResistance', 'enchantmentValue', 'repairIngredient', 'equipSound'],
-  'minecraft:fluid': ['displayName', 'type', 'bucketColor', 'thinTexture', 'thickTexture', 'noBucket', 'noBlock'],
+  'minecraft:fluid': ['displayName', 'tint', 'stillTexture', 'flowingTexture', 'type', 'tag', 'noBucket', 'noBlock'],
   'minecraft:block': [
     'displayName',
     'hardness',

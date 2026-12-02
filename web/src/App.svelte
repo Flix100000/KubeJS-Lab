@@ -89,6 +89,8 @@
   import PaintingForm, { type PaintingFormRequest } from './lib/data/PaintingForm.svelte';
   import SoundForm, { type SoundFormRequest } from './lib/data/SoundForm.svelte';
   import TrimForm, { type TrimFormRequest } from './lib/data/TrimForm.svelte';
+  import ConfigForm, { type ConfigFormRequest } from './lib/data/ConfigForm.svelte';
+  import { configPath } from './lib/data/kubejsconfig';
   import LootModForm, { type LootModFormRequest } from './lib/data/LootModForm.svelte';
   import { extraTablePath, lootModIdOf, modifierPath, readLootMod } from './lib/data/lootmod';
   import { readTrim, trimIdOf, trimPath } from './lib/data/trim';
@@ -655,7 +657,7 @@
     [
       recipeForm, smallFormRequest, ruleFormRequest, spawnFormRequest, dropsFormRequest, creativeForm, viewerForm, callForm,
       builderForm, modifyForm, tierFormRequest, keyBindForm, debugLinesForm, oreForm, advancementForm, enchantmentForm,
-      damageTypeForm, biomeForm, paintingForm, soundForm, trimForm, lootModForm, lootForm,
+      damageTypeForm, biomeForm, paintingForm, soundForm, trimForm, lootModForm, lootForm, configForm,
     ].filter((f) => f !== null);
   const anyFormOpen = $derived(openForms().length > 0);
   const pageTaskIcon = $derived(formMode.task ? START_GROUPS.flatMap((g) => g.tasks).find((x) => x.id === formMode.task!.split(':')[0])?.icon : undefined);
@@ -977,7 +979,7 @@
       ? null
       : lootIdOf(current) !== null
         ? 'loot'
-        : current.startsWith('data/') && current.endsWith('.json')
+        : (current.startsWith('data/') && current.endsWith('.json')) || current === configPath('common') || current === configPath('client')
           ? 'data'
         : !current.endsWith('.js')
           ? null
@@ -1315,6 +1317,7 @@
   let paintingForm = $state<PaintingFormRequest | null>(null);
   let soundForm = $state<SoundFormRequest | null>(null);
   let trimForm = $state<TrimFormRequest | null>(null);
+  let configForm = $state<ConfigFormRequest | null>(null);
   let lootModForm = $state<LootModFormRequest | null>(null);
 
   /** A file's text (the open, maybe unsaved one first), or null if there is none. */
@@ -1338,6 +1341,7 @@
   async function dataFormForFile() {
     const path = current ?? '';
     try {
+      if (path === configPath('common') || path === configPath('client')) return await openConfigForm();
       // A biome modifier that adds or removes spawns or removes features is a biome change; one
       // that adds features belongs to an ore.
       const biome = biomeChangeIdOf(path);
@@ -1442,6 +1446,12 @@
   async function openBiomeForm(id: string | null) {
     const before = id ? await readJson(biomeChangePath(id)) : null;
     biomeForm = { change: id ? readBiomeChange(id, before) : null, before, save: writeFilesTogether, close: () => (biomeForm = null) };
+  }
+
+  /** KubeJS' own settings: both config files in one form. */
+  async function openConfigForm() {
+    const [common, client] = await Promise.all([readJson(configPath('common')), readJson(configPath('client'))]);
+    configForm = { common, client, save: writeFilesTogether, close: () => (configForm = null) };
   }
 
   async function openDamageTypeForm(id: string | null) {
@@ -1693,6 +1703,8 @@
           return await openLootModForm(null);
         case 'lootTable':
           return await changeLootTable();
+        case 'kubejsConfig':
+          return await openConfigForm();
       }
     } catch (error) {
       showError(error);
@@ -2998,6 +3010,10 @@
 {#if enchantmentForm}
   <EnchantmentForm request={enchantmentForm} pick={pickFor} />
 {/if}
+{#if configForm}
+  <ConfigForm request={configForm} pick={pickFor} />
+{/if}
+
 {#if damageTypeForm}
   <DamageTypeForm request={damageTypeForm} />
 {/if}
