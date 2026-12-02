@@ -469,8 +469,16 @@ public final class EditorApi {
                 if (!caller.access().reload()) {
                     deny(caller, EditorPermissions.RELOAD.getNodeName(), "reload");
                 }
-                log(caller, "reload", "");
+                // "server-scripts": only run the server scripts again, like /kubejs reload server-scripts.
+                // Quicker, but recipes, tags and other data are not read again.
+                boolean scriptsOnly = "server-scripts".equals(request.optionalQuery("scope"));
+                log(caller, scriptsOnly ? "reload scripts" : "reload", "");
                 long started = System.currentTimeMillis();
+                if (scriptsOnly) {
+                    reloadServerScripts();
+                    lastReload = started;
+                    return json(problems());
+                }
                 reloadAndWait();
                 lastReload = started;
                 // The reload event clears these too; done here as well so the answer never races it.
@@ -644,6 +652,23 @@ public final class EditorApi {
      * Does what {@code /reload} does (pick up new data packs, reload all data and server scripts)
      * and waits until it is done, so the reply can carry the problems KubeJS found.
      */
+    /** Runs the server scripts again on the server thread and waits for them. */
+    private void reloadServerScripts() throws IOException {
+        CompletableFuture<Void> done = CompletableFuture.runAsync(
+                () -> ((dev.latvian.mods.kubejs.core.ReloadableServerResourcesKJS) server.getServerResources().managers())
+                        .kjs$getServerScriptManager().reload(), server);
+        try {
+            done.get(RELOAD_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (TimeoutException e) {
+            throw new HttpError(504, "The scripts are taking long to load. Look at the problems again in a moment.");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException(e);
+        } catch (ExecutionException e) {
+            throw new IOException("Reloading the scripts failed: " + e.getCause().getMessage(), e.getCause());
+        }
+    }
+
     private void reloadAndWait() throws IOException {
         CompletableFuture<Void> done = CompletableFuture.supplyAsync(() -> {
             PackRepository packs = server.getPackRepository();

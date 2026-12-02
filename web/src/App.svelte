@@ -123,6 +123,7 @@
   import ProblemsPanel, { type PanelProblem } from './lib/ProblemsPanel.svelte';
   import TrashDialog from './lib/TrashDialog.svelte';
   import ScriptOptions from './lib/ScriptOptions.svelte';
+  import { canReloadScriptsOnly } from './lib/reloadScope';
   import { minimalEdit } from './lib/scriptHeaders';
   import { formatTime, locale, t, toggleLang } from './lib/i18n.svelte';
   import { geodeTheme, languageFor, monaco } from './lib/monaco';
@@ -2480,24 +2481,27 @@
     }
   }
 
-  async function reloadScripts() {
+  async function reloadScripts(scope?: 'server-scripts') {
     if (reloading) return;
     reloading = true;
     reloadProgress = 'running';
     status = { error: false, text: t('status.reloading') };
     let failed = true;
     try {
-      problems = await reload();
+      problems = await reload(scope);
       failed = false;
       // Recipes, tags and data may have changed: the browser and the pickers fetch them again.
-      forgetReloadable();
-      forgetChecks();
+      // A scripts-only reload reads none of that again.
+      if (!scope) {
+        forgetReloadable();
+        forgetChecks();
+      }
       stale.clear();
       showProblemMarkers();
       const warnings = problems.length - errorCount;
       status = {
         error: errorCount > 0,
-        text: t('status.reloaded', { errors: String(errorCount), warnings: String(warnings) }),
+        text: t(scope ? 'status.reloadedScripts' : 'status.reloaded', { errors: String(errorCount), warnings: String(warnings) }),
       };
       if (problems.length > 0) problemsOpen = true;
     } catch (error) {
@@ -2549,10 +2553,17 @@
     path !== null && /^(server_scripts|data)\//i.test(path) && me?.reload === true;
 
   /** The check loop in one step: save, reload, see what KubeJS says. */
-  async function saveAndReload() {
+  /** `full` forces the whole reload where the quick one would do. */
+  async function saveAndReload(full = false) {
     if (!reloadable(current)) return;
     if (dirty.has(current!) && !(await save())) return;
-    await reloadScripts();
+    await reloadScripts(!full && quickReload(current) ? 'server-scripts' : undefined);
+  }
+
+  /** Only the scripts need to run again (the file does nothing but listen to live events). */
+  function quickReload(path: string | null): boolean {
+    const text = path ? openFiles.get(path)?.model.getValue() : undefined;
+    return path !== null && text !== undefined && canReloadScriptsOnly(path, text);
   }
 
   // "+ add" in any form puts the cursor into the new row.
@@ -2658,7 +2669,10 @@
           </span>
           <button class="secondary" onclick={save} disabled={!current || busy || readOnly || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
           {#if reloadable(current)}
-            <button onclick={saveAndReload} disabled={reloading || busy} title={settings.keySaveReload}>{t('action.saveReload')}</button>
+            {#if quickReload(current)}
+              <button class="quiet" onclick={() => saveAndReload(true)} disabled={reloading || busy}>{t('action.fullReload')}</button>
+            {/if}
+            <button onclick={() => saveAndReload()} disabled={reloading || busy} title={quickReload(current) ? t('action.saveReloadScripts.title', { key: settings.keySaveReload }) : settings.keySaveReload}>{quickReload(current) ? t('action.saveReloadScripts') : t('action.saveReload')}</button>
           {/if}
         {/if}
         {#if away || !reloadable(current)}

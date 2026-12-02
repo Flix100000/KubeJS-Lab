@@ -302,7 +302,10 @@ export async function writeAsset(path: string, png: Blob): Promise<void> {
 
 export { textureUrl, itemIcon, blockIcon, entityIcon, spawnEggIcon } from './icons';
 
-/** Reloads data and server scripts like /reload, waits for it, and returns what KubeJS found. */
+/**
+ * Reloads data and server scripts like /reload (or with `server-scripts` only the scripts, quicker),
+ * waits for it, and returns what KubeJS found.
+ */
 export async function reload(): Promise<ScriptProblem[]> {
   const response = await call('POST', '/api/reload');
   return (await response.json()).problems;
