@@ -80,3 +80,44 @@ export function headerIssues(text: string, mods: ReadonlySet<string> | null): He
   }
   return out;
 }
+
+/** The values of every header with this name, in file order (`requires` may appear several times). */
+export function headerValues(text: string, name: string): string[] {
+  return readHeaders(text).filter((h) => h.name === name).map((h) => h.value);
+}
+
+/**
+ * The text with the headers called `name` replaced by one line per value, at the place of the
+ * first old one, or at the top of the file when there was none. No values removes them. Everything
+ * else, including the line ends, stays as it was.
+ */
+export function withHeader(text: string, name: string, values: string[]): string {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const lines = text.split(/\r?\n/);
+  const wanted = values.map((v) => `// ${name}: ${v}`);
+  const isOurs = (line: string) => {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('//')) return false;
+    return trimmed.slice(2).trim().match(PROPERTY)?.[1] === name;
+  };
+  const first = lines.findIndex(isOurs);
+  const kept = lines.filter((line) => !isOurs(line));
+  const at = first < 0 ? 0 : first;
+  // Lines before the first old header all stay, so its place is the same number of lines in.
+  kept.splice(at, 0, ...wanted);
+  return kept.join(eol);
+}
+
+/** The smallest single replacement that turns `before` into `after`; null if they are equal. */
+export function minimalEdit(before: string, after: string): { start: number; end: number; text: string } | null {
+  if (before === after) return null;
+  let start = 0;
+  while (start < before.length && start < after.length && before[start] === after[start]) start++;
+  let endBefore = before.length;
+  let endAfter = after.length;
+  while (endBefore > start && endAfter > start && before[endBefore - 1] === after[endAfter - 1]) {
+    endBefore--;
+    endAfter--;
+  }
+  return { start, end: endBefore, text: after.slice(start, endAfter) };
+}

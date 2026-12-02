@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { headerIssues, readHeaders } from './scriptHeaders';
+import { headerIssues, minimalEdit, readHeaders, withHeader } from './scriptHeaders';
 
 const mods = new Set(['minecraft', 'create']);
 
@@ -56,5 +56,49 @@ describe('headerIssues', () => {
 
   it('leaves ordinary comments alone', () => {
     expect(headerIssues('// note: this removes iron\n// TODO fix later\n// see https://example.com\n', mods)).toEqual([]);
+  });
+});
+
+describe('withHeader', () => {
+  it('adds a header at the top', () => {
+    expect(withHeader('let a = 1;\n', 'priority', ['10'])).toBe('// priority: 10\nlet a = 1;\n');
+  });
+
+  it('replaces the value in place and keeps the rest', () => {
+    const before = '// note\n// priority: 1\nlet a = 1;\n';
+    expect(withHeader(before, 'priority', ['5'])).toBe('// note\n// priority: 5\nlet a = 1;\n');
+  });
+
+  it('removes a header with no values, and its duplicates', () => {
+    expect(withHeader('// ignored: true\ncode();\n// ignored: true\n', 'ignored', [])).toBe('code();\n');
+  });
+
+  it('writes one line per required mod', () => {
+    expect(withHeader('// requires: a\ncode();\n', 'requires', ['create', 'mekanism'])).toBe('// requires: create\n// requires: mekanism\ncode();\n');
+  });
+
+  it('keeps Windows line ends', () => {
+    expect(withHeader('let a;\r\nlet b;\r\n', 'priority', ['2'])).toBe('// priority: 2\r\nlet a;\r\nlet b;\r\n');
+  });
+
+  it('does not touch other headers or comments with the same words', () => {
+    const before = '// requires: create\n// priority is high here\nlet a;\n';
+    expect(withHeader(before, 'priority', ['3'])).toBe('// priority: 3\n// requires: create\n// priority is high here\nlet a;\n');
+  });
+});
+
+describe('minimalEdit', () => {
+  it('finds the changed middle', () => {
+    const edit = minimalEdit('aaa\nbbb\nccc', 'aaa\nBBB\nccc');
+    expect(edit).toEqual({ start: 4, end: 7, text: 'BBB' });
+  });
+
+  it('is null for equal texts', () => {
+    expect(minimalEdit('x', 'x')).toBeNull();
+  });
+
+  it('handles an insertion at the top', () => {
+    const edit = minimalEdit('code\n', '// priority: 1\ncode\n')!;
+    expect('code\n'.slice(0, edit.start) + edit.text + 'code\n'.slice(edit.end)).toBe('// priority: 1\ncode\n');
   });
 });

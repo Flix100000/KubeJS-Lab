@@ -122,6 +122,8 @@
   import Picker, { pickKindFor, type Pick, type PickKind } from './lib/Picker.svelte';
   import ProblemsPanel, { type PanelProblem } from './lib/ProblemsPanel.svelte';
   import TrashDialog from './lib/TrashDialog.svelte';
+  import ScriptOptions from './lib/ScriptOptions.svelte';
+  import { minimalEdit } from './lib/scriptHeaders';
   import { formatTime, locale, t, toggleLang } from './lib/i18n.svelte';
   import { geodeTheme, languageFor, monaco } from './lib/monaco';
   import { canCreateIn, canWrite, type Me } from './lib/permissions';
@@ -563,6 +565,23 @@
   });
 
   let trashOpen = $state(false);
+  let scriptOptionsOpen = $state(false);
+
+  /** A script file in one of the three script folders: the ones with header comments. */
+  function hasScriptOptions(path: string | null): boolean {
+    return path !== null && path.endsWith('.js') && scriptTypeOf(path) !== null;
+  }
+
+  /** Puts the new header lines into the open file as one edit (Ctrl+Z undoes it); saving is up to the player. */
+  function applyScriptOptions(text: string) {
+    const file = current ? openFiles.get(current) : undefined;
+    if (!file) return;
+    const edit = minimalEdit(file.model.getValue(), text);
+    if (!edit) return;
+    const from = file.model.getPositionAt(edit.start);
+    const to = file.model.getPositionAt(edit.end);
+    file.model.pushEditOperations([], [{ range: new monaco.Range(from.lineNumber, from.column, to.lineNumber, to.column), text: edit.text }], () => null);
+  }
   let me = $state<Me | null>(null);
   const wikiAllowed = $derived(me !== null && (me.wiki || me.read));
   const inWiki = $derived(route.mode === 'wiki' && wikiAllowed);
@@ -2634,6 +2653,7 @@
           </button>
           <button class="quiet" onclick={formAtCursor} disabled={formKind === null || showBlocks} title={t('action.form.title')}>{t('action.form')}</button>
           <button class="quiet" onclick={openPicker} disabled={!current || readOnly} title="Ctrl+Alt+I">{t('action.insertId')}</button>
+          <button class="quiet" onclick={() => (scriptOptionsOpen = true)} disabled={!hasScriptOptions(current) || readOnly || showBlocks} title={t('action.scriptOptions.title')}>{t('action.scriptOptions')}</button>
           <button class="quiet" class:active={historyOpen} onclick={() => (historyOpen = !historyOpen)} disabled={!current}>{t('action.history')}</button>
           </span>
           <button class="secondary" onclick={save} disabled={!current || busy || readOnly || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
@@ -2662,6 +2682,7 @@
               <button class="quiet" class:active={showBlocks} onclick={() => (toggleBlocks(), close())} disabled={!canShowBlocks(current) || readOnly}>{showBlocks ? t('action.code') : t('action.blocks')}</button>
               <button class="quiet" onclick={() => (close(), formAtCursor())} disabled={formKind === null || showBlocks}>{t('action.form')}</button>
               <button class="quiet" onclick={() => (close(), openPicker())} disabled={!current || readOnly}>{t('action.insertId')}</button>
+              <button class="quiet" onclick={() => ((scriptOptionsOpen = true), close())} disabled={!hasScriptOptions(current) || readOnly || showBlocks}>{t('action.scriptOptions')}</button>
               <button class="quiet" class:active={historyOpen} onclick={() => ((historyOpen = !historyOpen), close())} disabled={!current}>{t('action.history')}</button>
             {/if}
           {/snippet}
@@ -3021,6 +3042,10 @@
     onopenfile={(path) => void openRecent({ kind: 'file', path, at: Date.now() })}
   />
 {/if}
+{#if scriptOptionsOpen && current && openFiles.get(current)}
+  <ScriptOptions path={current} text={openFiles.get(current)!.model.getValue()} onapply={applyScriptOptions} onclose={() => (scriptOptionsOpen = false)} />
+{/if}
+
 {#if trashOpen}
   <TrashDialog onrestore={restoreTrashEntry} onclose={() => (trashOpen = false)} onerror={showError} />
 {/if}
