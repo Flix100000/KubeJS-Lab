@@ -5,16 +5,32 @@
 
 import { loadDataIds, loadEvents, loadMeta, loadRecipeIds, loadRecipes, loadRegistry, type ScriptType } from './wiki/data';
 import { t } from './i18n.svelte';
+import { classFilterDenied } from './api';
+import { headerIssues } from './scriptHeaders';
+import { oldSyntaxIssues } from './oldSyntax';
+
+/** A change that makes a finding go away: replaces the text from `start` to `end`. */
+export interface Fix {
+  title: string;
+  /** The text between `start` and `end` when the finding was made; a fix only applies to that. */
+  expected: string;
+  start: number;
+  end: number;
+  text: string;
+}
 
 export interface Finding {
   start: number;
   end: number;
   message: string;
+  fix?: Fix;
 }
 
 interface Known {
   /** `ServerEvents.recipes` → where it fires. */
   events: Map<string, ScriptType[]>;
+  /** `ServerEvents` → the names of its events. */
+  groups: Map<string, string[]>;
   ids: Set<string>;
   tags: Set<string>;
   /** Ids of items, blocks, fluids, entities: the ones a typo is compared with. */
@@ -34,7 +50,11 @@ function loadKnown(): Promise<Known> {
   known ??= (async () => {
     const [groups, meta, recipes, recipeIds, dataIds] = await Promise.all([loadEvents(), loadMeta(), loadRecipes(), loadRecipeIds(), loadDataIds()]);
     const events = new Map<string, ScriptType[]>();
-    for (const g of groups) for (const e of g.events) events.set(`${g.name}.${e.name}`, e.scriptTypes);
+    const groupNames = new Map<string, string[]>();
+    for (const g of groups) {
+      groupNames.set(g.name, g.events.map((e) => e.name));
+      for (const e of g.events) events.set(`${g.name}.${e.name}`, e.scriptTypes);
+    }
     const ids = new Set<string>();
     const tags = new Set<string>();
     const common: string[] = [];
@@ -53,7 +73,7 @@ function loadKnown(): Promise<Known> {
     const recipeTypes = new Set<string>();
     for (const ns of recipes) for (const type of ns.types) recipeTypes.add(type.id);
     const mods = new Set(['minecraft', 'c', 'neoforge', ...meta.mods.map((m) => m.id)]);
-    return { events, ids, tags, common: [...new Set(common)], mods, recipeTypes };
+    return { events, groups: groupNames, ids, tags, common: [...new Set(common)], mods, recipeTypes };
   })().catch((error) => {
     known = null;
     throw error;
@@ -95,6 +115,18 @@ function closest(id: string, candidates: string[]): string | null {
 const DEFINING = /\.(id|create|displayName|texture|model|parentModel|tag|tagBlock|tagItem|tagBoth|translationKey|stage|group|add|remove|removeAll)\(\s*$/;
 const ID = /^(#?)([a-z0-9_.-]+):([a-z0-9_./-]+)$/;
 
+const classAnswers = new Map<string, boolean>();
+
+/** Which of these classes the game's class filter refuses for scripts of this type. */
+async function deniedClasses(type: ScriptType, names: string[]): Promise<Set<string>> {
+  const unknown = [...new Set(names)].filter((name) => !classAnswers.has(`${type}:${name}`));
+  if (unknown.length > 0) {
+    const denied = new Set(await classFilterDenied(type, unknown).catch(() => []));
+    for (const name of unknown) classAnswers.set(`${type}:${name}`, denied.has(name));
+  }
+  return new Set(names.filter((name) => classAnswers.get(`${type}:${name}`)));
+}
+
 /** All findings for one script. */
 export async function checkAgainstGame(text: string, scriptType: ScriptType | null): Promise<Finding[]> {
   const k = await loadKnown();
@@ -110,6 +142,64 @@ export async function checkAgainstGame(text: string, scriptType: ScriptType | nu
       end: m.index! + name.length,
       message: t('check.wrongFolder', { event: name, folders: types.map((x) => `${x}_scripts`).join(', '), here: `${scriptType}_scripts` }),
     });
+  }
+
+  const headers = headerIssues(text, k.mods);
+  const needsMod = /^\s*\/\/\s*requires\s*[:=]?\s*\w+\s*$/m.test(text);
+
+  // Events that do not exist in a group that does. Skipped when the file is made for another mod.
+  if (!needsMod) {
+    for (const m of text.matchAll(/\b([A-Z][A-Za-z]*Events)\.([a-zA-Z]+)\s*\(/g)) {
+      const names = k.groups.get(m[1]);
+      if (!names || names.includes(m[2])) continue;
+      const event = `${m[1]}.${m[2]}`;
+      const near = closest(m[2], names);
+      out.push({
+        start: m.index!,
+        end: m.index! + event.length,
+        message: near ? t('check.unknownEvent', { event, near: `${m[1]}.${near}` }) : t('check.unknownEventPlain', { event }),
+      });
+    }
+  }
+
+  // The headers KubeJS reads from the top comments.
+  for (const issue of headers) {
+    const { header } = issue;
+    const base = { start: header.start, end: header.end };
+    if (issue.kind === 'priority') out.push({ ...base, message: t('check.headerPriority', { value: header.value }) });
+    else if (issue.kind === 'ignored') out.push({ ...base, message: t('check.headerIgnored', { name: header.name, value: header.value }) });
+    else if (issue.kind === 'requires') out.push({ ...base, message: t('check.headerRequires', { mod: issue.mod }) });
+    else out.push({ ...base, message: t('check.headerMisspelled', { name: header.name, suggestion: issue.suggestion }) });
+  }
+
+  // KubeJS 6 code.
+  for (const issue of oldSyntaxIssues(text)) {
+    if (issue.kind === 'onEvent') {
+      const exists = issue.call && issue.replacement && k.events.has(issue.call);
+      out.push({
+        start: issue.start,
+        end: issue.end,
+        message: exists ? t('check.onEventFix', { event: issue.oldName, call: issue.call! }) : t('check.onEvent', { event: issue.oldName }),
+        fix: exists ? { title: t('check.onEventQuickFix', { call: issue.call! }), expected: text.slice(issue.start, issue.end), start: issue.start, end: issue.end, text: issue.replacement! } : undefined,
+      });
+    } else if (issue.kind === 'nbt') {
+      out.push({ start: issue.start, end: issue.end, message: t('check.nbt') });
+    } else if (!k.groups.has('LootEvents')) {
+      out.push({ start: issue.start, end: issue.end, message: t('check.lootEvents') });
+    }
+  }
+
+  // Java classes KubeJS' class filter refuses (asked from the game, once per name).
+  if (scriptType) {
+    const loads = [...text.matchAll(/\bJava\.loadClass\(\s*(['"])([\w.$]+)\1/g)];
+    if (loads.length > 0) {
+      const denied = await deniedClasses(scriptType, loads.map((m) => m[2]));
+      for (const m of loads) {
+        if (!denied.has(m[2])) continue;
+        const start = m.index! + m[0].length - m[2].length - 1;
+        out.push({ start, end: start + m[2].length, message: t('check.blockedClass', { name: m[2], scripts: `${scriptType}_scripts` }) });
+      }
+    }
   }
 
   // Recipe types nobody registers.

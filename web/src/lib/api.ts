@@ -192,6 +192,12 @@ export async function checkScript(path: string, text: string): Promise<SyntaxPro
   return (await response.json()).problems;
 }
 
+/** Which of these Java classes KubeJS' class filter refuses to scripts of this type. */
+export async function classFilterDenied(type: 'startup' | 'server' | 'client', names: string[]): Promise<string[]> {
+  const response = await call('POST', '/api/class-filter', JSON.stringify({ type, names }));
+  return (await response.json()).denied;
+}
+
 /** An error or warning KubeJS reported while loading scripts. */
 export interface ScriptProblem {
   type: 'startup' | 'server' | 'client';

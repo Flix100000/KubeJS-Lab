@@ -116,6 +116,7 @@
   import { fileTemplates } from './lib/templates';
   import { expectedKind } from './lib/context';
   import { registerHover } from './lib/hover';
+  import { registerFixes, rememberFixes } from './lib/fixes';
   import { registerSnippets } from './lib/snippets';
   import { insertId, registerIdCompletion, stringAt } from './lib/ids';
   import Picker, { pickKindFor, type Pick, type PickKind } from './lib/Picker.svelte';
@@ -1959,6 +1960,7 @@
     clearTimeout(gameCheckTimers.get(path));
     if (!path.endsWith('.js') || !settings.gameChecks) {
       monaco.editor.setModelMarkers(model, 'kjslab-checks', []);
+      rememberFixes(model, []);
       return;
     }
     gameCheckTimers.set(
@@ -1969,6 +1971,7 @@
         const text = model.getValue();
         const findings = await checkAgainstGame(text, scriptTypeOf(path)).catch(() => null);
         if (!findings || model.isDisposed() || model.getValue() !== text) return;
+        rememberFixes(model, findings);
         monaco.editor.setModelMarkers(
           model,
           'kjslab-checks',
@@ -2556,6 +2559,7 @@
     applyEditorSettings();
     registerIdCompletion();
     registerHover();
+    registerFixes();
     registerSnippets();
 
     const warnUnsaved = (event: BeforeUnloadEvent) => {
