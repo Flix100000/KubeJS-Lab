@@ -10,6 +10,7 @@
   import { blockIcon, entityIcon, itemIcon, spawnEggIcon } from '../icons';
   import { t } from '../i18n.svelte';
   import { loadLootSources, loadMeta, loadRecipeIds, loadRegistry, type RecipeEntry } from '../wiki/data';
+  import { buildTree, findLoop, indexByOutput, pathKey, rawTotals, type TreeNode } from './recipeTree';
 
   interface Props {
     /** The registry id, e.g. `minecraft:stone`; a block state or a count prefix is ignored. */
@@ -44,6 +45,17 @@
 
   let info = $state<Info | null>(null);
   let missing = $state(false);
+  /** Every recipe by what it makes, and the readable item names: for the tree. */
+  let byOutput = $state<Map<string, RecipeEntry[]> | null>(null);
+  let names = $state<Map<string, string>>(new Map());
+  let showTree = $state(false);
+  /** Which recipe the player chose for an item of the tree, by the path to it. */
+  let choice = $state<Map<string, string>>(new Map());
+  const tree = $derived(showTree && byOutput ? buildTree(id, 1, byOutput, choice) : null);
+  const totals = $derived(tree ? rawTotals(tree) : []);
+  const loop = $derived(tree ? findLoop(tree) : null);
+  const nameOf = (item: string) => names.get(item) ?? item;
+  const typeName = (r: RecipeEntry) => (r.serializer ?? r.type ?? '').replace(/^minecraft:/, '');
   /** The loot tables that can give it, read after the page shows (it takes the server a moment). */
   let drops = $state<{ table: string; via: string }[] | null>(null);
   let dropsFailed = $state(false);
@@ -77,6 +89,8 @@
         return;
       }
       const namespace = target.includes(':') ? target.split(':')[0] : 'minecraft';
+      byOutput = indexByOutput(recipes);
+      names = new Map(items.entries.map((e) => [e.id, e.name ?? e.id]));
       info = {
         isItem: !!item,
         isBlock: !!block,
@@ -144,6 +158,20 @@
       </div>
     {/if}
 
+    {#if info.isItem && info.madeBy.length > 0}
+      <h2>{t('inspect.tree')}</h2>
+      {#if !showTree}
+        <p><button type="button" class="secondary" onclick={() => (showTree = true)}>{t('inspect.treeShow')}</button></p>
+      {:else if tree}
+        {#if loop}<p class="warn">{t('inspect.loop', { chain: loop.map(nameOf).join(' → ') })}</p>{/if}
+        <ul class="tree">{@render branch(tree, [])}</ul>
+        <p class="muted">{t('inspect.raw')}</p>
+        <p class="chips">
+          {#each totals as [item, count] (item)}<span class="chip"><img src={itemIcon(item)} alt="" /> {count}× {nameOf(item)}</span>{/each}
+        </p>
+      {/if}
+    {/if}
+
     {#if info.isItem}
       <h2>{t('inspect.drops')}</h2>
       {#if dropsFailed}
@@ -183,7 +211,86 @@
   {/if}
 </div>
 
+{#snippet branch(node: TreeNode, path: string[])}
+  <li>
+    <span class="amount">{node.amount}×</span>
+    <img src={itemIcon(node.item)} alt="" />
+    <button type="button" class="link" onclick={() => (location.hash = `#/inspect/${encodeURIComponent(node.item)}`)}>{nameOf(node.item)}</button>
+    {#if node.loop}
+      <span class="chip warnchip">{t('inspect.loopMark')}</span>
+    {:else if node.recipe}
+      {#if node.alternatives.length > 1}
+        <select
+          aria-label={t('inspect.chooseRecipe')}
+          value={node.recipe.id}
+          onchange={(e) => (choice = new Map(choice).set(pathKey([...path, node.item]), e.currentTarget.value))}
+        >
+          {#each node.alternatives as r (r.id)}<option value={r.id}>{typeName(r)}: {r.id}</option>{/each}
+        </select>
+      {:else}
+        <span class="muted">{typeName(node.recipe)}</span>
+      {/if}
+      {#if node.cut}<span class="muted">…</span>{/if}
+    {:else}
+      <span class="chip">{t('inspect.rawMark')}</span>
+    {/if}
+    {#if node.children.length > 0}
+      <ul>
+        {#each node.children as child, i (`${child.item}-${i}`)}{@render branch(child, [...path, node.item])}{/each}
+      </ul>
+    {/if}
+  </li>
+{/snippet}
+
 <style>
+  .tree,
+  .tree ul {
+    list-style: none;
+    margin: 0;
+    padding-left: 18px;
+  }
+  .tree {
+    padding-left: 0;
+  }
+  .tree li {
+    padding: 2px 0;
+    border-left: 1px solid var(--line);
+    padding-left: 10px;
+    margin-left: 2px;
+  }
+  .tree img,
+  .chip img {
+    width: 18px;
+    height: 18px;
+    vertical-align: middle;
+    image-rendering: pixelated;
+  }
+  .amount {
+    font-family: var(--font-mono, ui-monospace, Consolas, monospace);
+    color: var(--text-muted);
+    margin-right: 4px;
+  }
+  .link {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--text);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .link:hover {
+    text-decoration: underline;
+  }
+  .tree select {
+    max-width: 320px;
+    font-size: 12px;
+  }
+  .warn {
+    color: var(--warn, #e5a032);
+  }
+  .warnchip {
+    border-color: var(--warn, #e5a032);
+  }
   .page {
     max-width: 920px;
     margin: 0 auto;
