@@ -128,6 +128,7 @@
   import ScriptOptions from './lib/ScriptOptions.svelte';
   import GameFilesDialog from './lib/GameFilesDialog.svelte';
   import ActivityDialog from './lib/ActivityDialog.svelte';
+  import ShareDialog from './lib/share/ShareDialog.svelte';
   import AdvancementTreeDialog from './lib/data/AdvancementTreeDialog.svelte';
   import TeachSchemaForm, { type TeachSchemaRequest } from './lib/recipes/TeachSchemaForm.svelte';
   import { buildKeys } from './lib/recipes/schemaGen';
@@ -579,6 +580,7 @@
   let scriptOptionsOpen = $state(false);
   let gameFilesOpen = $state(false);
   let activityOpen = $state(false);
+  let shareOpen = $state(false);
 
   /** The tree of the game's advancements, open while the player picks one in it. */
   let advTree = $state<{ resolve: (id: string | null) => void } | null>(null);
@@ -2781,6 +2783,7 @@
           onsettings={() => (settingsOpen = true)}
           ongamefiles={me?.game ? () => (gameFilesOpen = true) : undefined}
           onactivity={me?.game ? () => (activityOpen = true) : undefined}
+          onshare={me?.read ? () => (shareOpen = true) : undefined}
         >
           {#snippet narrow(close)}
             {#if !away}
@@ -2821,7 +2824,7 @@
         }}
       >
         {#snippet menu()}
-          <AppMenu user={me?.name ?? null} {consoleOpen} onconsole={() => (consoleOpen = !consoleOpen)} onlang={toggleLang} onsettings={() => (settingsOpen = true)} ongamefiles={me?.game ? () => (gameFilesOpen = true) : undefined} onactivity={me?.game ? () => (activityOpen = true) : undefined} />
+          <AppMenu user={me?.name ?? null} {consoleOpen} onconsole={() => (consoleOpen = !consoleOpen)} onlang={toggleLang} onsettings={() => (settingsOpen = true)} ongamefiles={me?.game ? () => (gameFilesOpen = true) : undefined} onactivity={me?.game ? () => (activityOpen = true) : undefined} onshare={me?.read ? () => (shareOpen = true) : undefined} />
         {/snippet}
       </HubPage>
     </section>
@@ -3189,6 +3192,20 @@
     onopenfile={(path) => void openRecent({ kind: 'file', path, at: Date.now() })}
   />
 {/if}
+{#if shareOpen}
+  <ShareDialog
+    paths={filePaths}
+    read={async (path) => openFiles.get(path)?.model.getValue() ?? (await readFile(path)).content}
+    canWrite={(path) => canWrite(me, path)}
+    onapply={writeFilesTogether}
+    onerror={showError}
+    onclose={() => {
+      shareOpen = false;
+      void refreshFiles();
+    }}
+  />
+{/if}
+
 {#if activityOpen}
   <ActivityDialog
     onclose={() => (activityOpen = false)}

@@ -12,11 +12,13 @@
     ongamefiles?: () => void;
     /** Opens the audit log; given to the same players. */
     onactivity?: () => void;
+    /** Opens the share dialog (export and import a part of the pack). */
+    onshare?: () => void;
     /** Actions that do not fit the bar on narrow windows; shown here only then. */
     narrow?: Snippet<[() => void]>;
   }
 
-  let { user, consoleOpen, onconsole, onlang, onsettings, ongamefiles, onactivity, narrow }: Props = $props();
+  let { user, consoleOpen, onconsole, onlang, onsettings, ongamefiles, onactivity, onshare, narrow }: Props = $props();
   let open = $state(false);
   const close = () => (open = false);
 </script>
@@ -32,6 +34,9 @@
       {#if user}<span class="user">{user}</span>{/if}
       {#if narrow}<div class="narrow">{@render narrow(close)}</div>{/if}
       <button type="button" class="quiet" class:active={consoleOpen} role="menuitem" onclick={() => (onconsole(), close())} title={t('console.title')}>{t('console.button')}</button>
+      {#if onshare}
+        <button type="button" class="quiet" role="menuitem" onclick={() => (onshare(), close())} title={t('share.hint')}>{t('share.title')}</button>
+      {/if}
       {#if onactivity}
         <button type="button" class="quiet" role="menuitem" onclick={() => (onactivity(), close())} title={t('activity.hint')}>{t('activity.title')}</button>
       {/if}
