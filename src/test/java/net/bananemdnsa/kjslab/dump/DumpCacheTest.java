@@ -64,6 +64,31 @@ class DumpCacheTest {
     }
 
     @Test
+    void aReloadDropsWhatItReplacesAndKeepsTheRest() {
+        DumpCache cache = new DumpCache();
+        AtomicInteger builds = new AtomicInteger();
+        List<String> reloaded = List.of("recipes", "recipe-ids", "data-ids", "typings:server",
+                "loot:minecraft:chests/simple_dungeon", "recipe:minecraft:chest", "registry:minecraft:item");
+        List<String> kept = List.of("events", "meta", "typings:startup");
+        for (String area : reloaded) {
+            cache.respond(area, () -> Map.of("n", builds.incrementAndGet()), null);
+        }
+        for (String area : kept) {
+            cache.respond(area, () -> Map.of("n", builds.incrementAndGet()), null);
+        }
+        int before = builds.get();
+
+        cache.forgetReloaded();
+        for (String area : reloaded) {
+            cache.respond(area, () -> Map.of("n", builds.incrementAndGet()), null);
+        }
+        for (String area : kept) {
+            cache.respond(area, () -> Map.of("n", builds.incrementAndGet()), null);
+        }
+        assertEquals(before + reloaded.size(), builds.get());
+    }
+
+    @Test
     void etagsFollowTheContent() {
         String a = DumpCache.etag("{\"a\":1}".getBytes(StandardCharsets.UTF_8));
         assertEquals(a, DumpCache.etag("{\"a\":1}".getBytes(StandardCharsets.UTF_8)));

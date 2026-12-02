@@ -6,12 +6,14 @@ import net.bananemdnsa.kjslab.command.EditorCommand;
 import net.bananemdnsa.kjslab.net.EditorNetwork;
 import net.bananemdnsa.kjslab.net.ServerTunnel;
 import net.bananemdnsa.kjslab.web.DirectWeb;
+import net.bananemdnsa.kjslab.web.EditorApi;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
@@ -33,6 +35,13 @@ public class KjsLab {
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> {
             DirectWeb.stop();
             ServerTunnel.stop();
+        });
+        // Without a player it is a whole data reload (/reload, also from the editor), not a join.
+        NeoForge.EVENT_BUS.addListener((OnDatapackSyncEvent event) -> {
+            EditorApi api = ServerTunnel.api();
+            if (event.getPlayer() == null && api != null) {
+                api.dataReloaded();
+            }
         });
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) ->
                 ServerTunnel.forget(event.getEntity().getUUID()));

@@ -64,6 +64,20 @@ public final class DumpCache {
         entries.remove(area);
     }
 
+    /**
+     * Drops what a data reload replaces: recipe schemas, recipes, tags, loot tables and the server
+     * typings. Called after every reload, from the editor or from /reload in game or console.
+     */
+    public void forgetReloaded() {
+        forget("recipes");
+        forget("recipe-ids");
+        forget("data-ids");
+        forget("typings:server");
+        forgetPrefix("loot:");
+        forgetPrefix("recipe:");
+        forgetPrefix("registry:");
+    }
+
     /** Drops every part whose name starts with this, e.g. all registries. */
     public void forgetPrefix(String prefix) {
         entries.keySet().removeIf(area -> area.startsWith(prefix));

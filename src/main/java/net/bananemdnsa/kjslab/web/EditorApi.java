@@ -65,6 +65,12 @@ public final class EditorApi {
     private record CommandRequest(String command) {
     }
 
+    /** Class names a script uses, to be checked against KubeJS' class filter. */
+    private static final class ClassFilterRequest {
+        String type;
+        List<String> names;
+    }
+
     private final MinecraftServer server;
     private final AuditLog audit;
     private final KubeJsFiles files;
@@ -76,6 +82,11 @@ public final class EditorApi {
     private volatile ClassDump classDump;
     /** When the last reload from the editor started; its server problems are the current ones. */
     private volatile long lastReload;
+
+    /** After any data reload: what it replaced is built again on next use. */
+    public void dataReloaded() {
+        dumps.forgetReloaded();
+    }
 
     public EditorApi(MinecraftServer server) {
         this.server = server;
@@ -275,6 +286,31 @@ public final class EditorApi {
                 String source = new String(body(request), StandardCharsets.UTF_8);
                 return json(Map.of("problems", script.endsWith(".js") ? ScriptCheck.check(source, script) : List.of()));
             }
+            // Which of these Java classes KubeJS' class filter would refuse to a script of this type.
+            case "POST /api/class-filter" -> {
+                requireRead(caller);
+                ClassFilterRequest filter = GSON.fromJson(request.bodyText(), ClassFilterRequest.class);
+                if (filter == null || filter.type == null || filter.names == null) {
+                    throw new HttpError(400, "Expected {\"type\": \"server\", \"names\": [...]}");
+                }
+                dev.latvian.mods.kubejs.script.ScriptType type = null;
+                for (dev.latvian.mods.kubejs.script.ScriptType candidate : dev.latvian.mods.kubejs.script.ScriptType.VALUES) {
+                    if (candidate.name.equals(filter.type)) {
+                        type = candidate;
+                    }
+                }
+                if (type == null) {
+                    throw new HttpError(400, "Unknown script type: " + filter.type);
+                }
+                dev.latvian.mods.kubejs.plugin.ClassFilter classFilter = type.classFilter.get();
+                List<String> denied = new java.util.ArrayList<>();
+                for (String name : filter.names.stream().limit(200).toList()) {
+                    if (name != null && !classFilter.isAllowed(name)) {
+                        denied.add(name);
+                    }
+                }
+                return json(Map.of("denied", denied));
+            }
             case "GET /api/problems" -> {
                 requireRead(caller);
                 return json(problems());
@@ -437,14 +473,8 @@ public final class EditorApi {
                 long started = System.currentTimeMillis();
                 reloadAndWait();
                 lastReload = started;
-                // A reload replaces recipe schemas, recipes and tags.
-                dumps.forget("recipes");
-                dumps.forget("recipe-ids");
-                dumps.forget("data-ids");
-                dumps.forgetPrefix("loot:");
-                dumps.forgetPrefix("recipe:");
-                dumps.forgetPrefix("registry:");
-                dumps.forget("typings:server");
+                // The reload event clears these too; done here as well so the answer never races it.
+                dataReloaded();
                 return json(problems());
             }
             default -> throw new HttpError(404, "Unknown endpoint: " + request.method() + " " + request.path());
