@@ -94,6 +94,8 @@ dependencies {
     localRuntime "dev.latvian.mods:kubejs-neoforge:${kubejs_version}"
     // Dev client only: JEI shows every recipe, also the ones the vanilla recipe book keeps locked.
     localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
+    // The JEI API only to compile the optional bridge (hovering an item in JEI); players need not have JEI.
+    compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
 
     // KubeJS' JavaScript engine, for the syntax check tests. Plain Java, no Minecraft needed.
     testImplementation "dev.latvian.mods:rhino:${rhino_version}"

@@ -23,6 +23,6 @@
   "kjslab.web.link": "KubeJS Lab auf diesem Server: %s (nur für dich, gültig bis zum Serverstopp oder bis du erneut fragst)",
   "kjslab.here.nothing": "Halte ein Item oder schau einen Block oder Mob an.",
   "kjslab.here.opened": "KubeJS Lab ist in deinem Browser offen: %s",
-  "key.kjslab.inspect": "In KubeJS Lab öffnen (Shift für das, was du ansiehst)",
+  "key.kjslab.inspect": "In KubeJS Lab öffnen (was du hältst, mit Shift was du ansiehst; über einem Item im Menü oder in JEI dieses Item)",
   "key.categories.kjslab": "KubeJS Lab"
 }

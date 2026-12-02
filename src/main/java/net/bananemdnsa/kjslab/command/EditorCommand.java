@@ -11,6 +11,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -48,7 +49,10 @@ public final class EditorCommand {
                 .then(Commands.literal("web").executes(EditorCommand::openWeb))
                 .then(Commands.literal("here")
                         .executes(context -> here(context, false))
-                        .then(Commands.literal("look").executes(context -> here(context, true)))));
+                        .then(Commands.literal("look").executes(context -> here(context, true))))
+                .then(Commands.literal("inspect")
+                        .then(Commands.argument("id", ResourceLocationArgument.id())
+                                .executes(context -> inspect(context, ResourceLocationArgument.getId(context, "id"))))));
     }
 
     /** Players with any editor permission, and the console (which only has the web link). */
@@ -98,6 +102,21 @@ public final class EditorCommand {
         ResourceLocation target = target(player, lookOnly);
         if (target == null) {
             source.sendFailure(Component.translatable("kjslab.here.nothing"));
+            return 0;
+        }
+        return inspect(context, target);
+    }
+
+    /** {@code /kjslab inspect <id>}: opens the editor on the page of one item, block or mob. */
+    private static int inspect(CommandContext<CommandSourceStack> context, ResourceLocation target) {
+        CommandSourceStack source = context.getSource();
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            source.sendFailure(Component.translatable("kjslab.command.playerOnly"));
+            return 0;
+        }
+        if (!player.connection.hasChannel(EditorNetwork.OpenEditor.TYPE)) {
+            source.sendFailure(Component.translatable("kjslab.command.clientMissing"));
             return 0;
         }
         EditorApi api = ServerTunnel.api();
