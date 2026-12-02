@@ -517,6 +517,9 @@
         run: () => void openPicker(),
       }),
       editor.addAction({ id: 'kjslab.saveReload', label: t('action.saveReload'), keybindings: keys(settings.keySaveReload), run: () => void saveAndReload() }),
+      // Ctrl K is the search everywhere, here too: it wins over Monaco's Ctrl K chords
+      // (commenting out still works with Ctrl /).
+      editor.addAction({ id: 'kjslab.search', label: t('nav.search'), keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyK], run: () => void (searchOpen = true) }),
     ];
   }
   $effect(() => {
@@ -738,7 +741,7 @@
   const startDrag = (key: keyof Layout) => () => (dragStart = layout[key]);
   const resetLayout = (key: keyof Layout) => () => setLayout(key, LAYOUT_DEFAULTS[key]);
 
-  // Ctrl K opens the task search anywhere, except inside the code editor, where Monaco uses Ctrl K chords.
+  // Ctrl K opens the search anywhere; inside the code editor a Monaco action does it (see the editor's actions).
   $effect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return;
