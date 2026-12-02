@@ -24,5 +24,7 @@
   "kjslab.here.nothing": "Halte ein Item oder schau einen Block oder Mob an.",
   "kjslab.here.opened": "KubeJS Lab ist in deinem Browser offen: %s",
   "key.kjslab.inspect": "In KubeJS Lab öffnen (was du hältst, mit Shift was du ansiehst; über einem Item im Menü oder in JEI dieses Item)",
-  "key.categories.kjslab": "KubeJS Lab"
+  "key.categories.kjslab": "KubeJS Lab",
+  "kjslab.permission.files.read.game": "Configs und Logs des Spiels lesen",
+  "kjslab.permission.files.read.game.description": "Die Config-Dateien aller Mods und die Logs des Spiels lesen, aber nicht ändern."
 }

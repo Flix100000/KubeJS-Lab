@@ -8,11 +8,15 @@
     onconsole: () => void;
     onlang: () => void;
     onsettings: () => void;
+    /** Opens the game's configs and logs; only given to players who may read them. */
+    ongamefiles?: () => void;
+    /** Opens the audit log; given to the same players. */
+    onactivity?: () => void;
     /** Actions that do not fit the bar on narrow windows; shown here only then. */
     narrow?: Snippet<[() => void]>;
   }
 
-  let { user, consoleOpen, onconsole, onlang, onsettings, narrow }: Props = $props();
+  let { user, consoleOpen, onconsole, onlang, onsettings, ongamefiles, onactivity, narrow }: Props = $props();
   let open = $state(false);
   const close = () => (open = false);
 </script>
@@ -28,6 +32,12 @@
       {#if user}<span class="user">{user}</span>{/if}
       {#if narrow}<div class="narrow">{@render narrow(close)}</div>{/if}
       <button type="button" class="quiet" class:active={consoleOpen} role="menuitem" onclick={() => (onconsole(), close())} title={t('console.title')}>{t('console.button')}</button>
+      {#if onactivity}
+        <button type="button" class="quiet" role="menuitem" onclick={() => (onactivity(), close())} title={t('activity.hint')}>{t('activity.title')}</button>
+      {/if}
+      {#if ongamefiles}
+        <button type="button" class="quiet" role="menuitem" onclick={() => (ongamefiles(), close())} title={t('gamefiles.hint')}>{t('gamefiles.title')}</button>
+      {/if}
       <button type="button" class="quiet" role="menuitem" onclick={() => (onlang(), close())}>{t('lang.switch')}</button>
       <button type="button" class="quiet" role="menuitem" onclick={() => (onsettings(), close())}>⚙ {t('settings.title')}</button>
     </div>

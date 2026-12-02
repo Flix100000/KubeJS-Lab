@@ -20,6 +20,7 @@
     move,
     readFile,
     reload,
+    reportPresence,
     restoreFromTrash,
     writeFile,
     type FileEntry,
@@ -125,6 +126,8 @@
   import ProblemsPanel, { type PanelProblem } from './lib/ProblemsPanel.svelte';
   import TrashDialog from './lib/TrashDialog.svelte';
   import ScriptOptions from './lib/ScriptOptions.svelte';
+  import GameFilesDialog from './lib/GameFilesDialog.svelte';
+  import ActivityDialog from './lib/ActivityDialog.svelte';
   import InspectPage from './lib/inspect/InspectPage.svelte';
   import { pageFocus } from './lib/nav/pageFocus.svelte';
   import { canReloadScriptsOnly } from './lib/reloadScope';
@@ -571,6 +574,30 @@
 
   let trashOpen = $state(false);
   let scriptOptionsOpen = $state(false);
+  let gameFilesOpen = $state(false);
+  let activityOpen = $state(false);
+
+  /** Other players' open files, as the server last told: path to names. */
+  let others = $state<Record<string, string[]>>({});
+  const colleagues = $derived(current ? (others[current] ?? []) : []);
+  // Tells the server which file is open (every few seconds, so it can tell others) and learns who else has it.
+  $effect(() => {
+    if (!me || (!me.wiki && !me.read)) return;
+    const path = away ? null : current;
+    let stopped = false;
+    const send = () =>
+      reportPresence(path)
+        .then((result) => {
+          if (!stopped) others = result;
+        })
+        .catch(() => {});
+    void send();
+    const timer = setInterval(send, 10_000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  });
 
   /** A script file in one of the three script folders: the ones with header comments. */
   function hasScriptOptions(path: string | null): boolean {
@@ -2711,6 +2738,8 @@
           onconsole={() => (consoleOpen = !consoleOpen)}
           onlang={toggleLang}
           onsettings={() => (settingsOpen = true)}
+          ongamefiles={me?.game ? () => (gameFilesOpen = true) : undefined}
+          onactivity={me?.game ? () => (activityOpen = true) : undefined}
         >
           {#snippet narrow(close)}
             {#if !away}
@@ -2751,7 +2780,7 @@
         }}
       >
         {#snippet menu()}
-          <AppMenu user={me?.name ?? null} {consoleOpen} onconsole={() => (consoleOpen = !consoleOpen)} onlang={toggleLang} onsettings={() => (settingsOpen = true)} />
+          <AppMenu user={me?.name ?? null} {consoleOpen} onconsole={() => (consoleOpen = !consoleOpen)} onlang={toggleLang} onsettings={() => (settingsOpen = true)} ongamefiles={me?.game ? () => (gameFilesOpen = true) : undefined} onactivity={me?.game ? () => (activityOpen = true) : undefined} />
         {/snippet}
       </HubPage>
     </section>
@@ -2908,6 +2937,9 @@
   <main class:hidden={away}>
     {#if tabs.length > 0}
       <TabBar {tabs} {current} onselect={openFile} onclose={requestClose} />
+    {/if}
+    {#if colleagues.length > 0}
+      <div class="presence" role="status">{t('presence.note', { names: colleagues.join(', ') })}</div>
     {/if}
     <div class="stage" bind:this={stageEl}>
     {#if showBlocks && current}
@@ -3108,6 +3140,21 @@
     onopenfile={(path) => void openRecent({ kind: 'file', path, at: Date.now() })}
   />
 {/if}
+{#if activityOpen}
+  <ActivityDialog
+    onclose={() => (activityOpen = false)}
+    onerror={showError}
+    onhistory={(path) => {
+      openEditor();
+      void openFile(path).then(() => (historyOpen = true));
+    }}
+  />
+{/if}
+
+{#if gameFilesOpen}
+  <GameFilesDialog onclose={() => (gameFilesOpen = false)} onerror={showError} />
+{/if}
+
 {#if scriptOptionsOpen && current && openFiles.get(current)}
   <ScriptOptions path={current} text={openFiles.get(current)!.model.getValue()} onapply={applyScriptOptions} onclose={() => (scriptOptionsOpen = false)} />
 {/if}
@@ -3267,6 +3314,13 @@
     flex-direction: column;
     min-width: 0;
     min-height: 0;
+  }
+  .presence {
+    padding: 5px 14px;
+    background: var(--warn-soft, rgba(229, 160, 50, 0.16));
+    border-bottom: 1px solid var(--warn, #e5a032);
+    color: var(--text);
+    font-size: 13px;
   }
   .stage {
     position: relative;

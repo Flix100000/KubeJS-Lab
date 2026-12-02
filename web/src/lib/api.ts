@@ -200,6 +200,42 @@ export async function classFilterDenied(type: 'startup' | 'server' | 'client', n
   return (await response.json()).denied;
 }
 
+export interface AuditEntry {
+  time: string;
+  who: string;
+  player: string;
+  action: string;
+  detail: string;
+}
+
+/** The newest entries of the audit log, oldest first. */
+export async function getAudit(limit = 300): Promise<AuditEntry[]> {
+  return (await (await call('GET', `/api/audit?${query({ limit: String(limit) })}`)).json()).entries;
+}
+
+/** Tells the server which file this editor has open; answers which files others have open. */
+export async function reportPresence(path: string | null): Promise<Record<string, string[]>> {
+  const response = await call('POST', '/api/presence', JSON.stringify({ path }));
+  return (await response.json()).others;
+}
+
+export interface GameFileEntry {
+  path: string;
+  size: number;
+  modified: number;
+}
+
+/** The game's own configs and logs the player may read (not kubejs/ itself). */
+export async function listGameFiles(): Promise<GameFileEntry[]> {
+  return (await (await call('GET', '/api/gamefiles')).json()).files;
+}
+
+/** One of them as text; `cut` when only the end of a long file came. */
+export async function readGameFile(path: string): Promise<{ text: string; cut: boolean }> {
+  const response = await call('GET', `/api/gamefile?${query({ path })}`);
+  return { text: await response.text(), cut: response.headers.get('X-Truncated') === 'true' };
+}
+
 /** An error or warning KubeJS reported while loading scripts. */
 export interface ScriptProblem {
   type: 'startup' | 'server' | 'client';

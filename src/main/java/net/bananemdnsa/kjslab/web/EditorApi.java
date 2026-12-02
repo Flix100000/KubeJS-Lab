@@ -66,6 +66,10 @@ public final class EditorApi {
     private record CommandRequest(String command) {
     }
 
+    private static final class PresenceRequest {
+        String path;
+    }
+
     /** Class names a script uses, to be checked against KubeJS' class filter. */
     private static final class ClassFilterRequest {
         String type;
@@ -76,6 +80,8 @@ public final class EditorApi {
     private final AuditLog audit;
     private final KubeJsFiles files;
     private final Path kubejs;
+    private final GameFiles gameFiles;
+    private final Presence presence = new Presence(Clock.systemUTC());
     /** Each player's editor settings, so they are the same in every browser. */
     private final PlayerPrefs prefs;
     /** Built once per server run: what KubeJS and the mods offer does not change meanwhile. */
@@ -98,6 +104,7 @@ public final class EditorApi {
         Path gameDir = FMLPaths.GAMEDIR.get();
         Path own = gameDir.resolve(KjsLab.MOD_ID);
         this.kubejs = gameDir.resolve("kubejs");
+        this.gameFiles = new GameFiles(gameDir);
         this.files = new KubeJsFiles(kubejs, own.resolve("trash"), own.resolve("history"), Clock.systemDefaultZone(),
                 EditorConfig.intOr(EditorConfig.HISTORY_KEEP_VERSIONS),
                 Duration.ofDays(EditorConfig.intOr(EditorConfig.HISTORY_KEEP_DAYS)));
@@ -166,7 +173,47 @@ public final class EditorApi {
             case "GET /api/me" -> {
                 EditorPermissions.Access access = caller.access();
                 return json(Map.of("name", caller.name(), "wiki", access.wiki(), "read", access.read(),
-                        "write", access.write().stream().map(area -> area.id).toList(), "reload", access.reload()));
+                        "write", access.write().stream().map(area -> area.id).toList(), "reload", access.reload(),
+                        "game", access.game()));
+            }
+            // The game's own configs and logs, read only. Its own permission: logs and mod configs can
+            // hold more than a script author should see.
+            case "GET /api/gamefiles" -> {
+                requireGame(caller);
+                return json(Map.of("files", gameFiles.list()));
+            }
+            case "GET /api/gamefile" -> {
+                requireGame(caller);
+                String path = request.query("path");
+                GameFiles.Content content = gameFiles.read(path);
+                log(caller, "read game file", path);
+                return new ApiResponse(200, "text/plain; charset=utf-8",
+                        Map.of("Cache-Control", "no-store", "X-Truncated", String.valueOf(content.cut())),
+                        content.text().getBytes(StandardCharsets.UTF_8));
+            }
+            // Who did what through the editor, newest last. Same permission as the game files.
+            case "GET /api/audit" -> {
+                requireGame(caller);
+                int limit = 300;
+                String asked = request.optionalQuery("limit");
+                if (asked != null) {
+                    try {
+                        limit = Math.max(1, Math.min(2000, Integer.parseInt(asked)));
+                    } catch (NumberFormatException e) {
+                        throw new HttpError(400, "limit must be a number");
+                    }
+                }
+                return json(Map.of("entries", audit.recent(limit)));
+            }
+            // Which file the caller has open, answered with the files others have open.
+            case "POST /api/presence" -> {
+                requireWikiOrRead(caller);
+                if (caller.player() == null) {
+                    return json(Map.of("others", Map.of()));
+                }
+                PresenceRequest report = GSON.fromJson(request.bodyText(), PresenceRequest.class);
+                String path = report == null ? null : report.path;
+                return json(Map.of("others", presence.report(caller.player(), caller.name(), path)));
             }
             case "GET /api/files" -> {
                 requireRead(caller);
@@ -639,6 +686,12 @@ public final class EditorApi {
     private void requireWikiOrRead(Caller caller) {
         if (!caller.access().wiki() && !caller.access().read()) {
             deny(caller, EditorPermissions.WIKI_VIEW.getNodeName(), "dump");
+        }
+    }
+
+    private void requireGame(Caller caller) {
+        if (!caller.access().game()) {
+            deny(caller, EditorPermissions.FILES_READ_GAME.getNodeName(), "game files");
         }
     }
 

@@ -9,6 +9,8 @@ export interface Me {
   read: boolean;
   write: Area[];
   reload: boolean;
+  /** Read the game's own configs and logs. */
+  game?: boolean;
 }
 
 /** Same split as the server's: by top folder below kubejs/. */

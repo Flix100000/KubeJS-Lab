@@ -31,6 +31,8 @@ public final class EditorPermissions {
     public static final PermissionNode<Boolean> WIKI_VIEW = node("wiki.view");
     public static final PermissionNode<Boolean> FILES_READ = node("files.read");
     public static final PermissionNode<Boolean> RELOAD = node("reload");
+    /** The game's own configs and logs, read only. */
+    public static final PermissionNode<Boolean> FILES_READ_GAME = node("files.read.game");
     private static final Map<Area, PermissionNode<Boolean>> FILES_WRITE = new EnumMap<>(Area.class);
 
     static {
@@ -51,19 +53,19 @@ public final class EditorPermissions {
     }
 
     public static void register(PermissionGatherEvent.Nodes event) {
-        event.addNodes(WIKI_VIEW, FILES_READ, RELOAD);
+        event.addNodes(WIKI_VIEW, FILES_READ, RELOAD, FILES_READ_GAME);
         event.addNodes(FILES_WRITE.values().toArray(PermissionNode<?>[]::new));
     }
 
     /** What one player may do right now. */
-    public record Access(boolean wiki, boolean read, Set<Area> write, boolean reload) {
+    public record Access(boolean wiki, boolean read, Set<Area> write, boolean reload, boolean game) {
         public boolean any() {
-            return wiki || read || reload || !write.isEmpty();
+            return wiki || read || reload || game || !write.isEmpty();
         }
     }
 
     /** Everything: for the server console, which runs the server anyway. */
-    public static final Access ALL = new Access(true, true, EnumSet.allOf(Area.class), true);
+    public static final Access ALL = new Access(true, true, EnumSet.allOf(Area.class), true, true);
 
     /**
      * For someone not online, e.g. using the direct web port without the game running. Asks the
@@ -78,7 +80,7 @@ public final class EditorPermissions {
         });
         return new Access(PermissionAPI.getOfflinePermission(player, WIKI_VIEW),
                 PermissionAPI.getOfflinePermission(player, FILES_READ), write,
-                PermissionAPI.getOfflinePermission(player, RELOAD));
+                PermissionAPI.getOfflinePermission(player, RELOAD), PermissionAPI.getOfflinePermission(player, FILES_READ_GAME));
     }
 
     private static boolean isOfflineOp(UUID player) {
@@ -100,7 +102,7 @@ public final class EditorPermissions {
             }
         });
         return new Access(PermissionAPI.getPermission(player, WIKI_VIEW), PermissionAPI.getPermission(player, FILES_READ),
-                write, PermissionAPI.getPermission(player, RELOAD));
+                write, PermissionAPI.getPermission(player, RELOAD), PermissionAPI.getPermission(player, FILES_READ_GAME));
     }
 
     public static String writeNodeName(Area area) {
