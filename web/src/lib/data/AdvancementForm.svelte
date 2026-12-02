@@ -26,9 +26,11 @@
   interface Props {
     request: AdvancementFormRequest;
     pick: (kind: PickKind, registry?: string) => Promise<Pick | null>;
+    /** Opens the tree of the game's advancements and resolves the one picked in it. */
+    tree?: () => Promise<string | null>;
   }
 
-  let { request, pick }: Props = $props();
+  let { request, pick, tree }: Props = $props();
 
   // Mounted fresh per request: the start values are read once on purpose.
   // svelte-ignore state_referenced_locally
@@ -83,7 +85,12 @@
     </div>
     <div class="field">
       <span class="label">{t('adv.parent')} <HelpButton entry={h('parent')} /></span>
-      <IdInput bind:value={a.parent} kind="advancement" {pick} placeholder={t('adv.parent.none')} />
+      <span class="row">
+        <IdInput bind:value={a.parent} kind="advancement" {pick} placeholder={t('adv.parent.none')} />
+        {#if tree}
+          <button type="button" class="quiet tree-button" onclick={async () => { const chosen = await tree(); if (chosen) a.parent = chosen; }}>{t('adv.parent.tree')}</button>
+        {/if}
+      </span>
       <HelpText entry={h('parent')} />
     </div>
 
@@ -199,6 +206,10 @@
 </FormShell>
 
 <style>
+  .tree-button {
+    flex: none;
+    white-space: nowrap;
+  }
   .criterion {
     display: grid;
     grid-template-columns: 200px 1fr 110px auto;

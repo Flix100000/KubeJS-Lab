@@ -112,3 +112,105 @@ export function defaultTexture(kind: 'item' | 'block', id: string): string | nul
   const [ns, path] = clean.includes(':') ? clean.split(':', 2) : ['kubejs', clean];
   return `${ns}:${kind}/${path}`;
 }
+
+// ---------------------------------------------------------------- animation
+
+/** How many square frames a picture holds, one above the other (a plain picture is one frame). */
+export function frameCount(p: Picture): number {
+  return p.width > 0 && p.height % p.width === 0 ? p.height / p.width : 1;
+}
+
+/** One frame of an animation strip as a picture of its own. */
+export function frameOf(p: Picture, index: number): Picture {
+  const count = frameCount(p);
+  const size = p.height / count;
+  const out = blank(p.width, size);
+  const from = Math.max(0, Math.min(count - 1, index)) * size * p.width * 4;
+  out.data.set(p.data.subarray(from, from + size * p.width * 4));
+  return out;
+}
+
+/** The strip with one more frame at the end, a copy of the last one. */
+export function addFrame(p: Picture): Picture {
+  const size = p.height / frameCount(p);
+  const out = blank(p.width, p.height + size);
+  out.data.set(p.data);
+  out.data.set(p.data.subarray(p.data.length - size * p.width * 4), p.data.length);
+  return out;
+}
+
+/** The strip without its last frame; a single frame stays. */
+export function removeFrame(p: Picture): Picture {
+  const count = frameCount(p);
+  if (count <= 1) return p;
+  const size = p.height / count;
+  const out = blank(p.width, p.height - size);
+  out.data.set(p.data.subarray(0, out.data.length));
+  return out;
+}
+
+/** The `.png.mcmeta` text that makes a strip an animation: `frametime` is ticks per frame. */
+export function mcmeta(frametime: number, interpolate: boolean): string {
+  const animation: Record<string, unknown> = { frametime: Math.max(1, Math.round(frametime)) };
+  if (interpolate) animation.interpolate = true;
+  return `${JSON.stringify({ animation }, null, 2)}\n`;
+}
+
+/** What an `.mcmeta` says about the animation, or null if it holds none. */
+export function readMcmeta(text: string): { frametime: number; interpolate: boolean } | null {
+  try {
+    const animation = JSON.parse(text)?.animation;
+    if (!animation || typeof animation !== 'object') return null;
+    return { frametime: typeof animation.frametime === 'number' ? animation.frametime : 1, interpolate: animation.interpolate === true };
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------- ores
+
+/** A small deterministic random number generator, so one pattern number always gives one ore. */
+function random(seed: number) {
+  let state = (seed * 2654435761) >>> 0 || 1;
+  return () => {
+    state ^= state << 13;
+    state >>>= 0;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    state >>>= 0;
+    return state / 4294967296;
+  };
+}
+
+const shade = (c: Rgba, factor: number): Rgba => [Math.min(255, Math.round(c[0] * factor)), Math.min(255, Math.round(c[1] * factor)), Math.min(255, Math.round(c[2] * factor)), 255];
+
+/**
+ * An ore from a stone: coloured clusters scattered over the picture, each with a light top-left and
+ * a dark bottom-right so they look like gems in rock. The same `pattern` always gives the same
+ * ore; another number, another arrangement.
+ */
+export function oreOverlay(base: Picture, color: Rgba, pattern: number): Picture {
+  const out = copy(base);
+  const next = random(pattern + 1);
+  const unit = Math.max(1, Math.round(base.width / 16));
+  const light = shade(color, 1.25);
+  const dark = shade(color, 0.6);
+  const main = shade(color, 1);
+  const clusters = Math.max(4, Math.round((base.width / 16) * 6));
+  for (let n = 0; n < clusters; n++) {
+    const x = Math.floor(next() * (base.width - 3 * unit));
+    const y = Math.floor(next() * (base.height - 3 * unit));
+    // Clusters are two to three pixels (times the scale) across.
+    const w = (2 + (next() > 0.5 ? 1 : 0)) * unit;
+    const h = (2 + (next() > 0.5 ? 1 : 0)) * unit;
+    for (let dy = 0; dy < h; dy++)
+      for (let dx = 0; dx < w; dx++) {
+        // The corners are cut off a little, so a cluster is not a perfect square.
+        if (w > 2 * unit && h > 2 * unit && dx % w !== dx % (w - unit) && dy === h - 1 && dx === w - 1) continue;
+        const edgeLight = dx < unit && dy < unit;
+        const edgeDark = dx >= w - unit && dy >= h - unit;
+        set(out, x + dx, y + dy, edgeLight ? light : edgeDark ? dark : main);
+      }
+  }
+  return out;
+}

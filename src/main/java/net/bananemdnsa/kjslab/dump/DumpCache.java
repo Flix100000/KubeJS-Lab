@@ -70,6 +70,7 @@ public final class DumpCache {
      */
     public void forgetReloaded() {
         forget("recipes");
+        forget("advancements");
         forget("recipe-ids");
         forget("data-ids");
         forget("typings:server");

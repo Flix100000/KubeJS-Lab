@@ -5,6 +5,7 @@ import com.google.gson.JsonParseException;
 import net.bananemdnsa.kjslab.EditorConfig;
 import net.bananemdnsa.kjslab.EditorPermissions;
 import net.bananemdnsa.kjslab.KjsLab;
+import net.bananemdnsa.kjslab.dump.AdvancementTree;
 import net.bananemdnsa.kjslab.dump.BuilderDump;
 import net.bananemdnsa.kjslab.dump.ClassDump;
 import net.bananemdnsa.kjslab.dump.ClassReflector;
@@ -439,6 +440,11 @@ public final class EditorApi {
                     }
                     return Map.of("sources", index.getOrDefault(item, List.of()));
                 }, request.header("If-None-Match"));
+            }
+            case "GET /api/dump/advancements" -> {
+                requireWikiOrRead(caller);
+                return dumps.respond("advancements", () -> Map.of("advancements", onServer(() -> AdvancementTree.all(server))),
+                        request.header("If-None-Match"));
             }
             case "GET /api/dump/data-ids" -> {
                 requireWikiOrRead(caller);

@@ -128,6 +128,7 @@
   import ScriptOptions from './lib/ScriptOptions.svelte';
   import GameFilesDialog from './lib/GameFilesDialog.svelte';
   import ActivityDialog from './lib/ActivityDialog.svelte';
+  import AdvancementTreeDialog from './lib/data/AdvancementTreeDialog.svelte';
   import TeachSchemaForm, { type TeachSchemaRequest } from './lib/recipes/TeachSchemaForm.svelte';
   import { buildKeys } from './lib/recipes/schemaGen';
   import InspectPage from './lib/inspect/InspectPage.svelte';
@@ -578,6 +579,18 @@
   let scriptOptionsOpen = $state(false);
   let gameFilesOpen = $state(false);
   let activityOpen = $state(false);
+
+  /** The tree of the game's advancements, open while the player picks one in it. */
+  let advTree = $state<{ resolve: (id: string | null) => void } | null>(null);
+  const chooseAdvancementInTree = () =>
+    new Promise<string | null>((resolve) => {
+      advTree = {
+        resolve: (id) => {
+          advTree = null;
+          resolve(id);
+        },
+      };
+    });
 
   /** KubeJS' recipe types that came from a mod but have no schema: taught from recipes the game has. */
   let teachForm = $state<TeachSchemaRequest | null>(null);
@@ -3095,11 +3108,15 @@
   <OreForm request={oreForm} pick={pickFor} />
 {/if}
 {#if advancementForm}
-  <AdvancementForm request={advancementForm} pick={pickFor} />
+  <AdvancementForm request={advancementForm} pick={pickFor} tree={chooseAdvancementInTree} />
 {/if}
 {#if enchantmentForm}
   <EnchantmentForm request={enchantmentForm} pick={pickFor} />
 {/if}
+{#if advTree}
+  <AdvancementTreeDialog onpick={advTree.resolve} onerror={showError} />
+{/if}
+
 {#if teachForm}
   <TeachSchemaForm request={teachForm} />
 {/if}
