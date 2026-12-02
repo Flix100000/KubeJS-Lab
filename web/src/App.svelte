@@ -1653,6 +1653,8 @@
     modifyItem: 'startup_scripts/item_changes.js',
     tier: 'startup_scripts/tool_tiers.js',
     creative: 'startup_scripts/creative_tabs.js',
+    effect: 'startup_scripts/effects.js',
+    potion: 'startup_scripts/potions.js',
     recipe: 'server_scripts/recipes.js',
     replace: 'server_scripts/recipes.js',
     compost: 'server_scripts/compost.js',
@@ -1719,6 +1721,10 @@
           return await builderFormAtCursor({ registry: 'item' });
         case 'block':
           return await builderFormAtCursor({ registry: 'block' });
+        case 'effect':
+          return await builderFormAtCursor({ registry: 'mob_effect' });
+        case 'potion':
+          return await builderFormAtCursor({ registry: 'potion' });
         case 'modifyItem': {
           // `modifyItem:block:minecraft:stone` (from the inspector): what to change, already filled in.
           const [what, ...target] = preset.split(':');

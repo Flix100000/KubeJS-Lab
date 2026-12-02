@@ -131,7 +131,10 @@ export function fieldsOf(methods: Map<string, MethodEntry[]>, enums: Set<string>
       else if (map && enumKeys.has(map[1])) fields.push({ kind: 'map', name, keys: enumKeys.get(map[1])!, widget: { kind: 'number', integer: map[2].endsWith('Integer') }, info: infoOf(overloads) });
       continue;
     }
-    for (const overload of chainable.slice().sort((a, b) => a.params.length - b.params.length)) {
+    // A potion's effect also takes its length and strength: the form uses the three-argument version.
+    const effectWithTime = name === 'effect' ? chainable.filter((m) => m.params.length === 3 && /MobEffect/.test(m.params[0].type)) : [];
+    const ordered = effectWithTime.length > 0 ? effectWithTime : chainable.slice().sort((a, b) => a.params.length - b.params.length);
+    for (const overload of ordered) {
       const widgets = overload.params.map((p) => paramWidget(p.type, name, enums));
       if (widgets.every((w) => w !== null)) {
         fields.push({ kind: 'args', name, params: overload.params.map((p, i) => ({ name: p.name, widget: widgets[i]! })), repeat: REPEAT.has(name) || undefined, info: infoOf(overloads) });
@@ -151,6 +154,8 @@ export const COMMON: Record<string, string[]> = {
   'minecraft:item': ['tier', 'material', 'displayName', 'maxStackSize', 'unstackable', 'maxDamage', 'rarity', 'fireResistant', 'burnTime', 'food', 'tag', 'containerItem'],
   'minecraft:armor_material': ['defense', 'toughness', 'knockbackResistance', 'enchantmentValue', 'repairIngredient', 'equipSound'],
   'minecraft:fluid': ['displayName', 'tint', 'stillTexture', 'flowingTexture', 'type', 'tag', 'noBucket', 'noBlock'],
+  'minecraft:mob_effect': ['displayName', 'color', 'category', 'harmful', 'beneficial', 'instant', 'modifyAttribute'],
+  'minecraft:potion': ['displayName', 'effect'],
   'minecraft:block': [
     'displayName',
     'hardness',
