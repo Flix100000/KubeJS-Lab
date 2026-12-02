@@ -128,6 +128,8 @@
   import ScriptOptions from './lib/ScriptOptions.svelte';
   import GameFilesDialog from './lib/GameFilesDialog.svelte';
   import ActivityDialog from './lib/ActivityDialog.svelte';
+  import TeachSchemaForm, { type TeachSchemaRequest } from './lib/recipes/TeachSchemaForm.svelte';
+  import { buildKeys } from './lib/recipes/schemaGen';
   import InspectPage from './lib/inspect/InspectPage.svelte';
   import { pageFocus } from './lib/nav/pageFocus.svelte';
   import { canReloadScriptsOnly } from './lib/reloadScope';
@@ -576,6 +578,26 @@
   let scriptOptionsOpen = $state(false);
   let gameFilesOpen = $state(false);
   let activityOpen = $state(false);
+
+  /** KubeJS' recipe types that came from a mod but have no schema: taught from recipes the game has. */
+  let teachForm = $state<TeachSchemaRequest | null>(null);
+  async function teachSchema(type: string) {
+    try {
+      const ids = (await loadRecipeIds()).filter((r) => r.serializer === type).slice(0, 12);
+      const samples: Record<string, unknown>[] = [];
+      for (const r of ids) {
+        const json = JSON.parse(await getRecipeJson(r.id));
+        if (json && typeof json === 'object') samples.push(json as Record<string, unknown>);
+      }
+      if (samples.length === 0) {
+        status = { error: true, text: t('teach.none', { type }) };
+        return;
+      }
+      teachForm = { type, samples: samples.length, keys: buildKeys(samples), save: writeFilesTogether, close: () => (teachForm = null) };
+    } catch (error) {
+      showError(error);
+    }
+  }
 
   /** Other players' open files, as the server last told: path to names. */
   let others = $state<Record<string, string[]>>({});
@@ -2890,7 +2912,7 @@
   {/if}
   {#if inWiki}
     <section class="wiki-area">
-      <Wiki canEditRecipes={canWrite(me, 'server_scripts/x.js')} oneditrecipe={(id, mode) => recipeFromBrowser(id, mode)} />
+      <Wiki canEditRecipes={canWrite(me, 'server_scripts/x.js')} oneditrecipe={(id, mode) => recipeFromBrowser(id, mode)} onteachschema={canWrite(me, 'data/x.json') ? (type) => void teachSchema(type) : undefined} />
     </section>
   {/if}
 
@@ -3078,6 +3100,10 @@
 {#if enchantmentForm}
   <EnchantmentForm request={enchantmentForm} pick={pickFor} />
 {/if}
+{#if teachForm}
+  <TeachSchemaForm request={teachForm} />
+{/if}
+
 {#if configForm}
   <ConfigForm request={configForm} pick={pickFor} />
 {/if}
