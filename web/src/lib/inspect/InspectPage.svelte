@@ -9,7 +9,7 @@
   import PageHeader from '../ui/PageHeader.svelte';
   import { blockIcon, entityIcon, itemIcon, spawnEggIcon } from '../icons';
   import { t } from '../i18n.svelte';
-  import { loadMeta, loadRecipeIds, loadRegistry, type RecipeEntry } from '../wiki/data';
+  import { loadLootSources, loadMeta, loadRecipeIds, loadRegistry, type RecipeEntry } from '../wiki/data';
 
   interface Props {
     /** The registry id, e.g. `minecraft:stone`; a block state or a count prefix is ignored. */
@@ -20,11 +20,13 @@
     /** Opens the form that changes this item or block. */
     onchange: (kind: 'item' | 'block', id: string) => void;
     onobjects: (id: string) => void;
+    /** Opens a loot table in the loot form. */
+    onloot: (table: string) => void;
     onwiki: (registry: string) => void;
     onerror: (error: unknown) => void;
   }
 
-  let { id: rawId, canEdit, onrecipes, ontag, onchange, onobjects, onwiki, onerror }: Props = $props();
+  let { id: rawId, canEdit, onrecipes, ontag, onchange, onobjects, onloot, onwiki, onerror }: Props = $props();
 
   const id = $derived(rawId.replace(/\[.*$/, '').replace(/^\d+x\s+/, '').replace(/^#/, ''));
 
@@ -42,6 +44,19 @@
 
   let info = $state<Info | null>(null);
   let missing = $state(false);
+  /** The loot tables that can give it, read after the page shows (it takes the server a moment). */
+  let drops = $state<{ table: string; via: string }[] | null>(null);
+  let dropsFailed = $state(false);
+
+  /** Where a table is used, from its path: blocks/…, entities/…, chests/… */
+  function tableKind(table: string): 'block' | 'entity' | 'chest' | 'other' {
+    const path = table.includes(':') ? table.slice(table.indexOf(':') + 1) : table;
+    if (path.startsWith('blocks/')) return 'block';
+    if (path.startsWith('entities/')) return 'entity';
+    if (path.startsWith('chests/')) return 'chest';
+    return 'other';
+  }
+  const KIND_ORDER = { block: 0, entity: 1, chest: 2, other: 3 } as const;
 
   async function load(target: string) {
     info = null;
@@ -80,7 +95,12 @@
   }
 
   // Mounted fresh for each id (the caller keys it), so it loads once.
-  onMount(() => void load(id));
+  onMount(() => {
+    void load(id);
+    loadLootSources(id)
+      .then((list) => (drops = [...list].sort((a, b) => KIND_ORDER[tableKind(a.table)] - KIND_ORDER[tableKind(b.table)] || a.table.localeCompare(b.table))))
+      .catch(() => (dropsFailed = true));
+  });
 
   const icons = $derived(info?.isEntity && !info.isItem && !info.isBlock ? [entityIcon(id), spawnEggIcon(id)] : info?.isBlock && !info.isItem ? [blockIcon(id), itemIcon(id)] : [itemIcon(id)]);
   const sample = (list: RecipeEntry[]) => list.slice(0, 6);
@@ -122,6 +142,27 @@
           <button type="button" class="secondary" disabled={info.usedIn.length === 0} onclick={() => onrecipes(id, 'input')}>{t('inspect.showRecipes')}</button>
         </section>
       </div>
+    {/if}
+
+    {#if info.isItem}
+      <h2>{t('inspect.drops')}</h2>
+      {#if dropsFailed}
+        <p class="muted">{t('inspect.dropsFailed')}</p>
+      {:else if drops === null}
+        <Loading />
+      {:else if drops.length === 0}
+        <p class="muted">{t('inspect.dropsNone')}</p>
+      {:else}
+        <div class="card">
+          {#each drops.slice(0, 40) as source (source.table)}
+            <div class="row">
+              <span class="grow"><span class="chip small">{t(`inspect.kind.${tableKind(source.table)}` as 'inspect.kind.block')}</span> <code>{source.table}</code>{source.via !== 'item' ? ` · ${source.via}` : ''}</span>
+              <button type="button" class="quiet small" disabled={!canEdit} onclick={() => onloot(source.table)}>{t('inspect.openTable')}</button>
+            </div>
+          {/each}
+          {#if drops.length > 40}<p class="muted">{t('inspect.more', { count: String(drops.length - 40) })}</p>{/if}
+        </div>
+      {/if}
     {/if}
 
     {#if info.itemTags.length > 0 || info.blockTags.length > 0}
@@ -205,6 +246,20 @@
   .muted {
     color: var(--text-muted);
     font-size: 13px;
+  }
+  .grow {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .chip.small {
+    font-size: 11px;
+    padding: 0 7px;
+  }
+  .row {
+    align-items: center;
   }
   .chips,
   .kinds {

@@ -151,7 +151,7 @@ const cache = new Map<string, Promise<unknown>>();
  */
 export function forgetReloadable(): void {
   for (const key of [...cache.keys()]) {
-    if (key === 'recipes' || key === 'recipe-ids' || key === 'data-ids' || key.startsWith('registry?')) cache.delete(key);
+    if (key === 'recipes' || key === 'recipe-ids' || key === 'data-ids' || key.startsWith('registry?') || key.startsWith('loot-sources?')) cache.delete(key);
   }
 }
 
@@ -200,6 +200,9 @@ export interface RecipeEntry {
   /** Grid width of a shaped recipe, 0 otherwise. */
   width?: number;
 }
+/** The loot tables that can give an item (`via` is "item", or the tag that listed it). */
+export const loadLootSources = (item: string) =>
+  load<{ sources: { table: string; via: string }[] }>(`loot-sources?item=${encodeURIComponent(item)}`).then((d) => d.sources);
 export const loadRecipeIds = () => load<{ recipes: RecipeEntry[] }>('recipe-ids').then((d) => d.recipes);
 
 /** Loads the class a full name points at, from its package. */

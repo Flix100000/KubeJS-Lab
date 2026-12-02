@@ -11,6 +11,7 @@ import net.bananemdnsa.kjslab.dump.ClassReflector;
 import net.bananemdnsa.kjslab.dump.DumpCache;
 import net.bananemdnsa.kjslab.dump.GameDump;
 import net.bananemdnsa.kjslab.dump.LootSimulator;
+import net.bananemdnsa.kjslab.dump.LootSources;
 import net.bananemdnsa.kjslab.dump.RecipeDump;
 import net.bananemdnsa.kjslab.dump.RegistryDump;
 import net.bananemdnsa.kjslab.dump.Typings;
@@ -86,7 +87,11 @@ public final class EditorApi {
     /** After any data reload: what it replaced is built again on next use. */
     public void dataReloaded() {
         dumps.forgetReloaded();
+        lootIndex = null;
     }
+
+    /** Item id to the loot tables that can give it; built on first use, dropped on a reload. */
+    private volatile java.util.Map<String, List<LootSources.Source>> lootIndex;
 
     public EditorApi(MinecraftServer server) {
         this.server = server;
@@ -370,6 +375,22 @@ public final class EditorApi {
                         throw new HttpError(404, "No such registry: " + id);
                     }
                     return contents;
+                }, request.header("If-None-Match"));
+            }
+            case "GET /api/dump/loot-sources" -> {
+                requireWikiOrRead(caller);
+                String item = request.query("item");
+                return dumps.respond("loot-sources:" + item, () -> {
+                    var index = lootIndex;
+                    if (index == null) {
+                        try {
+                            index = LootSources.index(server);
+                        } catch (Exception e) {
+                            throw new IllegalStateException("Reading the loot tables failed: " + e.getMessage(), e);
+                        }
+                        lootIndex = index;
+                    }
+                    return Map.of("sources", index.getOrDefault(item, List.of()));
                 }, request.header("If-None-Match"));
             }
             case "GET /api/dump/data-ids" -> {

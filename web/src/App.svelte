@@ -1561,8 +1561,8 @@
    * A table the game already has (Minecraft's or a mod's), changed in the form: it is written to
    * kubejs/data under its own id, which replaces it. A table changed before opens as it was saved.
    */
-  async function changeLootTable() {
-    const chosen = await pickFor('loot');
+  async function changeLootTable(known?: string) {
+    const chosen = known ? { id: known } : await pickFor('loot');
     if (!chosen) {
       // Nothing picked on a form page: no empty page left behind.
       if (formMode.current === 'page' && !formMode.opened) await cancelPageForm();
@@ -1710,7 +1710,8 @@
         case 'lootmod':
           return await openLootModForm(null);
         case 'lootTable':
-          return await changeLootTable();
+          // `lootTable:minecraft:blocks/stone` (from the inspector): the table is already chosen.
+          return await changeLootTable(preset || undefined);
         case 'kubejsConfig':
           return await openConfigForm();
       }
@@ -2841,6 +2842,7 @@
             openTags();
           }}
           onchange={(kind, id) => void startTask(`modifyItem:${kind}:${id}`)}
+          onloot={(table) => void startTask(`lootTable:${table}`)}
           onobjects={(id) => {
             pageFocus.objectQuery = id;
             openObjects();

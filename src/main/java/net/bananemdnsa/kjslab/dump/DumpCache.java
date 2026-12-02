@@ -76,6 +76,7 @@ public final class DumpCache {
         forgetPrefix("loot:");
         forgetPrefix("recipe:");
         forgetPrefix("registry:");
+        forgetPrefix("loot-sources:");
     }
 
     /** Drops every part whose name starts with this, e.g. all registries. */

@@ -22,7 +22,7 @@ function takeToken(): string | null {
     sessionStorage.setItem(TOKEN_KEY, match[1]);
     // `&go=<page>` (from the game's inspector key) lands on that page; the token never stays.
     const go = location.hash.match(/[&?]go=([^&]+)/);
-    history.replaceState(null, '', location.pathname + (go ? `#${decodeURIComponent(go[1])}` : ''));
+    history.replaceState(null, '', location.pathname + (go ? `#${decodeURIComponent(go[1]).replace(/^#/, '')}` : ''));
   }
   return sessionStorage.getItem(TOKEN_KEY);
 }
