@@ -21,6 +21,7 @@
   import HelpToggle from '../help/HelpToggle.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
+  import { NATIVE_EVENTS, nativeEventOf } from './nativeEvents';
   import { COUNTER_OPS, CONDITION_KINDS, isBlockTrigger, SERVER_ACTIONS, SERVER_CONDITIONS, newAction, newCondition, newRule, TRIGGERS, writeRule, type Action, type Condition } from './rules';
 
   /** Triggers and actions in groups, so the long lists stay easy to scan. */
@@ -33,6 +34,7 @@
     ['commands', ['command', 'publicCommand', 'commandUsed', 'keyPressed']],
     ['world', ['explosionBefore', 'explosionAfter', 'serverLoaded']],
     ['stages', ['stageAdded', 'stageRemoved']],
+    ['engine', ['nativeEntity', 'nativeLevel']],
   ];
   const ACTION_GROUPS: [string, Action['kind'][]][] = [
     ['items', ['give', 'takeItem']],
@@ -134,6 +136,13 @@
           <input class="grow" bind:value={rule.target} placeholder={t('rule.chatHint')} spellcheck="false" />
         {:else if trigger.target === 'dimension'}
           <IdInput bind:value={rule.target} kind="other" pick={(k) => pick(k, 'minecraft:dimension')} placeholder={t('rule.dimensionHint')} />
+        {:else if trigger.target === 'class'}
+          <input class="grow mono" list="native-events" bind:value={rule.target} placeholder={t('rule.classHint')} spellcheck="false" />
+          <datalist id="native-events">
+            {#each NATIVE_EVENTS.filter((e) => e.kind === (rule.trigger === 'nativeEntity' ? 'entity' : 'level')) as e (e.className)}
+              <option value={e.className}>{t(`rule.native.${e.key}` as 'rule.native.attack')}</option>
+            {/each}
+          </datalist>
         {:else if trigger.target === 'key'}
           <input class="grow mono" bind:value={rule.target} oninput={() => (rule.target = rule.target.toLowerCase().replace(/[^a-z0-9_]/g, ''))} placeholder={t('rule.keyHint')} spellcheck="false" />
         {:else if trigger.target}

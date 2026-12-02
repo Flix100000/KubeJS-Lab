@@ -5,7 +5,7 @@
 import { parse, type AnyNode } from 'acorn';
 import { quote } from './calls';
 
-export type TargetKind = 'block' | 'item' | 'entity' | 'advancement' | 'command' | 'stage' | 'key' | 'seconds' | 'text' | 'dimension';
+export type TargetKind = 'block' | 'item' | 'entity' | 'advancement' | 'command' | 'stage' | 'key' | 'seconds' | 'text' | 'dimension' | 'class';
 
 export interface Trigger {
   /** Event, e.g. BlockEvents.rightClicked. */
@@ -21,6 +21,8 @@ export interface Trigger {
   server?: string;
   /** Whether `event.cancel()` stops what happened. */
   cancellable: boolean;
+  /** A NeoForge event heard through `NativeEvents`: the target is its Java class, not a filter. */
+  native?: boolean;
   /** A filter the event always gets, e.g. only players for a death. */
   fixed?: string;
   /**
@@ -133,6 +135,32 @@ export const TRIGGERS: Record<string, Trigger> = {
   explosionBefore: { event: 'LevelEvents.beforeExplosion', target: 'dimension', player: '', server: 'event.level.server', cancellable: true },
   explosionAfter: { event: 'LevelEvents.afterExplosion', target: 'dimension', player: '', server: 'event.level.server', cancellable: false },
   serverLoaded: { event: 'ServerEvents.loaded', target: null, player: '', server: 'event.server', cancellable: false },
+  // Any event of the game engine (NeoForge), by its class. The first one speaks of the player the
+  // event is about (`event.entity`, which must be a player); the second of the world it happens in.
+  nativeEntity: {
+    event: 'NativeEvents.onEvent',
+    target: 'class',
+    player: 'event.entity',
+    cancellable: false,
+    native: true,
+    prelude: {
+      write: () => ['if (!player.isPlayer()) return'],
+      read: (lines) => (lines[0] === 'if (!player.isPlayer()) return' ? { target: '', used: 1 } : null),
+    },
+  },
+  nativeLevel: {
+    event: 'NativeEvents.onEvent',
+    target: 'class',
+    player: '',
+    server: 'event.level.server',
+    cancellable: false,
+    native: true,
+    // A client-side world has no server: nothing to do there.
+    prelude: {
+      write: () => ['if (!server) return'],
+      read: (lines) => (lines[0] === 'if (!server) return' ? { target: '', used: 1 } : null),
+    },
+  },
 };
 export type TriggerId = keyof typeof TRIGGERS;
 
@@ -404,6 +432,7 @@ function actionLines(actions: Action[], trigger: Trigger): { lines: string[]; co
 /** The event line a rule starts with, e.g. `BlockEvents.broken('minecraft:stone', event => {`. */
 export function ruleHead(id: TriggerId, target: string): string {
   const trigger = TRIGGERS[id];
+  if (trigger.native) return `${trigger.event}(Java.loadClass(${quote(target.trim())}), event => {`;
   const filter = trigger.fixed ?? (trigger.target && !trigger.prelude && target.trim() ? target.trim() : '');
   return filter ? `${trigger.event}(${quote(filter)}, event => {` : `${trigger.event}(event => {`;
 }
@@ -475,7 +504,7 @@ export function writeRule(rule: RuleCall): { code: string; missing: boolean } {
   const head = ruleHead(rule.trigger, rule.target);
   // An own command or key needs its name; a timer needs a time.
   const unnamed =
-    ((trigger.target === 'command' || trigger.target === 'key') && !rule.target.trim()) ||
+    ((trigger.target === 'command' || trigger.target === 'key' || trigger.target === 'class') && !rule.target.trim()) ||
     (trigger.target === 'seconds' && !(Number(rule.target.replace(',', '.')) > 0));
   return { code: `${head}\n${lines.map((l) => `  ${l}`).join('\n')}\n})`, missing: actions.count === 0 || unnamed };
 }
@@ -502,6 +531,9 @@ export function ruleAt(source: string, offset: number): { start: number; end: nu
     const nodes = callback.body.body as AnyNode[];
     const body = nodes.map((s) => lineOf(source, s));
     const filter = args.length === 2 && args[0].type === 'Literal' && typeof args[0].value === 'string' ? args[0].value : '';
+    // `NativeEvents.onEvent(Java.loadClass('net.neoforged…'), event => {`: the class is the target.
+    const nativeClass =
+      name === 'NativeEvents.onEvent' && args.length === 2 ? javaClassOf(args[0]) : null;
     // Several triggers share an event (deaths, ticks): the player line, the fixed filter and the
     // prelude tell them apart. Triggers with a prelude are tried first, as they are the stricter.
     const candidates = (Object.keys(TRIGGERS) as TriggerId[])
@@ -511,15 +543,18 @@ export function ruleAt(source: string, offset: number): { start: number; end: nu
       const tr = TRIGGERS[trigger];
       // Only rules this form wrote: they start by naming the player.
       if (body[0] !== (tr.server ? `const server = ${tr.server}` : `const player = ${tr.player}`)) continue;
-      if (tr.fixed !== undefined && filter !== tr.fixed) continue;
-      if (tr.fixed === undefined && filter && (!tr.target || tr.prelude)) continue;
+      if (!!tr.native !== (nativeClass !== null)) continue;
+      if (!tr.native) {
+        if (tr.fixed !== undefined && filter !== tr.fixed) continue;
+        if (tr.fixed === undefined && filter && (!tr.target || tr.prelude)) continue;
+      }
       let from = 1;
       if (body[from] === 'if (!player) return') from++;
-      let target = tr.fixed !== undefined ? '' : filter;
+      let target = tr.native ? nativeClass! : tr.fixed !== undefined ? '' : filter;
       if (tr.prelude) {
         const read = tr.prelude.read(body.slice(from));
         if (!read) continue;
-        target = read.target;
+        if (!tr.native) target = read.target;
         from += read.used;
       }
       const call: RuleCall = { trigger, target, conditions: [], actions: [], extra: [] };
@@ -529,6 +564,15 @@ export function ruleAt(source: string, offset: number): { start: number; end: nu
     return null;
   }
   return null;
+}
+
+/** The class name of `Java.loadClass('…')`, or null for anything else. */
+function javaClassOf(node: AnyNode): string | null {
+  if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression') return null;
+  const callee = node.callee as { object: AnyNode; property: { name?: string } };
+  if (callee.object.type !== 'Identifier' || (callee.object as { name: string }).name !== 'Java' || callee.property.name !== 'loadClass') return null;
+  const arg = (node.arguments as AnyNode[])[0];
+  return arg?.type === 'Literal' && typeof arg.value === 'string' ? arg.value : null;
 }
 
 const lineOf = (source: string, node: AnyNode) => source.slice(node.start, node.end).replace(/;$/, '').trim();
