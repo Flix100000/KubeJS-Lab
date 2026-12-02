@@ -7,6 +7,8 @@
     call: ModifyCall | null;
     /** Items or blocks, fixed by the event around the cursor; null to choose. */
     kind: ModifyKind | null;
+    /** Targets to start a new change with (the inspector opens it for one item). */
+    targets?: string[];
     receiver: string;
     indent: string;
     /** Whether the event must be written around the call (no event at the cursor). */
@@ -47,7 +49,7 @@
   const start = request;
   const editing = start.call !== null;
   let kind = $state<ModifyKind>(start.call?.kind ?? start.kind ?? 'item');
-  let targets = $state<string[]>(start.call ? [...start.call.targets] : ['']);
+  let targets = $state<string[]>(start.call ? [...start.call.targets] : start.targets?.length ? [...start.targets] : ['']);
   let values = $state<Record<string, ModifyValue>>(start.call ? structuredClone($state.snapshot(start.call.values) as Record<string, ModifyValue>) : {});
   const extra = start.call?.extra ?? [];
   let moreOpen = $state(false);

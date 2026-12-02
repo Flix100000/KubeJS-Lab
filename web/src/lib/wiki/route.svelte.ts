@@ -4,7 +4,7 @@
 export type WikiKind = 'home' | 'basics' | 'addon' | 'group' | 'event' | 'binding' | 'recipe' | 'namespace' | 'registry' | 'class' | 'package' | 'search' | 'goal' | 'mods';
 
 export interface Route {
-  mode: 'start' | 'build' | 'pack' | 'editor' | 'wiki' | 'recipes' | 'tags' | 'objects';
+  mode: 'start' | 'build' | 'pack' | 'editor' | 'wiki' | 'recipes' | 'tags' | 'objects' | 'inspect';
   kind: WikiKind;
   id: string;
 }
@@ -16,6 +16,9 @@ export function parseHash(hash: string): Route {
   const build = hash.match(/^#\/build(?:\/(.+?))?\/?$/);
   if (build) return { mode: 'build', kind: 'home', id: build[1] ? decodeURIComponent(build[1]) : '' };
   if (/^#\/pack\/?$/.test(hash)) return { mode: 'pack', kind: 'home', id: '' };
+  // `#/inspect/<id>`: one item, block or entity (opened from the game or from a search).
+  const inspect = hash.match(/^#\/inspect\/(.+?)\/?$/);
+  if (inspect) return { mode: 'inspect', kind: 'home', id: decodeURIComponent(inspect[1]) };
   // `#/recipes/<recipe type>` opens the browser filtered to one type.
   const recipes = hash.match(/^#\/recipes(?:\/(.+))?\/?$/);
   if (recipes) return { mode: 'recipes', kind: 'home', id: recipes[1] ? decodeURIComponent(recipes[1]) : '' };
@@ -49,6 +52,11 @@ export function openRecipes(): void {
 /** The link to the recipe browser, filtered to one recipe type when given. */
 export function recipesHref(type = ''): string {
   return type ? `#/recipes/${encodeURIComponent(type)}` : '#/recipes';
+}
+
+/** The link to the page of one item, block or entity. */
+export function inspectHref(id: string): string {
+  return `#/inspect/${encodeURIComponent(id)}`;
 }
 
 export function openObjects(): void {

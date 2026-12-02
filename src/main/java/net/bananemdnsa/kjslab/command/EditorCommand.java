@@ -8,14 +8,26 @@ import net.bananemdnsa.kjslab.web.DirectWeb;
 import net.bananemdnsa.kjslab.web.EditorApi;
 import net.bananemdnsa.kjslab.web.EditorHttpServer;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 
 /**
  * {@code /kjslab}: tells the calling player's game to start its local web server and show a
@@ -33,7 +45,10 @@ public final class EditorCommand {
         event.getDispatcher().register(Commands.literal("kjslab")
                 .requires(EditorCommand::mayUse)
                 .executes(EditorCommand::open)
-                .then(Commands.literal("web").executes(EditorCommand::openWeb)));
+                .then(Commands.literal("web").executes(EditorCommand::openWeb))
+                .then(Commands.literal("here")
+                        .executes(context -> here(context, false))
+                        .then(Commands.literal("look").executes(context -> here(context, true)))));
     }
 
     /** Players with any editor permission, and the console (which only has the web link). */
@@ -61,8 +76,66 @@ public final class EditorCommand {
         if (api != null) {
             api.logOpen(player.getGameProfile().getName(), player.getUUID(), "open");
         }
-        PacketDistributor.sendToPlayer(player, new EditorNetwork.OpenEditor());
+        PacketDistributor.sendToPlayer(player, new EditorNetwork.OpenEditor(""));
         return 1;
+    }
+
+    /**
+     * {@code /kjslab here}: opens the editor on the page of what the player holds, or if the hands
+     * are empty what they look at. {@code /kjslab here look} always takes what they look at.
+     */
+    private static int here(CommandContext<CommandSourceStack> context, boolean lookOnly) {
+        CommandSourceStack source = context.getSource();
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            source.sendFailure(Component.translatable("kjslab.command.playerOnly"));
+            return 0;
+        }
+        if (!player.connection.hasChannel(EditorNetwork.OpenEditor.TYPE)) {
+            source.sendFailure(Component.translatable("kjslab.command.clientMissing"));
+            return 0;
+        }
+        ResourceLocation target = target(player, lookOnly);
+        if (target == null) {
+            source.sendFailure(Component.translatable("kjslab.here.nothing"));
+            return 0;
+        }
+        EditorApi api = ServerTunnel.api();
+        if (api != null) {
+            api.logOpen(player.getGameProfile().getName(), player.getUUID(), "inspect " + target);
+        }
+        PacketDistributor.sendToPlayer(player,
+                new EditorNetwork.OpenEditor("#/inspect/" + URLEncoder.encode(target.toString(), StandardCharsets.UTF_8)));
+        return 1;
+    }
+
+    /** The item in a hand, a mob or a dropped item or block in view: whatever is closest to the eyes. */
+    private static ResourceLocation target(ServerPlayer player, boolean lookOnly) {
+        if (!lookOnly) {
+            ItemStack held = player.getMainHandItem().isEmpty() ? player.getOffhandItem() : player.getMainHandItem();
+            if (!held.isEmpty()) {
+                return BuiltInRegistries.ITEM.getKey(held.getItem());
+            }
+        }
+        double reach = 8.0;
+        Vec3 eye = player.getEyePosition();
+        Vec3 view = player.getViewVector(1.0F);
+        Vec3 end = eye.add(view.scale(reach));
+        HitResult block = player.pick(reach, 1.0F, false);
+        EntityHitResult entity = ProjectileUtil.getEntityHitResult(player, eye, end,
+                player.getBoundingBox().expandTowards(view.scale(reach)).inflate(1.0),
+                candidate -> !candidate.isSpectator() && candidate.isPickable(), reach * reach);
+        double blockDistance = block.getType() == HitResult.Type.BLOCK ? block.getLocation().distanceToSqr(eye) : Double.MAX_VALUE;
+        if (entity != null && eye.distanceToSqr(entity.getLocation()) < blockDistance) {
+            if (entity.getEntity() instanceof ItemEntity dropped && !dropped.getItem().isEmpty()) {
+                return BuiltInRegistries.ITEM.getKey(dropped.getItem().getItem());
+            }
+            return BuiltInRegistries.ENTITY_TYPE.getKey(entity.getEntity().getType());
+        }
+        if (block instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+            return BuiltInRegistries.BLOCK.getKey(player.level().getBlockState(hit.getBlockPos()).getBlock());
+        }
+        return null;
     }
 
     private static int openWeb(CommandContext<CommandSourceStack> context) {

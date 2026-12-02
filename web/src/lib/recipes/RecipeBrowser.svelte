@@ -50,8 +50,9 @@
     serializer = type;
   });
   /** An item to follow: what makes it, or what uses it. */
-  let focus = $state<{ item: string; as: 'output' | 'input' } | null>(pageFocus.recipeItem ? { item: pageFocus.recipeItem, as: 'output' } : null);
+  let focus = $state<{ item: string; as: 'output' | 'input' } | null>(pageFocus.recipeItem ? { item: pageFocus.recipeItem, as: pageFocus.recipeAs } : null);
   pageFocus.recipeItem = null;
+  pageFocus.recipeAs = 'output';
   pageFocus.recipeQuery = '';
   let view = $state<'all' | 'clashes'>('all');
   let selected = $state(new Set<string>());

@@ -20,5 +20,9 @@
   "kjslab.permission.reload.description": "Daten und Server-Scripts aus dem Editor neu laden, wie /reload.",
   "kjslab.command.clientMissing": "Installiere die KubeJS-Lab-Mod auch in deinem Spiel: Der Editor läuft dort und spricht über deine Verbindung mit dem Server.",
   "kjslab.web.off": "Der direkte Web-Port ist aus. Schalte ihn in config/kjslab-common.toml ein (nur dedizierte Server) und starte den Server neu.",
-  "kjslab.web.link": "KubeJS Lab auf diesem Server: %s (nur für dich, gültig bis zum Serverstopp oder bis du erneut fragst)"
+  "kjslab.web.link": "KubeJS Lab auf diesem Server: %s (nur für dich, gültig bis zum Serverstopp oder bis du erneut fragst)",
+  "kjslab.here.nothing": "Halte ein Item oder schau einen Block oder Mob an.",
+  "kjslab.here.opened": "KubeJS Lab ist in deinem Browser offen: %s",
+  "key.kjslab.inspect": "In KubeJS Lab öffnen (Shift für das, was du ansiehst)",
+  "key.categories.kjslab": "KubeJS Lab"
 }

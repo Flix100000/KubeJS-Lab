@@ -5,9 +5,11 @@
 export const pageFocus = $state<{
   /** Recipes: follow this item (what makes it); the browser can switch to what uses it. */
   recipeItem: string | null;
+  /** Whether that item is followed as a result (what makes it) or an ingredient (what uses it). */
+  recipeAs: 'output' | 'input';
   recipeQuery: string;
   /** Tags: select this tag (item registry). */
   tag: string | null;
   tagQuery: string;
   objectQuery: string;
-}>({ recipeItem: null, recipeQuery: '', tag: null, tagQuery: '', objectQuery: '' });
+}>({ recipeItem: null, recipeAs: 'output', recipeQuery: '', tag: null, tagQuery: '', objectQuery: '' });

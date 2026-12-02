@@ -125,6 +125,8 @@
   import ProblemsPanel, { type PanelProblem } from './lib/ProblemsPanel.svelte';
   import TrashDialog from './lib/TrashDialog.svelte';
   import ScriptOptions from './lib/ScriptOptions.svelte';
+  import InspectPage from './lib/inspect/InspectPage.svelte';
+  import { pageFocus } from './lib/nav/pageFocus.svelte';
   import { canReloadScriptsOnly } from './lib/reloadScope';
   import { minimalEdit } from './lib/scriptHeaders';
   import { formatTime, locale, t, toggleLang } from './lib/i18n.svelte';
@@ -591,11 +593,12 @@
   const inRecipes = $derived(route.mode === 'recipes' && wikiAllowed);
   const inTags = $derived(route.mode === 'tags' && wikiAllowed);
   const inObjects = $derived(route.mode === 'objects' && wikiAllowed);
+  const inInspect = $derived(route.mode === 'inspect' && wikiAllowed);
   const inStart = $derived(route.mode === 'start');
   const inBuild = $derived(route.mode === 'build');
   const inPack = $derived(route.mode === 'pack');
   /** The editor's own views are hidden (but kept) while the wiki or the recipe browser is open. */
-  const away = $derived(inStart || inBuild || inPack || inWiki || inRecipes || inTags || inObjects);
+  const away = $derived(inStart || inBuild || inPack || inWiki || inRecipes || inTags || inObjects || inInspect);
 
   let searchOpen = $state(false);
   /** The reload as the strip on top shows it; ok/error stay for a moment, then fade back. */
@@ -614,6 +617,7 @@
     if (inRecipes) return [{ label: pageTitle('recipes') }];
     if (inTags) return [{ label: pageTitle('tags') }];
     if (inObjects) return [{ label: pageTitle('objects') }];
+    if (inInspect) return [{ label: t('inspect.title') }];
     if (inWiki) return [{ label: pageTitle('wiki'), href: '#/wiki' }];
     const file = current ? `${current}${dirty.has(current) ? ` (${t('status.unsaved')})` : ''}${readOnly ? ` (${t('status.readOnly')})` : ''}` : null;
     return file ? [{ label: pageTitle('editor'), href: '#/' }, { label: file }] : [{ label: pageTitle('editor') }];
@@ -1160,7 +1164,7 @@
   }
 
   /** The `modify` call under the cursor in the form, or a new one (with its event if there is none). */
-  async function modifyFormAtCursor(kind: ModifyKind | null) {
+  async function modifyFormAtCursor(kind: ModifyKind | null, targets?: string[]) {
     if (!editor) return;
     const model = editor.getModel();
     const position = editor.getPosition();
@@ -1177,6 +1181,7 @@
       const code = await showModifyForm(catalog, {
         call,
         kind: spot.event?.kind ?? kind,
+        targets,
         receiver: spot.event?.receiver ?? 'event',
         indent,
         wrap: !spot.event,
@@ -1652,8 +1657,11 @@
           return await builderFormAtCursor({ registry: 'item' });
         case 'block':
           return await builderFormAtCursor({ registry: 'block' });
-        case 'modifyItem':
-          return await modifyFormAtCursor('item');
+        case 'modifyItem': {
+          // `modifyItem:block:minecraft:stone` (from the inspector): what to change, already filled in.
+          const [what, ...target] = preset.split(':');
+          return await modifyFormAtCursor(what === 'block' ? 'block' : 'item', target.length > 0 ? [target.join(':')] : undefined);
+        }
         case 'tier':
           return await tierFormAtCursor({ event: null, call: null });
         case 'creative':
@@ -2815,6 +2823,32 @@
         canWrite={canWrite(me, 'assets/x.json')}
         onerror={showError}
       />
+    </section>
+  {/if}
+  {#if inInspect}
+    <section class="wiki-area">
+      {#key route.id}
+        <InspectPage
+          id={route.id}
+          canEdit={canWrite(me, 'startup_scripts/x.js')}
+          onrecipes={(id, as) => {
+            pageFocus.recipeItem = id;
+            pageFocus.recipeAs = as;
+            openRecipes();
+          }}
+          ontag={(tag) => {
+            pageFocus.tag = tag;
+            openTags();
+          }}
+          onchange={(kind, id) => void startTask(`modifyItem:${kind}:${id}`)}
+          onobjects={(id) => {
+            pageFocus.objectQuery = id;
+            openObjects();
+          }}
+          onwiki={(registry) => openWiki('registry', registry)}
+          onerror={showError}
+        />
+      {/key}
     </section>
   {/if}
   {#if inTags}

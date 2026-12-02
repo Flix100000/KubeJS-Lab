@@ -20,7 +20,9 @@ function takeToken(): string | null {
   const match = location.hash.match(/token=([0-9a-f]+)/);
   if (match) {
     sessionStorage.setItem(TOKEN_KEY, match[1]);
-    history.replaceState(null, '', location.pathname);
+    // `&go=<page>` (from the game's inspector key) lands on that page; the token never stays.
+    const go = location.hash.match(/[&?]go=([^&]+)/);
+    history.replaceState(null, '', location.pathname + (go ? `#${decodeURIComponent(go[1])}` : ''));
   }
   return sessionStorage.getItem(TOKEN_KEY);
 }

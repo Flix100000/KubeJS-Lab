@@ -2,6 +2,7 @@ package net.bananemdnsa.kjslab;
 
 import com.mojang.logging.LogUtils;
 import net.bananemdnsa.kjslab.client.ClientEditor;
+import net.bananemdnsa.kjslab.client.InspectKey;
 import net.bananemdnsa.kjslab.command.EditorCommand;
 import net.bananemdnsa.kjslab.net.EditorNetwork;
 import net.bananemdnsa.kjslab.net.ServerTunnel;
@@ -47,6 +48,7 @@ public class KjsLab {
                 ServerTunnel.forget(event.getEntity().getUUID()));
         if (FMLEnvironment.dist.isClient()) {
             ClientEditor.init();
+            InspectKey.init(modBus);
         }
     }
 }

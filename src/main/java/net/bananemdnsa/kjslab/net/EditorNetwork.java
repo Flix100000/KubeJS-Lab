@@ -5,6 +5,7 @@ import net.bananemdnsa.kjslab.KjsLab;
 import net.bananemdnsa.kjslab.client.ClientEditor;
 import net.bananemdnsa.kjslab.client.ClientTunnel;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -20,15 +21,19 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
  */
 public final class EditorNetwork {
     /** Bumped when the packets change, so mismatched versions refuse to talk instead of misreading. */
-    private static final String VERSION = "2";
+    private static final String VERSION = "3";
 
     private EditorNetwork() {
     }
 
-    /** Server to player: start the local web server and show the link. */
-    public record OpenEditor() implements CustomPacketPayload {
+    /**
+     * Server to player: start the local web server and show the link. A {@code route} (like
+     * {@code #/inspect/minecraft%3Astone}) opens the browser on that page right away; empty only
+     * shows the link in chat.
+     */
+    public record OpenEditor(String route) implements CustomPacketPayload {
         public static final Type<OpenEditor> TYPE = new Type<>(location("open_editor"));
-        public static final StreamCodec<ByteBuf, OpenEditor> CODEC = StreamCodec.unit(new OpenEditor());
+        public static final StreamCodec<ByteBuf, OpenEditor> CODEC = ByteBufCodecs.STRING_UTF8.map(OpenEditor::new, OpenEditor::route);
 
         @Override
         public Type<OpenEditor> type() {
@@ -83,7 +88,7 @@ public final class EditorNetwork {
         PayloadRegistrar registrar = event.registrar(VERSION).optional().executesOn(HandlerThread.NETWORK);
         // Lambdas rather than method references, so a dedicated server never loads the client classes.
         registrar.playToClient(OpenEditor.TYPE, OpenEditor.CODEC,
-                (payload, context) -> context.enqueueWork(() -> ClientEditor.open()));
+                (payload, context) -> context.enqueueWork(() -> ClientEditor.open(payload.route())));
         registrar.playToClient(ResponseChunk.TYPE, ResponseChunk.CODEC,
                 (payload, context) -> ClientTunnel.receive(payload));
         registrar.playToServer(RequestChunk.TYPE, RequestChunk.CODEC, ServerTunnel::receive);

@@ -3,6 +3,7 @@ package net.bananemdnsa.kjslab.client;
 import net.bananemdnsa.kjslab.KjsLab;
 import net.bananemdnsa.kjslab.web.EditorHttpServer;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -13,6 +14,8 @@ import net.neoforged.neoforge.common.NeoForge;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Set;
 
 /**
@@ -32,8 +35,11 @@ public final class ClientEditor {
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> stop());
     }
 
-    /** Main thread, when the server answered /kjslab. Shows the link in chat. */
-    public static synchronized void open() {
+    /**
+     * Main thread, when the server answered /kjslab. Shows the link in chat; with a route (from
+     * {@code /kjslab here} or the inspector key) opens the browser on that page right away.
+     */
+    public static synchronized void open(String route) {
         Minecraft minecraft = Minecraft.getInstance();
         try {
             if (web == null) {
@@ -52,6 +58,19 @@ public final class ClientEditor {
             return;
         }
         String url = link;
+        if (route != null && !route.isEmpty()) {
+            // The page to land on rides along with the token; the editor takes both from the address.
+            String target = url + "&go=" + URLEncoder.encode(route, StandardCharsets.UTF_8);
+            Util.getPlatform().openUri(target);
+            Component again = Component.translatable("kjslab.command.open.link").withStyle(style -> style
+                    .withColor(ChatFormatting.AQUA)
+                    .withUnderlined(true)
+                    .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, target))
+                    .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                            Component.translatable("kjslab.command.open.hover"))));
+            minecraft.gui.getChat().addMessage(Component.translatable("kjslab.here.opened", again));
+            return;
+        }
         if (!net.neoforged.fml.loading.FMLEnvironment.production) {
             // Dev client only: lets automated tests reach the editor without clicking the chat link.
             KjsLab.LOGGER.info("Editor link (dev only): {}", url);

@@ -1,0 +1,234 @@
+<script lang="ts">
+  // One item, block or entity: what it is, which recipes make and use it, which tags it is in, and
+  // the ways to change it. Opened from the game (the inspector key looks at what the player holds
+  // or points at) or from a link; everything here is an entry point into the tools that exist.
+  import { onMount } from 'svelte';
+  import EmptyState from '../ui/EmptyState.svelte';
+  import Icon from '../ui/Icon.svelte';
+  import Loading from '../ui/Loading.svelte';
+  import PageHeader from '../ui/PageHeader.svelte';
+  import { blockIcon, entityIcon, itemIcon, spawnEggIcon } from '../icons';
+  import { t } from '../i18n.svelte';
+  import { loadMeta, loadRecipeIds, loadRegistry, type RecipeEntry } from '../wiki/data';
+
+  interface Props {
+    /** The registry id, e.g. `minecraft:stone`; a block state or a count prefix is ignored. */
+    id: string;
+    canEdit: boolean;
+    onrecipes: (id: string, as: 'output' | 'input') => void;
+    ontag: (tag: string) => void;
+    /** Opens the form that changes this item or block. */
+    onchange: (kind: 'item' | 'block', id: string) => void;
+    onobjects: (id: string) => void;
+    onwiki: (registry: string) => void;
+    onerror: (error: unknown) => void;
+  }
+
+  let { id: rawId, canEdit, onrecipes, ontag, onchange, onobjects, onwiki, onerror }: Props = $props();
+
+  const id = $derived(rawId.replace(/\[.*$/, '').replace(/^\d+x\s+/, '').replace(/^#/, ''));
+
+  interface Info {
+    isItem: boolean;
+    isBlock: boolean;
+    isEntity: boolean;
+    name: string;
+    modName: string;
+    itemTags: string[];
+    blockTags: string[];
+    madeBy: RecipeEntry[];
+    usedIn: RecipeEntry[];
+  }
+
+  let info = $state<Info | null>(null);
+  let missing = $state(false);
+
+  async function load(target: string) {
+    info = null;
+    missing = false;
+    try {
+      const [items, blocks, entities, recipes, meta] = await Promise.all([
+        loadRegistry('minecraft:item'),
+        loadRegistry('minecraft:block'),
+        loadRegistry('minecraft:entity_type'),
+        loadRecipeIds().catch(() => [] as RecipeEntry[]),
+        loadMeta().catch(() => null),
+      ]);
+      const item = items.entries.find((e) => e.id === target);
+      const block = blocks.entries.find((e) => e.id === target);
+      const entity = entities.entries.find((e) => e.id === target);
+      if (!item && !block && !entity) {
+        missing = true;
+        return;
+      }
+      const namespace = target.includes(':') ? target.split(':')[0] : 'minecraft';
+      info = {
+        isItem: !!item,
+        isBlock: !!block,
+        isEntity: !!entity,
+        name: (item ?? block ?? entity)?.name ?? target,
+        modName: meta?.mods.find((m) => m.id === namespace)?.name ?? namespace,
+        itemTags: items.tags.filter((tag) => tag.values.includes(target)).map((tag) => tag.id),
+        blockTags: blocks.tags.filter((tag) => tag.values.includes(target)).map((tag) => tag.id),
+        madeBy: recipes.filter((r) => r.output === target),
+        usedIn: recipes.filter((r) => (r.uses ?? []).includes(target)),
+      };
+    } catch (error) {
+      onerror(error);
+      missing = true;
+    }
+  }
+
+  // Mounted fresh for each id (the caller keys it), so it loads once.
+  onMount(() => void load(id));
+
+  const icons = $derived(info?.isEntity && !info.isItem && !info.isBlock ? [entityIcon(id), spawnEggIcon(id)] : info?.isBlock && !info.isItem ? [blockIcon(id), itemIcon(id)] : [itemIcon(id)]);
+  const sample = (list: RecipeEntry[]) => list.slice(0, 6);
+</script>
+
+<div class="page">
+  {#if missing}
+    <PageHeader icon="minecraft:barrier" title={t('inspect.title')} text={id} />
+    <EmptyState icon="minecraft:barrier" title={t('inspect.missing', { id })} />
+  {:else if !info}
+    <Loading />
+  {:else}
+    <header class="head">
+      <Icon srcs={icons} kind="item" size={64} />
+      <div class="words">
+        <h1 class="pixel">{info.name}</h1>
+        <p><code>{id}</code> · {info.modName}</p>
+        <p class="kinds">
+          {#if info.isItem}<span class="chip">{t('inspect.item')}</span>{/if}
+          {#if info.isBlock}<span class="chip">{t('inspect.block')}</span>{/if}
+          {#if info.isEntity}<span class="chip">{t('inspect.entity')}</span>{/if}
+        </p>
+      </div>
+    </header>
+
+    {#if info.isItem || info.isBlock}
+      <h2>{t('inspect.recipes')}</h2>
+      <div class="cards">
+        <section class="card">
+          <h3>{t('inspect.madeBy', { count: String(info.madeBy.length) })}</h3>
+          {#each sample(info.madeBy) as r (r.id)}<div class="row"><code>{r.id}</code><span class="muted">{r.type ?? ''}</span></div>{/each}
+          {#if info.madeBy.length > 6}<p class="muted">{t('inspect.more', { count: String(info.madeBy.length - 6) })}</p>{/if}
+          <button type="button" class="secondary" disabled={info.madeBy.length === 0} onclick={() => onrecipes(id, 'output')}>{t('inspect.showRecipes')}</button>
+        </section>
+        <section class="card">
+          <h3>{t('inspect.usedIn', { count: String(info.usedIn.length) })}</h3>
+          {#each sample(info.usedIn) as r (r.id)}<div class="row"><code>{r.id}</code><span class="muted">{r.type ?? ''}</span></div>{/each}
+          {#if info.usedIn.length > 6}<p class="muted">{t('inspect.more', { count: String(info.usedIn.length - 6) })}</p>{/if}
+          <button type="button" class="secondary" disabled={info.usedIn.length === 0} onclick={() => onrecipes(id, 'input')}>{t('inspect.showRecipes')}</button>
+        </section>
+      </div>
+    {/if}
+
+    {#if info.itemTags.length > 0 || info.blockTags.length > 0}
+      <h2>{t('inspect.tags')}</h2>
+      <p class="chips">
+        {#each info.itemTags as tag (tag)}<button type="button" class="chip action" onclick={() => ontag(tag)}>#{tag}</button>{/each}
+        {#each info.blockTags as tag (`b:${tag}`)}<span class="chip">#{tag} · {t('inspect.block')}</span>{/each}
+      </p>
+    {/if}
+
+    <h2>{t('inspect.actions')}</h2>
+    <p class="actions">
+      {#if info.isItem}<button type="button" onclick={() => onchange('item', id)} disabled={!canEdit}>{t('inspect.changeItem')}</button>{/if}
+      {#if info.isBlock}<button type="button" onclick={() => onchange('block', id)} disabled={!canEdit}>{t('inspect.changeBlock')}</button>{/if}
+      {#if info.isItem || info.isBlock}<button type="button" class="secondary" onclick={() => onobjects(id)}>{t('inspect.rename')}</button>{/if}
+      <button type="button" class="secondary" onclick={() => onwiki(info!.isItem ? 'minecraft:item' : info!.isBlock ? 'minecraft:block' : 'minecraft:entity_type')}>{t('inspect.wiki')}</button>
+    </p>
+  {/if}
+</div>
+
+<style>
+  .page {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 24px 20px 40px;
+  }
+  .head {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .words h1 {
+    margin: 0;
+    font-size: 26px;
+  }
+  .words p {
+    margin: 4px 0 0;
+    color: var(--text-muted);
+  }
+  h2 {
+    margin: 26px 0 8px;
+    font: 500 12px/1.4 var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-faint);
+  }
+  h3 {
+    margin: 0 0 8px;
+    font-size: 15px;
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 12px;
+  }
+  .card {
+    background: var(--panel, var(--bar));
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .card button {
+    margin-top: 8px;
+    align-self: flex-start;
+  }
+  .row {
+    display: flex;
+    gap: 10px;
+    justify-content: space-between;
+    font-size: 13px;
+  }
+  .row code {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .muted {
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+  .chips,
+  .kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chip {
+    padding: 2px 9px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 13px;
+    background: var(--bar);
+    color: var(--text);
+  }
+  .chip.action {
+    cursor: pointer;
+  }
+  .chip.action:hover {
+    border-color: var(--brand);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+</style>
