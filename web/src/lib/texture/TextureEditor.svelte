@@ -13,11 +13,11 @@
 <script lang="ts">
   import Loading from '../ui/Loading.svelte';
   import { onMount } from 'svelte';
-  import { readAsset, textureUrl, writeAsset } from '../api';
+  import { createFile, readAsset, readFile, textureUrl, writeAsset, writeFile } from '../api';
   import { t } from '../i18n.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import EffectNote from '../help/EffectNote.svelte';
-  import { blank, colorsOf, copy, fill, flip, fromHex, get, resize, set, tint, toHex, type Picture, type Rgba } from './pixels';
+  import { addFrame, blank, colorsOf, copy, fill, flip, frameCount, frameOf, fromHex, get, mcmeta, oreOverlay, readMcmeta, removeFrame, resize, set, tint, toHex, type Picture, type Rgba } from './pixels';
 
   interface Props {
     request: TextureRequest;
@@ -39,6 +39,13 @@
   let mirror = $state(false);
   let grid = $state(true);
   let tintColor = $state('#5aa02c');
+  /** The colour of the ore a stone is turned into, and which arrangement of it (another number, another look). */
+  let oreColor = $state('#d94a4a');
+  let orePattern = $state(0);
+  /** An animation strip: ticks per frame, smooth blending, and the frame the preview shows now. */
+  let frametime = $state(2);
+  let interpolate = $state(false);
+  let previewFrame = $state(0);
   let tintStrength = $state(0.7);
   let loading = $state(true);
   let saving = $state(false);
@@ -62,6 +69,17 @@
     void history;
     return toDataUrl(picture);
   });
+  const frames = $derived((void history, frameCount(picture)));
+  /** The preview of the animation: frame by frame, as fast as the game would play it. */
+  const frameUrl = $derived.by(() => {
+    void history;
+    return frames > 1 ? toDataUrl(frameOf(picture, previewFrame % frames)) : '';
+  });
+  $effect(() => {
+    if (frames <= 1) return;
+    const timer = setInterval(() => (previewFrame = (previewFrame + 1) % frames), Math.max(1, Number(frametime) || 1) * 50);
+    return () => clearInterval(timer);
+  });
 
   onMount(() => {
     readAsset(request.path)
@@ -69,6 +87,12 @@
         if (blob) {
           picture = await decode(blob);
           exists = true;
+          // An animation keeps its speed in a file beside the picture.
+          const meta = await readFile(`${request.path}.mcmeta`).then((f) => readMcmeta(f.content)).catch(() => null);
+          if (meta) {
+            frametime = meta.frametime;
+            interpolate = meta.interpolate;
+          }
         }
       })
       .catch((error) => (message = t('texture.loadFailed', { error: String(error instanceof Error ? error.message : error) })))
@@ -248,6 +272,7 @@
       const blob = await new Promise<Blob | null>((ok) => toCanvas(picture).toBlob(ok, 'image/png'));
       if (!blob) throw new Error('PNG');
       await writeAsset(request.path, blob);
+      if (frames > 1) await saveMeta();
       dirty = false;
       request.resolve(true);
     } catch (error) {
@@ -255,6 +280,14 @@
     } finally {
       saving = false;
     }
+  }
+  /** The animation speed beside a strip of frames (`<picture>.png.mcmeta`). */
+  async function saveMeta() {
+    const path = `${request.path}.mcmeta`;
+    const text = mcmeta(Number(frametime) || 1, interpolate);
+    const old = await readFile(path).catch(() => null);
+    if (old) await writeFile(path, text, old.hash);
+    else await createFile(path, text);
   }
   function cancel() {
     if (dirty && !confirm(t('texture.discard'))) return;
@@ -345,6 +378,30 @@
             <input type="range" min="0" max="1" step="0.05" bind:value={tintStrength} aria-label={t('texture.tintStrength')} />
           </span>
           <button type="button" class="quiet" onclick={() => replace(tint(picture, fromHex(tintColor), Number(tintStrength)))}>{t('texture.tintApply')}</button>
+        </div>
+
+        <div class="section">
+          <span class="section-title">{t('texture.ore')}</span>
+          <span class="row">
+            <input type="color" bind:value={oreColor} aria-label={t('texture.oreColor')} />
+            <button type="button" class="quiet" onclick={() => replace(oreOverlay(picture, fromHex(oreColor), orePattern))} title={t('texture.oreHint')}>{t('texture.oreApply')}</button>
+            <button type="button" class="quiet" onclick={() => (orePattern += 1)} title={t('texture.oreAnother')} aria-label={t('texture.oreAnother')}>⟳</button>
+          </span>
+        </div>
+
+        <div class="section">
+          <span class="section-title">{t('texture.animation')} · {t('texture.frames', { count: String(frames) })}</span>
+          <span class="row">
+            <button type="button" class="quiet" onclick={() => replace(addFrame(picture))} title={t('texture.frameAddHint')}>{t('texture.frameAdd')}</button>
+            <button type="button" class="quiet" onclick={() => replace(removeFrame(picture))} disabled={frames <= 1}>{t('texture.frameRemove')}</button>
+          </span>
+          {#if frames > 1}
+            <span class="row">
+              <label>{t('texture.frametime')} <input type="number" min="1" step="1" bind:value={frametime} style="width: 4em" /></label>
+              <label><input type="checkbox" bind:checked={interpolate} /> {t('texture.interpolate')}</label>
+            </span>
+            <img src={frameUrl} alt="" width={picture.width * 3} height={picture.width * 3} class="frame" />
+          {/if}
         </div>
 
         <div class="section">

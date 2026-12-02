@@ -40,7 +40,7 @@ public final class KubeJsFiles {
     public static final int MAX_ASSET_BYTES = 8 * 1024 * 1024;
     private static final int MAX_ENTRIES = 10_000;
     // Text files only: the editor has nothing useful to show for a texture or a sound.
-    private static final Set<String> EDITABLE = Set.of("js", "json", "txt", "md");
+    private static final Set<String> EDITABLE = Set.of("js", "json", "txt", "md", "mcmeta");
     // Pictures and sounds under assets/, read and written as bytes (texture editor, sound form).
     private static final Set<String> ASSETS = Set.of("png", "ogg");
     /** Largest texture side; 1024 leaves room for animated strips of 16 px frames, too. */

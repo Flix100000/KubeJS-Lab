@@ -113,6 +113,13 @@ class KubeJsFilesTest {
     }
 
     @Test
+    void animationMetadataBesideATextureIsAnEditableFile() throws IOException {
+        files.createFile("assets/kubejs/textures/block/ruby.png.mcmeta");
+        files.write("assets/kubejs/textures/block/ruby.png.mcmeta", "{\"animation\":{}}".getBytes(StandardCharsets.UTF_8));
+        assertEquals("{\"animation\":{}}", files.read("assets/kubejs/textures/block/ruby.png.mcmeta"));
+    }
+
+    @Test
     void picturesUnderAssetsAreReadAndWrittenAsBytes() throws IOException {
         java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB);
         image.setRGB(3, 4, 0xffff0000);

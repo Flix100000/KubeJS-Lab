@@ -14,7 +14,7 @@ self.MonacoEnvironment = {
 
 export function languageFor(path: string): string {
   if (path.endsWith('.js')) return 'javascript';
-  if (path.endsWith('.json')) return 'json';
+  if (path.endsWith('.json') || path.endsWith('.mcmeta')) return 'json';
   if (path.endsWith('.md')) return 'markdown';
   return 'plaintext';
 }
