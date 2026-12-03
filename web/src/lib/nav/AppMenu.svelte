@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
   import { t } from '../i18n.svelte';
 
   interface Props {
@@ -14,13 +13,11 @@
     onactivity?: () => void;
     /** Opens the share dialog (export and import a part of the pack). */
     onshare?: () => void;
-    /** Actions that do not fit the bar on narrow windows; shown here only then. */
-    narrow?: Snippet<[() => void]>;
     /** Open above the button (the menu sits at the bottom of the rail). */
     up?: boolean;
   }
 
-  let { user, consoleOpen, onconsole, onlang, onsettings, ongamefiles, onactivity, onshare, narrow, up = false }: Props = $props();
+  let { user, consoleOpen, onconsole, onlang, onsettings, ongamefiles, onactivity, onshare, up = false }: Props = $props();
   let open = $state(false);
   const close = () => (open = false);
 </script>
@@ -34,7 +31,6 @@
     <div class="backdrop" onclick={close}></div>
     <div class="menu" class:up role="menu" tabindex="-1" onkeydown={(e) => e.key === 'Escape' && close()}>
       {#if user}<span class="user">{user}</span>{/if}
-      {#if narrow}<div class="narrow">{@render narrow(close)}</div>{/if}
       <button type="button" class="quiet" class:active={consoleOpen} role="menuitem" onclick={() => (onconsole(), close())} title={t('console.title')}>{t('console.button')}</button>
       {#if onshare}
         <button type="button" class="quiet" role="menuitem" onclick={() => (onshare(), close())} title={t('share.hint')}>{t('share.title')}</button>
@@ -109,24 +105,5 @@
     color: var(--text-faint);
     font: 13px var(--font-mono);
     border-bottom: 1px solid var(--line);
-  }
-
-  .narrow {
-    display: none;
-    flex-direction: column;
-    gap: 2px;
-    padding-bottom: 4px;
-    margin-bottom: 2px;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .narrow :global(button) {
-    text-align: left;
-  }
-
-  @media (max-width: 1380px) {
-    .narrow {
-      display: flex;
-    }
   }
 </style>

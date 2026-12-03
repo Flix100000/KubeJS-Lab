@@ -62,6 +62,7 @@
   import AppMenu from './lib/nav/AppMenu.svelte';
   import Rail from './lib/nav/Rail.svelte';
   import RailStatus from './lib/nav/RailStatus.svelte';
+  import EditorToolbar from './lib/EditorToolbar.svelte';
   import { railArea } from './lib/nav/rail';
   import { rail, setRailCollapsed } from './lib/nav/railState.svelte';
   import TaskSearch from './lib/nav/TaskSearch.svelte';
@@ -699,8 +700,8 @@
     if (inObjects) return [{ label: pageTitle('objects') }];
     if (inInspect) return [{ label: t('inspect.title') }];
     if (inWiki) return [{ label: pageTitle('wiki'), href: '#/wiki' }];
-    const file = current ? `${current}${dirty.has(current) ? ` (${t('status.unsaved')})` : ''}${readOnly ? ` (${t('status.readOnly')})` : ''}` : null;
-    return file ? [{ label: pageTitle('editor'), href: '#/' }, { label: file }] : [{ label: pageTitle('editor') }];
+    // The open file's name, folder and state are in the tool row above it.
+    return [{ label: pageTitle('editor') }];
   });
 
   // Files worked on in the code editor go to "Continue" on the main menu, with the cursor line.
@@ -2843,15 +2844,6 @@
             onactivity={me?.game ? () => (activityOpen = true) : undefined}
             onshare={me?.read ? () => (shareOpen = true) : undefined}
           >
-            {#snippet narrow(close)}
-              {#if !away}
-                <button class="quiet" class:active={showBlocks} onclick={() => (toggleBlocks(), close())} disabled={!canShowBlocks(current) || readOnly}>{showBlocks ? t('action.code') : t('action.blocks')}</button>
-                <button class="quiet" onclick={() => (close(), formAtCursor())} disabled={formKind === null || showBlocks}>{t('action.form')}</button>
-                <button class="quiet" onclick={() => (close(), openPicker())} disabled={!current || readOnly}>{t('action.insertId')}</button>
-                <button class="quiet" onclick={() => ((scriptOptionsOpen = true), close())} disabled={!hasScriptOptions(current) || readOnly || showBlocks}>{t('action.scriptOptions')}</button>
-                <button class="quiet" class:active={historyOpen} onclick={() => ((historyOpen = !historyOpen), close())} disabled={!current}>{t('action.history')}</button>
-              {/if}
-            {/snippet}
           </AppMenu>
         {/snippet}
       </RailStatus>
@@ -2861,24 +2853,6 @@
   {#if !inStart}
     <TopBar crumbs={crumbs} progress={reloadProgress} onsearch={() => (searchOpen = true)}>
       {#snippet actions()}
-        {#if !away}
-          <span class="tool-group fold">
-          <button class="quiet" class:active={showBlocks} onclick={toggleBlocks} disabled={!canShowBlocks(current) || readOnly} title={t('action.blocks.title')}>
-            {showBlocks ? t('action.code') : t('action.blocks')}
-          </button>
-          <button class="quiet" onclick={formAtCursor} disabled={formKind === null || showBlocks} title={t('action.form.title')}>{t('action.form')}</button>
-          <button class="quiet" onclick={openPicker} disabled={!current || readOnly} title="Ctrl+Alt+I">{t('action.insertId')}</button>
-          <button class="quiet" onclick={() => (scriptOptionsOpen = true)} disabled={!hasScriptOptions(current) || readOnly || showBlocks} title={t('action.scriptOptions.title')}>{t('action.scriptOptions')}</button>
-          <button class="quiet" class:active={historyOpen} onclick={() => (historyOpen = !historyOpen)} disabled={!current}>{t('action.history')}</button>
-          </span>
-          <button class="secondary" onclick={save} disabled={!current || busy || readOnly || !dirty.has(current)} title="Ctrl+S">{t('action.save')}</button>
-          {#if reloadable(current)}
-            {#if quickReload(current)}
-              <button class="quiet" onclick={() => saveAndReload(true)} disabled={reloading || busy}>{t('action.fullReload')}</button>
-            {/if}
-            <button onclick={() => saveAndReload()} disabled={reloading || busy} title={quickReload(current) ? t('action.saveReloadScripts.title', { key: settings.keySaveReload }) : settings.keySaveReload}>{quickReload(current) ? t('action.saveReloadScripts') : t('action.saveReload')}</button>
-          {/if}
-        {/if}
         {#if pending.length > 0}
           <button class="collected" onclick={reviewCollected} title={t('collect.reviewHint')}>{t('collect.review', { count: String(pending.length) })}</button>
         {/if}
@@ -3062,6 +3036,31 @@
   <main class:hidden={away}>
     {#if tabs.length > 0}
       <TabBar {tabs} {current} onselect={openFile} onclose={requestClose} />
+    {/if}
+    {#if current}
+      <EditorToolbar
+        path={current}
+        scriptType={scriptTypeOf(current)}
+        dirty={dirty.has(current)}
+        {readOnly}
+        {showBlocks}
+        canBlocks={canShowBlocks(current)}
+        canForm={formKind !== null}
+        canOptions={hasScriptOptions(current)}
+        {historyOpen}
+        reloadable={reloadable(current)}
+        quick={quickReload(current)}
+        {busy}
+        {reloading}
+        keySaveReload={settings.keySaveReload}
+        ontoggleblocks={toggleBlocks}
+        onform={formAtCursor}
+        onpick={openPicker}
+        onoptions={() => (scriptOptionsOpen = true)}
+        onhistory={() => (historyOpen = !historyOpen)}
+        onsave={save}
+        onsavereload={(full) => saveAndReload(full)}
+      />
     {/if}
     {#if colleagues.length > 0}
       <div class="presence" role="status">{t('presence.note', { names: colleagues.join(', ') })}</div>
@@ -3360,25 +3359,6 @@
   .console-split {
     grid-area: console;
     align-self: start;
-  }
-  /* The editor's tools: one quiet group beside Save. */
-  .tool-group {
-    display: flex;
-    align-items: center;
-    gap: 0;
-    padding: 2px;
-    background: var(--bg-sunken);
-    border-radius: var(--radius);
-  }
-  .tool-group :global(button) {
-    padding: 3px 10px;
-    font-size: 14px;
-  }
-  /* Editor tools fold into the ⋯ menu on narrow windows (AppMenu shows them there). */
-  @media (max-width: 1380px) {
-    .fold {
-      display: none;
-    }
   }
   /* Browsers fill the page under a slim header. */
   .tool-page {
