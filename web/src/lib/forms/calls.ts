@@ -2,6 +2,7 @@
 // `ServerEvents.tags('item', event => { ... })`) and the call statement in it the cursor is on.
 
 import { parse, type AnyNode, type Node } from 'acorn';
+import { insertsInside } from './bodyLine';
 
 const OPTIONS = { ecmaVersion: 'latest', sourceType: 'script', allowReturnOutsideFunction: true } as const;
 
@@ -33,6 +34,7 @@ export function spotAt(source: string, offset: number, events: string[]): { even
   }
   let event: EventSpot | null = null;
   let call: CallSpot | null = null;
+  let inside = false;
   const visit = (node: unknown) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) return node.forEach(visit);
@@ -49,6 +51,7 @@ export function spotAt(source: string, offset: number, events: string[]): { even
           target: first?.type === 'Literal' && typeof first.value === 'string' ? first.value : null,
           receiver: callback.params[0].name,
         };
+        inside = insertsInside(source, offset, callback);
         call = null;
       }
     }
@@ -67,6 +70,8 @@ export function spotAt(source: string, offset: number, events: string[]): { even
     for (const value of Object.values(n)) if (value && typeof value === 'object') visit(value);
   };
   visit(program);
+  // New code goes below the cursor's line: on the event's closing line that would be outside it.
+  if (!call && !inside) event = null;
   return { event, call };
 }
 

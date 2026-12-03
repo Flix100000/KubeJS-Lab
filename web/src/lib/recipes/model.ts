@@ -8,6 +8,7 @@ import { parse, type AnyNode, type Expression, type Node } from 'acorn';
 import type { RecipeKey, RecipeType } from '../wiki/data';
 import { registryOfName, registryOfType } from '../registryHints';
 import { splitStack } from './components';
+import { insertsInside } from '../forms/bodyLine';
 
 // ------------------------------------------------------------ widgets
 
@@ -438,6 +439,7 @@ export function findAt(
   }
   let found: FoundCall | null = null;
   let receiver: string | null = null;
+  let inside = false;
   const visit = (node: unknown) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) return node.forEach(visit);
@@ -451,7 +453,10 @@ export function findAt(
       n.arguments.length >= 1
     ) {
       const callback = n.arguments[n.arguments.length - 1];
-      if (callback.type === 'ArrowFunctionExpression' && callback.params[0]?.type === 'Identifier') receiver = callback.params[0].name;
+      if (callback.type === 'ArrowFunctionExpression' && callback.params[0]?.type === 'Identifier') {
+        receiver = callback.params[0].name;
+        inside = insertsInside(source, offset, callback);
+      }
     }
     if (n.type === 'ExpressionStatement' && n.expression.type === 'CallExpression') {
       const call = readCall(n.expression, source, types, keyWidget);
@@ -460,6 +465,8 @@ export function findAt(
     for (const value of Object.values(n)) if (value && typeof value === 'object') visit(value);
   };
   visit(program);
+  // A new recipe goes below the cursor's line: on the event's closing line that would be outside it.
+  if (!found && !inside) receiver = null;
   return { found, receiver };
 }
 

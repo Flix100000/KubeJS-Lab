@@ -15,6 +15,7 @@ import { parse, type AnyNode, type Node } from 'acorn';
 import { loadClass, loadEvents, methodsOf, type MethodEntry } from '../wiki/data';
 import { emptyValue, isEmpty, readValue, valueCode, type Value, type Widget } from '../recipes/model';
 import { registryOfType } from '../registryHints';
+import { insertsInside } from './bodyLine';
 
 export type ModifyKind = 'item' | 'block';
 export const MODIFY_EVENTS: Record<ModifyKind, string> = { item: 'ItemEvents.modification', block: 'BlockEvents.modification' };
@@ -270,6 +271,7 @@ export function modifyAt(source: string, offset: number): ModifySpot {
     return { event: null, found: null };
   }
   const spot: ModifySpot = { event: null, found: null };
+  let inside = false;
   const visit = (node: unknown) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) return node.forEach(visit);
@@ -287,6 +289,7 @@ export function modifyAt(source: string, offset: number): ModifySpot {
       n.arguments[0].params[0]?.type === 'Identifier'
     ) {
       spot.event = { kind: n.callee.object.name === 'ItemEvents' ? 'item' : 'block', receiver: n.arguments[0].params[0].name };
+      inside = insertsInside(source, offset, n.arguments[0]);
     }
     if (
       n.type === 'ExpressionStatement' &&
@@ -302,5 +305,7 @@ export function modifyAt(source: string, offset: number): ModifySpot {
     for (const value of Object.values(n)) if (value && typeof value === 'object') visit(value);
   };
   visit(program);
+  // New code goes below the cursor's line: on the event's closing line that would be outside it.
+  if (!spot.found && !inside) spot.event = null;
   return spot;
 }

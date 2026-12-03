@@ -6,6 +6,7 @@ import { parse, type AnyNode, type Node } from 'acorn';
 import type { MethodEntry } from '../wiki/data';
 import { registryOfName, registryOfType } from '../registryHints';
 import { emptyValue, isEmpty, readValue, valueCode, type Value, type Widget } from '../recipes/model';
+import { insertsInside } from '../forms/bodyLine';
 
 // ------------------------------------------------------------ fields
 
@@ -373,6 +374,7 @@ export function builderAt(source: string, offset: number): BuilderSpot {
     return { event: null, found: null };
   }
   const spot: BuilderSpot = { event: null, found: null };
+  let inside = false;
   const visit = (node: unknown) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) return node.forEach(visit);
@@ -390,6 +392,7 @@ export function builderAt(source: string, offset: number): BuilderSpot {
       n.arguments[1].params[0]?.type === 'Identifier'
     ) {
       spot.event = { registry: n.arguments[0].value, receiver: n.arguments[1].params[0].name };
+      inside = insertsInside(source, offset, n.arguments[1]);
     }
     if (n.type === 'ExpressionStatement' && spot.event && isCreateChain(n.expression)) {
       spot.found = { expression: n.expression, start: n.expression.start, end: n.expression.end, registry: spot.event.registry };
@@ -397,6 +400,8 @@ export function builderAt(source: string, offset: number): BuilderSpot {
     for (const value of Object.values(n)) if (value && typeof value === 'object') visit(value);
   };
   visit(program);
+  // New code goes below the cursor's line: on the event's closing line that would be outside it.
+  if (!spot.found && !inside) spot.event = null;
   return spot;
 }
 
