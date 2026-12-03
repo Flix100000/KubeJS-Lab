@@ -125,7 +125,7 @@
       {t('loot.survivesExplosion')}
       <HelpButton entry={h('survivesExplosion')} quiet={!first} />
     </label>
-    <button type="button" class="quiet small" onclick={() => (more = !more)} aria-expanded={more}>{more ? '▾' : '▸'} {t('loot.more')}</button>
+    <button type="button" class="quiet small more" onclick={() => (more = !more)} aria-expanded={more}>{more ? '▾' : '▸'} {t('loot.more')}</button>
     <HelpText entry={h('chance')} quiet={!first} />
     <HelpText entry={h('survivesExplosion')} quiet={!first} />
   </div>
@@ -172,6 +172,20 @@
     display: flex;
     align-items: center;
     gap: 4px;
+  }
+  /* The "Functions and conditions" toggle is a text button: the forms' rule for the square × button at
+     the end of a row (forms.css) must not squeeze it into a 26 px column. */
+  .entry .row.small-row > button.more {
+    width: auto;
+    height: auto;
+    padding: 2px 6px;
+    font-size: inherit;
+    color: inherit;
+    white-space: nowrap;
+  }
+  .entry .row.small-row > button.more:hover:not(:disabled) {
+    background: var(--surface-2);
+    color: var(--text);
   }
   .label {
     color: var(--text-muted);
