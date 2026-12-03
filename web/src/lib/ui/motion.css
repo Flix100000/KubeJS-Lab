@@ -135,3 +135,19 @@
     transition: none !important;
   }
 }
+
+/* List rows (recipes, tags, objects, search): the row's pictures lift a little on hover, like an
+ * item picked up. Put `lift` on the row. */
+.lift :is(img, .slot) {
+  transition: transform var(--dur) cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.lift:hover :is(img, .slot) {
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lift:hover :is(img, .slot) {
+    transform: none;
+  }
+}

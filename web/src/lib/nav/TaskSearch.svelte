@@ -246,7 +246,7 @@
           {@const w = words3(hit)}
           <button
             type="button"
-            class="hit"
+            class="hit lift"
             class:more={hit.kind === 'more'}
             class:active={i === active}
             data-i={i}

@@ -63,6 +63,7 @@
   import Rail from './lib/nav/Rail.svelte';
   import RailStatus from './lib/nav/RailStatus.svelte';
   import EditorToolbar from './lib/EditorToolbar.svelte';
+  import AreaBand from './lib/ui/AreaBand.svelte';
   import { railArea } from './lib/nav/rail';
   import { rail, setRailCollapsed } from './lib/nav/railState.svelte';
   import TaskSearch from './lib/nav/TaskSearch.svelte';
@@ -2887,6 +2888,7 @@
   {#if inBuild && route.id}
     <!-- Form pages render here (FormShell moves itself in), or what was saved. -->
     <section class="wiki-area form-page" id="form-page" oninput={() => (formMode.touched = true)} onchange={() => (formMode.touched = true)}>
+      <AreaBand area={railArea(route)} />
       {#if formMode.done}
         <FormDone
           paths={formMode.done.paths}
@@ -2911,11 +2913,13 @@
   {/if}
   {#if inBuild && !route.id}
     <section class="wiki-area">
+      <AreaBand area={railArea(route)} />
       <BuildPage onstart={(id) => void startTask(id)} canWrite={(path) => canWrite(me, path)} />
     </section>
   {/if}
   {#if inPack}
     <section class="wiki-area">
+      <AreaBand area={railArea(route)} />
       <PackPage
         paths={entries.filter((e) => !e.dir).map((e) => e.path)}
         read={async (path) => openFiles.get(path)?.model.getValue() ?? (await readFile(path)).content}
@@ -2926,6 +2930,7 @@
   {/if}
   {#if inRecipes}
     <section class="wiki-area tool-page">
+      <AreaBand area={railArea(route)} />
       <PageHeader compact icon="minecraft:knowledge_book" title={pageTitle('recipes')} text={pageText('recipes')} />
       <RecipeBrowser
         canRemove={canWrite(me, 'server_scripts/x.js')}
@@ -2939,6 +2944,7 @@
   {/if}
   {#if inObjects}
     <section class="wiki-area tool-page">
+      <AreaBand area={railArea(route)} />
       <PageHeader compact icon="minecraft:book" title={pageTitle('objects')} text={pageText('objects')} />
       <ObjectsPage
         paths={entries.filter((e) => !e.dir).map((e) => e.path)}
@@ -2956,6 +2962,7 @@
   {/if}
   {#if inInspect}
     <section class="wiki-area">
+      <AreaBand area={railArea(route)} />
       {#key route.id}
         <InspectPage
           id={route.id}
@@ -2983,12 +2990,14 @@
   {/if}
   {#if inTags}
     <section class="wiki-area tool-page">
+      <AreaBand area={railArea(route)} />
       <PageHeader compact icon="minecraft:name_tag" title={pageTitle('tags')} text={pageText('tags')} />
       <TagBrowser canWrite={canWrite(me, 'server_scripts/x.js')} onwrite={addTagChanges} pick={pickFor} onerror={showError} />
     </section>
   {/if}
   {#if inWiki}
     <section class="wiki-area">
+      <AreaBand area={railArea(route)} />
       <Wiki canEditRecipes={canWrite(me, 'server_scripts/x.js')} oneditrecipe={(id, mode) => recipeFromBrowser(id, mode)} onteachschema={canWrite(me, 'data/x.json') ? (type) => void teachSchema(type) : undefined} />
     </section>
   {/if}
@@ -3034,6 +3043,7 @@
   </div>
 
   <main class:hidden={away}>
+    <AreaBand area="editor" size="strip" />
     {#if tabs.length > 0}
       <TabBar {tabs} {current} onselect={openFile} onclose={requestClose} />
     {/if}

@@ -18,6 +18,16 @@
   let { active, collapsed, ontoggle, status }: Props = $props();
 
   const label = (id: RailId) => t(`rail.${id}` as 'rail.start');
+
+  // The marker glides to the active entry instead of jumping.
+  let entriesEl: HTMLDivElement | undefined = $state();
+  let marker = $state<{ top: number; height: number } | null>(null);
+  $effect(() => {
+    void active;
+    void collapsed;
+    const el = entriesEl?.querySelector<HTMLElement>('.entry.on');
+    marker = el ? { top: el.offsetTop, height: el.offsetHeight } : null;
+  });
 </script>
 
 <nav class="rail" class:collapsed aria-label={t('rail.label')}>
@@ -25,7 +35,8 @@
     <Logo size={22} />
     <span class="name pixel">KubeJS <b>Lab</b></span>
   </a>
-  <div class="entries">
+  <div class="entries" bind:this={entriesEl}>
+    {#if marker}<span class="marker" style:top={`${marker.top}px`} style:height={`${marker.height}px`} aria-hidden="true"></span>{/if}
     {#each RAIL_GROUPS as group (group.group)}
       {#if group.group !== 'main'}
         <div class="group">{t(`rail.group.${group.group}` as 'rail.group.build')}</div>
@@ -82,6 +93,7 @@
   }
 
   .entries {
+    position: relative;
     flex: 1;
     min-height: 0;
     overflow-y: auto;
@@ -120,12 +132,59 @@
 
   .entry.on {
     color: var(--text);
-    background: var(--brand-tint);
-    box-shadow: inset 3px 0 var(--brand);
+  }
+
+  .entry.on:hover {
+    background: none;
+  }
+
+  .entry {
+    position: relative;
+    z-index: 1;
   }
 
   .entry img {
     flex-shrink: 0;
+    transition: transform var(--dur) cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+
+  /* Icons lift a little under the pointer, like an item picked up. */
+  .entry:hover img {
+    transform: translateY(-2px) scale(1.1);
+  }
+
+  .marker {
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-radius: var(--radius-lg, 6px);
+    background: var(--brand-tint);
+    transition:
+      top var(--dur-slow) var(--ease),
+      height var(--dur-slow) var(--ease);
+  }
+
+  .marker::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 7px;
+    bottom: 7px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--brand);
+    box-shadow: 0 0 8px var(--brand);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .marker,
+    .entry img {
+      transition: none;
+    }
+
+    .entry:hover img {
+      transform: none;
+    }
   }
 
   .foot {

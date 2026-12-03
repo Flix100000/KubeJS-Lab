@@ -168,7 +168,7 @@
             </li>
           {/each}
           {#each members as id (id)}
-            <li class:removed={change.remove.includes(id)}>
+            <li class="lift" class:removed={change.remove.includes(id)}>
               {#if iconFor(id)}<img src={iconFor(id)} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />{/if}
               <span class="label" title={id}>{names.get(id) ?? id}</span>
               {#if canWrite}

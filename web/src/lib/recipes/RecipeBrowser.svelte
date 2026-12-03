@@ -220,7 +220,7 @@
   <ul class="list">
     {#each visible.slice(0, shown) as r, i (`${r.id}#${i}`)}
       {@const grid = slots(r)}
-      <li class:selected={selected.has(r.id)}>
+      <li class="lift" class:selected={selected.has(r.id)}>
         {#if canRemove}
           <input type="checkbox" checked={selected.has(r.id)} onchange={() => toggle(r.id)} aria-label={r.id} />
         {/if}

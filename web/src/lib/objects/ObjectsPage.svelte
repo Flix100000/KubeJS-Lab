@@ -172,7 +172,7 @@
         <h3>{t(`objects.kind.${group.kind}` as 'objects.kind.created')} <span class="muted">{group.items.length}</span></h3>
         <ul>
           {#each group.items as f, i (`${f.path}:${f.line}:${f.id}:${i}`)}
-            <li>
+            <li class="lift">
               <img src={icon(f.id)} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />
               <code class="id">{f.id}</code>
               <span class="muted">{f.registry}</span>

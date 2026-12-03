@@ -11,6 +11,7 @@
 
 <script lang="ts">
   import { t } from './i18n.svelte';
+  import { itemIcon } from './icons';
 
   interface Props {
     problems: PanelProblem[];
@@ -29,7 +30,8 @@
   </div>
   <ul>
     {#if problems.length === 0}
-      <li class="empty">{t('problems.empty')}</li>
+      <!-- Nothing to fix: a sapling sways in the wind. -->
+      <li class="empty"><img class="px sapling" src={itemIcon('minecraft:oak_sapling')} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />{t('problems.empty')}</li>
     {/if}
     {#each problems as problem, i (i)}
       <li>
@@ -83,8 +85,31 @@
     overflow: auto;
   }
   .empty {
-    padding: 2px 12px;
-    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px;
+    color: var(--ok);
+  }
+  .sapling {
+    width: 18px;
+    height: 18px;
+    transform-origin: bottom center;
+    animation: sway 3.2s ease-in-out infinite;
+  }
+  @keyframes sway {
+    0%,
+    100% {
+      transform: rotate(-6deg);
+    }
+    50% {
+      transform: rotate(6deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sapling {
+      animation: none;
+    }
   }
   .problem {
     display: flex;
