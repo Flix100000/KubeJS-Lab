@@ -1752,6 +1752,7 @@
       if (id === 'translations') return openObjects();
       if (id === 'wiki') return openWiki();
       if (id === 'pack') return openPack();
+      if (id === 'code') return openEditor();
       // A task id from an old link or a stale "Continue" entry: the task list instead of an empty page.
       const known = START_GROUPS.flatMap((g) => g.tasks).find((x) => x.id === id);
       if (!known || (known.writes !== null && !canWrite(me, known.writes))) {

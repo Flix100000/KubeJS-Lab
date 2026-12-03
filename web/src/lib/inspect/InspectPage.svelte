@@ -120,6 +120,7 @@
   const sample = (list: RecipeEntry[]) => list.slice(0, 6);
 </script>
 
+<div class="scroll">
 <div class="page">
   {#if missing}
     <PageHeader icon="minecraft:barrier" title={t('inspect.title')} text={id} />
@@ -210,6 +211,7 @@
     </p>
   {/if}
 </div>
+</div>
 
 {#snippet branch(node: TreeNode, path: string[])}
   <li>
@@ -290,6 +292,11 @@
   }
   .warnchip {
     border-color: var(--warn, #e5a032);
+  }
+  /* The page scrolls inside its area, so the status bar below stays at the bottom. */
+  .scroll {
+    height: 100%;
+    overflow-y: auto;
   }
   .page {
     max-width: 920px;
