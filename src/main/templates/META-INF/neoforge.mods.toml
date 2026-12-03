@@ -1,7 +1,7 @@
 modLoader="javafml"
 loaderVersion="${loader_version_range}"
 license="${mod_license}"
-issueTrackerURL="https://github.com/Flix100000/KubeJS-Editor/issues"
+issueTrackerURL="https://github.com/Flix100000/KubeJS-Lab/issues"
 
 [[mods]]
 modId="${mod_id}"
