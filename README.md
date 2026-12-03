@@ -10,7 +10,7 @@ editor, and they keep working if you remove KubeJS Lab.
 KubeJS addons are picked up on their own. The editor reads recipe types, events, methods and registries from the
 running game, so an addon's recipe types get a form and a wiki page even if nobody wrote support for that addon.
 
-> KubeJS Lab is in early development. There is no public release yet.
+> KubeJS Lab is in beta. Expect rough edges, and keep a backup of your `kubejs/` folder. Bug reports are welcome in the issues.
 
 ## What it can do
 
