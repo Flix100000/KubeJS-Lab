@@ -60,6 +60,9 @@
   import BuildPage from './lib/nav/BuildPage.svelte';
   import TopBar, { type Crumb } from './lib/nav/TopBar.svelte';
   import AppMenu from './lib/nav/AppMenu.svelte';
+  import Rail from './lib/nav/Rail.svelte';
+  import { railArea } from './lib/nav/rail';
+  import { rail, setRailCollapsed } from './lib/nav/railState.svelte';
   import TaskSearch from './lib/nav/TaskSearch.svelte';
   import { canStartTask, pageText, pageTitle, START_GROUPS, taskTitle } from './lib/nav/tasks';
   import PageHeader from './lib/ui/PageHeader.svelte';
@@ -666,6 +669,17 @@
   const away = $derived(inStart || inBuild || inPack || inWiki || inRecipes || inTags || inObjects || inInspect);
 
   let searchOpen = $state(false);
+
+  // The rail shows only icons when the player folded it, and always below 1000 px.
+  const narrowQuery = matchMedia('(max-width: 1000px)');
+  let narrow = $state(narrowQuery.matches);
+  $effect(() => {
+    const onChange = () => (narrow = narrowQuery.matches);
+    narrowQuery.addEventListener('change', onChange);
+    return () => narrowQuery.removeEventListener('change', onChange);
+  });
+  const railIcons = $derived(rail.collapsed || narrow);
+
   /** The reload as the strip on top shows it; ok/error stay for a moment, then fade back. */
   let reloadProgress = $state<'idle' | 'running' | 'ok' | 'error'>('idle');
   let progressTimer: ReturnType<typeof setTimeout> | undefined;
@@ -2801,7 +2815,9 @@
   });
 </script>
 
-<div class="app" style:--aside-w={`${layout.aside}px`} style:--blocks-w={`${layout.blocks}%`} style:--problems-h={`${layout.problems}px`} style:--console-h={`${layout.console}px`}>
+<div class="app" style:--rail-w={railIcons ? '56px' : '184px'} style:--aside-w={`${layout.aside}px`} style:--blocks-w={`${layout.blocks}%`} style:--problems-h={`${layout.problems}px`} style:--console-h={`${layout.console}px`}>
+  <Rail active={railArea(route)} collapsed={railIcons} ontoggle={narrow ? undefined : () => setRailCollapsed(!rail.collapsed)} />
+
   {#if !inStart}
     <TopBar crumbs={crumbs} progress={reloadProgress} onsearch={() => (searchOpen = true)}>
       {#snippet actions()}
@@ -3297,14 +3313,15 @@
 <style>
   .app {
     display: grid;
-    grid-template-columns: var(--aside-w, 260px) 1fr;
+    grid-template-columns: var(--rail-w, 184px) var(--aside-w, 260px) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto auto auto;
     grid-template-areas:
-      'header header'
-      'aside main'
-      'problems problems'
-      'console console'
-      'footer footer';
+      'rail header header'
+      'rail aside main'
+      'rail problems problems'
+      'rail console console'
+      'rail footer footer';
+    transition: grid-template-columns var(--dur) var(--ease);
     height: 100vh;
   }
   /* Drag handles: they sit on the edge between two panels and take no room themselves. */
@@ -3401,7 +3418,7 @@
     min-height: 0;
   }
   .wiki-area {
-    grid-area: 2 / 1 / 3 / 3;
+    grid-area: 2 / 2 / 3 / 4;
     min-height: 0;
     min-width: 0;
     /* A page taller than its area scrolls here, never the whole window: the status bar stays at the bottom. */

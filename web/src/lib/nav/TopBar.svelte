@@ -2,7 +2,6 @@
   import type { Snippet } from 'svelte';
   import { t } from '../i18n.svelte';
   import GeodeBand from '../ui/GeodeBand.svelte';
-  import Logo from '../ui/Logo.svelte';
 
   export interface Crumb {
     label: string;
@@ -34,15 +33,9 @@
         <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" /></svg>
       </button>
     </span>
-    <a class="home" href="#/start" title={t('nav.mainMenu')}>
-      <Logo size={20} />
-      <span class="name pixel">KubeJS <b>Lab</b></span>
-      <span class="sep">·</span>
-      <span class="menu-word">{t('nav.mainMenu')}</span>
-    </a>
     <nav class="crumbs" aria-label="breadcrumb">
       {#each crumbs as crumb, i (i)}
-        <span class="slash">/</span>
+        {#if i > 0}<span class="slash">/</span>{/if}
         {#if crumb.href && i < crumbs.length - 1}
           <a href={crumb.href}>{crumb.label}</a>
         {:else}
@@ -74,7 +67,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 6px 10px;
+    padding: 6px 12px;
     min-width: 0;
     height: 44px;
     box-sizing: border-box;
@@ -97,32 +90,7 @@
     color: var(--brand);
   }
 
-  .home {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 10px;
-    background: var(--surface);
-    color: var(--text);
-    text-decoration: none;
-    font-weight: 600;
-    white-space: nowrap;
-    transition: background var(--dur-fast) var(--ease);
-  }
 
-  .home:hover {
-    background: var(--brand-tint);
-  }
-
-  .name {
-    font-size: 15px;
-  }
-
-  .name b {
-    color: var(--brand);
-  }
-
-  .sep,
   .slash {
     color: var(--text-faint);
   }
@@ -197,13 +165,6 @@
 
   .actions :global(button) {
     white-space: nowrap;
-  }
-
-  @media (max-width: 1000px) {
-    .sep,
-    .menu-word {
-      display: none;
-    }
   }
 
   @media (max-width: 1100px) {
