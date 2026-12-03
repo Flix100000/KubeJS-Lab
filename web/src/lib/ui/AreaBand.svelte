@@ -22,10 +22,31 @@
     probe.onload = () => (textured = true);
     probe.src = url;
   });
+
+  const HEIGHT = 26;
+  /**
+   * How far the page under the band has scrolled. Most pages scroll inside their own box, so the
+   * band listens to every scroll in its area and moves up by the same amount: it scrolls away with
+   * the page instead of staying on top. Small boxes (a sidebar, a list) do not count.
+   */
+  let scrolled = $state(0);
+  function follow(node: HTMLElement) {
+    if (size !== 'page') return;
+    const area = node.parentElement;
+    if (!area) return;
+    const onScroll = (event: Event) => {
+      const box = event.target as HTMLElement;
+      // The area itself scrolling carries the band away on its own.
+      if (!(box instanceof HTMLElement) || box === area || box.clientHeight < area.clientHeight * 0.5) return;
+      scrolled = Math.min(HEIGHT, box.scrollTop);
+    };
+    area.addEventListener('scroll', onScroll, true);
+    return { destroy: () => area.removeEventListener('scroll', onScroll, true) };
+  }
 </script>
 
 {#if band}
-  <div class="band {size} {band.effect ? `fx-${band.effect}` : ''}" class:textured style:--texture={textured ? `url(${url})` : 'none'} aria-hidden="true">
+  <div class="band {size} {band.effect ? `fx-${band.effect}` : ''}" class:textured class:gone={scrolled >= HEIGHT} style:--texture={textured ? `url(${url})` : 'none'} style:height={size === 'page' ? `${HEIGHT - scrolled}px` : undefined} use:follow aria-hidden="true">
     {#if band.effect === 'glint'}<span class="glint"></span>{/if}
     {#if band.effect === 'pulse'}<span class="pulse"></span>{/if}
   </div>
@@ -35,12 +56,18 @@
   .band {
     position: relative;
     flex-shrink: 0;
-    height: 30px;
+    height: 26px;
     overflow: hidden;
+    background-position: 0 100%;
     background-color: var(--surface-2);
     background-image: var(--texture);
     background-size: 32px;
     image-rendering: pixelated;
+  }
+
+  .band.gone {
+    border-bottom: none;
+    box-shadow: none;
   }
 
   .band.strip {
@@ -48,18 +75,30 @@
     background-size: 16px;
   }
 
-  /* The block fades into the page below, so the band frames the page instead of sitting on it. */
+  /* A calm, slightly darkened block with a clear lower edge: it reads as the page's header, and a
+   * page scrolling under it is cut cleanly instead of fading into it. */
+  .band {
+    border-bottom: 1px solid var(--line-strong);
+    box-shadow: 0 4px 10px color-mix(in srgb, black 35%, transparent);
+    z-index: 2;
+  }
+
   .band::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(transparent 0%, color-mix(in srgb, var(--bg) 25%, transparent) 45%, var(--bg) 100%);
+    background: color-mix(in srgb, var(--bg) 35%, transparent);
     pointer-events: none;
   }
 
   /* The strip is thin enough to show the block as it is. */
   .strip::after {
     display: none;
+  }
+
+  .strip {
+    box-shadow: none;
+    border-bottom: none;
   }
 
   /* Wiki: now and then an enchant glint passes over the shelves. */

@@ -1,5 +1,6 @@
 <script lang="ts" module>
-  import type { RecipeCall } from './model';
+  import { untrack } from 'svelte';
+  import type { RecipeCall, Value } from './model';
 
   /** What the form opens with: a recipe read from the script, or nothing for a new one. */
   export interface RecipeFormRequest {
@@ -37,6 +38,9 @@
   import { formMode } from '../nav/formMode.svelte';
   import GuessField from './GuessField.svelte';
   import { recipeTypeIcon, recipeTypeName, workstationFace } from './typeNames';
+  import { stationFor } from './stations';
+  import StationSlot from './StationSlot.svelte';
+  import ItemStackEditor from './ItemStackEditor.svelte';
   import { textureUrl } from '../icons';
   import Icon from '../ui/Icon.svelte';
   import { emptyFor, emptyIds, fieldsFor, guessFields, type Field } from './guess';
@@ -202,7 +206,72 @@
   });
   /** With a crafting grid, the result stands beside it (grid → arrow → result), like in the game. */
   const resultKey = $derived(grid && call ? call.type.keys.find((k) => !k.excluded && k.role === 'output') : undefined);
-  const keys = $derived(call ? call.type.keys.filter((k) => !k.excluded && k !== resultKey && !(grid && (k.names[0] === 'pattern' || k.names[0] === 'key'))) : []);
+  /** Other vanilla types are drawn like their station: furnace, stonecutter, smithing table, shapeless grid. */
+  const station = $derived(call && !grid ? stationFor(call.type.id, call.type.keys.filter((k) => !k.excluded).map((k) => k.names[0])) : null);
+  const stationKeys = $derived(new Set(station ? [...station.inputs, ...(station.result ? [station.result] : [])] : []));
+  const keys = $derived(
+    call ? call.type.keys.filter((k) => !k.excluded && k !== resultKey && !stationKeys.has(k.names[0]) && !(grid && (k.names[0] === 'pattern' || k.names[0] === 'key'))) : [],
+  );
+  /** The station's slots are all filled (the arrow and the card light up). */
+  const stationDone = $derived(!!station && !!written && written.missing.length === 0);
+
+  const keyOf = (name: string) => call?.type.keys.find((k) => k.names[0] === name);
+  /** The picker tab and registry a key's slot opens on. */
+  function pickFor(name: string): [PickKind, string | undefined] {
+    const key = keyOf(name);
+    const widget = key ? catalog.keyWidget(key) : null;
+    const of = widget && (widget.kind === 'list' || widget.kind === 'pattern') ? widget.of : widget;
+    return of?.kind === 'ingredient' ? [of.pick as PickKind, of.registry] : ['item', undefined];
+  }
+  async function pickInto(name: string) {
+    const chosen = await pick(...pickFor(name));
+    const value = call?.values[name];
+    if (chosen && value && (value.kind === 'item' || value.kind === 'ingredient')) value.id = chosen.prefix + chosen.id;
+  }
+  function clearKey(name: string) {
+    const value = call?.values[name];
+    if (value && (value.kind === 'item' || value.kind === 'ingredient')) value.id = '';
+  }
+  /**
+   * Shapeless: nine slots over the ingredient list. The order does not matter to the game, so the
+   * slots are kept here only for the eye (an item stays where it was put); the list is rebuilt from them.
+   */
+  let shapelessSlots = $state<string[]>(Array(9).fill(''));
+  const shapelessList = $derived(station?.kind === 'shapeless' && call ? call.values[station.inputs[0]] : undefined);
+  /** The list holds only plain ids, so it can be shown as slots (else the plain field is shown). */
+  const shapelessPlain = $derived(shapelessList?.kind === 'list' && shapelessList.items.every((v) => v.kind === 'ingredient' || v.kind === 'item'));
+  $effect(() => {
+    // A list changed elsewhere (another type, a recipe read from code) fills the slots from the start.
+    const ids = shapelessList?.kind === 'list' ? shapelessList.items.map(slotId) : [];
+    const shown = untrack(() => shapelessSlots.filter(Boolean));
+    if (ids.join('|') !== shown.join('|')) shapelessSlots = [...ids, ...Array(Math.max(0, 9 - ids.length)).fill('')];
+  });
+  function writeShapeless(name: string) {
+    const value = call?.values[name];
+    const key = keyOf(name);
+    if (value?.kind !== 'list' || !key) return;
+    const widget = catalog.keyWidget(key);
+    if (widget.kind !== 'list') return;
+    value.items = shapelessSlots.filter(Boolean).map((id) => {
+      const fresh = emptyValue(widget.of);
+      if (fresh.kind === 'ingredient' || fresh.kind === 'item') fresh.id = id;
+      return fresh;
+    });
+  }
+  async function pickListSlot(name: string, i: number) {
+    const chosen = await pick(...pickFor(name));
+    if (!chosen) return;
+    shapelessSlots[i] = chosen.prefix + chosen.id;
+    writeShapeless(name);
+  }
+  function clearListSlot(name: string, i: number) {
+    shapelessSlots[i] = '';
+    writeShapeless(name);
+  }
+  const slotId = (v: Value | undefined) => (v && (v.kind === 'item' || v.kind === 'ingredient') ? v.id : '');
+  const tagPicture = (id: string) => (id.startsWith('#') ? tagIcons.get(id.slice(1)) : undefined);
+  /** The result's item data dialog (enchantments, name …), by key. */
+  let stackFor = $state<string | null>(null);
   /** The grid counts as filled once an item is in it and the result is set. */
   const gridDone = $derived(!!grid && grid.cells.some((c) => c.trim()) && !!written && written.missing.length === 0);
 
@@ -220,7 +289,7 @@
   /** Item tag → the picture of its first member that has one, so a #tag cell looks like an item. */
   let tagIcons = $state(new Map<string, string>());
   $effect(() => {
-    if (!grid) return;
+    if (!grid && !station) return;
     loadRegistry('minecraft:item')
       .then((contents) => {
         const icons = new Map(contents.entries.filter((e) => e.icon).map((e) => [e.id, e.icon as string]));
@@ -268,6 +337,54 @@
     return helpFor([`help.recipe.key.${key.names[0]}`, `help.recipe.widget.${kind}`], undefined, `recipe.key.${key.names[0]}`);
   }
 </script>
+
+  {#snippet inputBox(name: string)}
+    {@const value = call?.values[name]}
+    {@const key = keyOf(name)}
+    <div class="slot-box">
+      {#if value && (value.kind === 'item' || value.kind === 'ingredient')}
+        <StationSlot id={value.id} label={keyName(name)} tagIcon={tagPicture(value.id)} onpick={() => pickInto(name)} onclear={() => clearKey(name)} />
+      {:else if value && key && call}
+        <ValueField widget={catalog.keyWidget(key)} bind:value={call.values[name]} {pick} enums={catalog.enums} />
+      {/if}
+      <span class="slot-name">{keyName(name)}{#if key}<HelpButton entry={keyHelp(key)} />{/if}</span>
+    </div>
+  {/snippet}
+
+  {#snippet resultBox(name: string)}
+    {@const value = call?.values[name]}
+    {@const key = keyOf(name)}
+    <div class="result-box">
+      {#if value && value.kind === 'item'}
+        <StationSlot id={value.id} size="lg" count={value.count} label={keyName(name)} tagIcon={tagPicture(value.id)} onpick={() => pickInto(name)} onclear={() => clearKey(name)} />
+        <div class="result-tools">
+          <span class="slot-name">{keyName(name)}{#if key}<HelpButton entry={keyHelp(key)} />{/if}</span>
+          <code class="slot-id">{value.id || t('recipe.station.empty')}</code>
+          <span class="row">
+            <input
+              class="count"
+              type="number"
+              min="1"
+              max="64"
+              value={value.count}
+              oninput={(e) => {
+                if (value.kind === 'item') value.count = Math.max(1, Number((e.currentTarget as HTMLInputElement).value) || 1);
+              }}
+              title={t('recipe.form.count')}
+              aria-label={t('recipe.form.count')}
+            />
+            <button type="button" class="quiet small" class:set={value.components !== ''} onclick={() => (stackFor = name)} title={value.components || t('item.open')} aria-label={t('item.open')}>⚙</button>
+          </span>
+        </div>
+      {:else if value && key && call}
+        <div class="result-tools wide">
+          <span class="slot-name">{keyName(name)}{#if key}<HelpButton entry={keyHelp(key)} />{/if}</span>
+          <ValueField widget={catalog.keyWidget(key)} bind:value={call.values[name]} {pick} enums={catalog.enums} />
+        </div>
+      {/if}
+    </div>
+  {/snippet}
+
 
 <FormShell mode={formMode.current} icon="minecraft:crafting_table" title={editing ? t('recipe.form.edit') : t('recipe.form.title')} onclose={cancel}>
     <div class="type-bar">
@@ -365,6 +482,37 @@
             </div>
           {/if}
         {/if}
+        {#if station && call}
+          <div class="field">
+            <span class="label">{t(`recipe.station.${station.kind}` as 'recipe.station.cooking')}</span>
+            <div class="craft station {station.kind}" class:done={stationDone}>
+              {#if station.kind === 'shapeless'}
+                {@const name = station.inputs[0]}
+                {#if shapelessPlain}
+                  <div class="grid" style:grid-template-columns="repeat(3, 40px)">
+                    {#each shapelessSlots as id, i (i)}
+                      <StationSlot {id} label={keyName(name)} tagIcon={tagPicture(id)} onpick={() => pickListSlot(name, i)} onclear={() => clearListSlot(name, i)} />
+                    {/each}
+                  </div>
+                {:else}
+                  <ValueField widget={catalog.keyWidget(keyOf(name)!)} bind:value={call.values[name]} {pick} enums={catalog.enums} />
+                {/if}
+              {:else}
+                <div class="inputs" class:column={station.kind === 'cooking'}>
+                  {#each station.inputs as name (name)}
+                    {@render inputBox(name)}
+                  {/each}
+                  {#if station.kind === 'cooking'}<span class="flame" style:--fire={`url(${textureUrl('minecraft', 'block/fire_0')})`} aria-hidden="true"></span>{/if}
+                </div>
+              {/if}
+              {#if station.result}
+                <span class="arrow" aria-hidden="true">➜</span>
+                {@render resultBox(station.result)}
+              {/if}
+            </div>
+            <span class="hint">{t('recipe.station.hint')}</span>
+          </div>
+        {/if}
         {#if grid}
           <div class="field">
             <span class="label">
@@ -395,10 +543,7 @@
             </div>
             {#if resultKey && call}
               <span class="arrow" aria-hidden="true">➜</span>
-              <div class="result">
-                <span class="label"><FieldName friendly={labelFor([`label.recipe.key.${resultKey.names[0]}`])} code={resultKey.names[0]} /> <HelpButton entry={keyHelp(resultKey)} /></span>
-                <ValueField widget={catalog.keyWidget(resultKey)} bind:value={call.values[resultKey.names[0]]} {pick} enums={catalog.enums} />
-              </div>
+              {@render resultBox(resultKey.names[0])}
             {/if}
             </div>
             <span class="hint">{t('recipe.form.gridHint')}</span>
@@ -448,6 +593,22 @@
     <button type="button" onclick={apply} disabled={!written || written.missing.length > 0 || applying}>{formMode.current === 'page' ? t('form.save') : editing ? t('recipe.form.apply') : t('recipe.form.insert')}</button>
   {/snippet}
 </FormShell>
+
+{#if stackFor && call}
+  {@const value = call.values[stackFor]}
+  {#if value?.kind === 'item'}
+    <ItemStackEditor
+      id={value.id}
+      components={value.components}
+      {pick}
+      onsave={(components) => {
+        if (value.kind === 'item') value.components = components;
+        stackFor = null;
+      }}
+      oncancel={() => (stackFor = null)}
+    />
+  {/if}
+{/if}
 
 <style>
   .type-bar {
@@ -597,12 +758,85 @@
     color: var(--brand);
     transform: translateX(3px);
   }
-  .result {
-    flex: 1;
-    min-width: 240px;
+  .result-box {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .result-tools {
     display: flex;
     flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .result-tools.wide {
+    flex: 1;
+    min-width: 240px;
+  }
+  .result-tools .row {
+    display: flex;
+    align-items: center;
     gap: 6px;
+  }
+  .result-tools .count {
+    width: 64px;
+  }
+  .result-tools .set {
+    color: var(--brand);
+  }
+  .slot-id {
+    font: 12px var(--font-mono);
+    color: var(--text-faint);
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .slot-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .slot-name {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font-size: 12px;
+    line-height: 1.25;
+    color: var(--text-muted);
+  }
+  /* Under a slot the name wraps, so three smithing slots and the result still fit in one row. */
+  .slot-box .slot-name {
+    max-width: 84px;
+    text-align: center;
+  }
+  .result-tools .slot-name {
+    justify-content: flex-start;
+    white-space: nowrap;
+  }
+  .inputs {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .inputs.column {
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  /* In the furnace the name sits above the slot and the flame below it, like in the game. */
+  .inputs.column .slot-box {
+    flex-direction: column-reverse;
+  }
+  /* The game's fire, its first frame standing still (the texture is a strip of frames). */
+  .flame {
+    width: 24px;
+    height: 24px;
+    background: var(--fire) top / 24px auto no-repeat;
+    image-rendering: pixelated;
   }
   .grid {
     display: grid;
