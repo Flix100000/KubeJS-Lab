@@ -5,7 +5,7 @@
   import type { PictKind } from './Pictogram.svelte';
   import { t } from '../i18n.svelte';
   import Overlay from './Overlay.svelte';
-  import { portal } from '../nav/formMode.svelte';
+  import { formMode, portal } from '../nav/formMode.svelte';
 
   interface Props {
     /** The pictogram when the game cannot draw the icon. */
@@ -34,6 +34,15 @@
     const main = buttons.at(-1);
     if (!main || main.disabled) return;
     event.preventDefault();
+    main.click();
+  }
+
+  /** "Add to list": presses the form's main button, but its result is kept unsaved for later. */
+  function collect(event: MouseEvent) {
+    const foot = (event.currentTarget as HTMLElement).parentElement!;
+    const main = [...foot.querySelectorAll<HTMLButtonElement>('button')].filter((b) => b !== event.currentTarget).at(-1);
+    if (!main || main.disabled) return;
+    formMode.collect = true;
     main.click();
   }
 
@@ -75,7 +84,9 @@
     <div class="main">
       {@render head()}
       <div class="body">{@render children()}</div>
-      <div class="foot">{@render footer()}<span class="keys"><kbd>Ctrl</kbd> <kbd>Enter</kbd></span></div>
+      <div class="foot">
+        {#if formMode.task}<button type="button" class="secondary" onclick={collect} title={t('collect.hint')}>{t('collect.add')}</button>{/if}
+        {@render footer()}<span class="keys"><kbd>Ctrl</kbd> <kbd>Enter</kbd></span></div>
     </div>
     {#if side}<aside class="help side"><h3>{t('form.help.title')}</h3>{@render side()}</aside>{/if}
   </div>

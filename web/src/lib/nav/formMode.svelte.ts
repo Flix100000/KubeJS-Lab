@@ -17,6 +17,8 @@ export interface FormModeState {
   created: string | null;
   /** Saved: the files written. */
   done: { paths: string[] } | null;
+  /** "Add to list" was pressed: the result goes into the open file unsaved, to be saved with others later. */
+  collect: boolean;
 }
 
 export const formMode = $state<FormModeState>({
@@ -28,14 +30,15 @@ export const formMode = $state<FormModeState>({
   touched: false,
   created: null,
   done: null,
+  collect: false,
 });
 
 export function beginPageTask(task: string, from: string): void {
-  Object.assign(formMode, { current: 'page', task, from, opened: false, saving: false, touched: false, created: null, done: null });
+  Object.assign(formMode, { current: 'page', task, from, opened: false, saving: false, touched: false, created: null, done: null, collect: false });
 }
 
 export function endPageTask(): void {
-  Object.assign(formMode, { current: 'overlay', task: null, opened: false, saving: false, touched: false, created: null, done: null });
+  Object.assign(formMode, { current: 'overlay', task: null, opened: false, saving: false, touched: false, created: null, done: null, collect: false });
 }
 
 /**

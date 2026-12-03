@@ -884,6 +884,24 @@
     const befores = await Promise.all(files.map(async (f) => (entries.some((e) => e.path === f.path) ? await readFile(f.path) : null)));
     const changes = files.map((f, i) => ({ path: f.path, before: befores[i]?.content ?? '', after: f.content }));
     if (!(await previewChange(changes[0].path, changes[0].before, changes[0].after, changes.slice(1), true))) return false;
+    if (formMode.collect && formMode.current === 'page') {
+      try {
+        // Each file goes into an editor tab, unsaved; a new file is made empty on disk first.
+        for (const f of files) {
+          if (!entries.some((e) => e.path === f.path)) {
+            await createFile(f.path, '');
+            await refreshFiles();
+          }
+          await openFile(f.path);
+          openFiles.get(f.path)?.model.setValue(f.content);
+        }
+        await collectChange(files.map((f) => f.path));
+        return true;
+      } catch (error) {
+        showError(error);
+        return false;
+      }
+    }
     const pageTask = formMode.current === 'page' ? formMode.task : null;
     if (pageTask) formMode.saving = true;
     try {
@@ -1078,6 +1096,8 @@
         direct,
         resolve: (apply) => {
           changePreview = null;
+          // Backing out of the preview: the next press of Save saves again.
+          if (!apply) formMode.collect = false;
           resolve(apply);
         },
       };
@@ -1137,10 +1157,44 @@
     }
     editor.pushUndoStop();
     if (formMode.current === 'page' && formMode.task) {
-      void finishPageForm();
+      if (formMode.collect && current) void collectChange([current]);
+      else void finishPageForm();
       return;
     }
     editor.focus();
+  }
+
+  /** Files with a change that waits for "review and save all". */
+  let collected = $state<string[]>([]);
+  const pending = $derived(collected.filter((p) => dirty.has(p)));
+
+  /** The result of a form page is kept unsaved; the player goes on to the next task. */
+  async function collectChange(paths: string[]) {
+    for (const p of paths) if (!collected.includes(p)) collected = [...collected, p];
+    status = { error: false, text: t('collect.added', { count: String(collected.filter((p) => dirty.has(p)).length) }) };
+    endPageTask();
+    location.hash = '#/build';
+  }
+
+  /** One preview of everything collected, then one save of each file and one reload. */
+  async function reviewCollected() {
+    const paths = pending;
+    if (paths.length === 0) return;
+    try {
+      const changes = await Promise.all(
+        paths.map(async (p) => ({
+          path: p,
+          before: entries.some((e) => e.path === p) ? (await readFile(p)).content : '',
+          after: openFiles.get(p)?.model.getValue() ?? '',
+        })),
+      );
+      if (!(await previewChange(changes[0].path, changes[0].before, changes[0].after, changes.slice(1), true))) return;
+      for (const p of paths) if (!(await save(p))) return;
+      collected = [];
+      await reloadScripts();
+    } catch (error) {
+      showError(error);
+    }
   }
 
   /** A form page put its code into the (hidden) file: save it right away and say so. */
@@ -2387,14 +2441,15 @@
   }
 
   /** Resolves true once the current file is saved. */
-  async function save(): Promise<boolean> {
-    const path = current;
+  async function save(target?: unknown): Promise<boolean> {
+    // A path saves that file; anything else (a click, the key) saves the open one.
+    const path = typeof target === 'string' ? target : current;
     const file = path ? openFiles.get(path) : undefined;
     if (!path || !file || busy) return false;
     busy = true;
     saves++;
     try {
-      if (settings.formatOnSave && path.endsWith('.js') && editor?.getModel() === file.model) {
+      if (settings.formatOnSave && path.endsWith('.js') && editor?.getModel() === file.model && path === current) {
         await editor.getAction('editor.action.formatDocument')?.run();
       }
       const version = file.model.getAlternativeVersionId();
@@ -2765,6 +2820,9 @@
             {/if}
             <button onclick={() => saveAndReload()} disabled={reloading || busy} title={quickReload(current) ? t('action.saveReloadScripts.title', { key: settings.keySaveReload }) : settings.keySaveReload}>{quickReload(current) ? t('action.saveReloadScripts') : t('action.saveReload')}</button>
           {/if}
+        {/if}
+        {#if pending.length > 0}
+          <button class="collected" onclick={reviewCollected} title={t('collect.reviewHint')}>{t('collect.review', { count: String(pending.length) })}</button>
         {/if}
         {#if away || !reloadable(current)}
           <button onclick={reloadScripts} disabled={reloading || !me?.reload}>{reloading ? t('action.reloading') : t('action.reload')}</button>
