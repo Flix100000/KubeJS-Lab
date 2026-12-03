@@ -483,7 +483,7 @@
     font-weight: 400;
     text-align: left;
     text-decoration: none;
-    border-radius: 0;
+    border-radius: var(--radius-lg);
     box-shadow: none;
     overflow: hidden;
     animation: rise-in var(--dur-slow) var(--ease) both;
@@ -622,7 +622,7 @@
     font-size: 14px;
     font-weight: 400;
     text-align: left;
-    border-radius: 0;
+    border-radius: var(--radius-lg);
     box-shadow: none;
     border-bottom: 1px solid var(--line);
   }
@@ -782,7 +782,7 @@
     font: inherit;
     font-weight: 400;
     text-align: left;
-    border-radius: 0;
+    border-radius: var(--radius-lg);
     box-shadow: none;
     animation: rise-in var(--dur-slow) var(--ease) both;
     animation-delay: calc(300ms + var(--i, 0) * 50ms);
@@ -858,7 +858,7 @@
     font-size: 13.5px;
     font-weight: 400;
     text-align: left;
-    border-radius: 0;
+    border-radius: var(--radius-lg);
     box-shadow: none;
   }
 
@@ -899,7 +899,7 @@
     font: inherit;
     font-weight: 400;
     text-align: left;
-    border-radius: 0;
+    border-radius: var(--radius-lg);
     box-shadow: none;
   }
 

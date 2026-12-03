@@ -81,7 +81,10 @@
   --dur-slow: 250ms;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
-  --radius: 2px;
+  /* Soft corners: fields and buttons, cards and panels, slots (almost square, like in the game). */
+  --radius: 6px;
+  --radius-lg: 8px;
+  --radius-slot: 3px;
   --focus: 0 0 0 2px var(--brand);
   --shadow-pop: 0 10px 30px rgba(0, 0, 0, 0.45);
 
@@ -141,7 +144,7 @@ button {
   background: var(--brand-strong);
   border: none;
   border-radius: var(--radius);
-  padding: 5px 13px 7px;
+  padding: 6px 14px;
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
 }
@@ -150,18 +153,15 @@ button:hover:not(:disabled) {
   background: var(--brand-hover);
 }
 
-/* The Minecraft-like edge only on buttons that look like buttons: plain ones and the variants.
- * Components with their own button classes (tree rows, tiles, tabs) draw themselves. */
-button:not([class]),
-button.primary {
-  box-shadow: inset 0 -3px 0 var(--brand-deep), inset 0 1px 0 var(--brand-light);
-}
-
+/* Buttons give a little when pressed. Components with their own button classes (tree rows, tiles,
+ * tabs) draw themselves. */
 button:not([class]):active:not(:disabled),
 button.primary:active:not(:disabled),
 button.secondary:active:not(:disabled),
-button.danger:active:not(:disabled) {
-  transform: translateY(1px);
+button.danger:active:not(:disabled),
+button.quiet:active:not(:disabled),
+button.icon:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
 }
 
 button:disabled {
@@ -172,7 +172,6 @@ button:disabled {
 button.secondary {
   background: var(--surface-2);
   color: var(--text);
-  box-shadow: inset 0 -3px 0 var(--bg-sunken);
 }
 
 button.secondary:hover:not(:disabled) {
@@ -181,7 +180,6 @@ button.secondary:hover:not(:disabled) {
 
 button.danger {
   background: var(--danger);
-  box-shadow: inset 0 -3px 0 var(--danger-deep), inset 0 1px 0 #d0605a;
 }
 
 button.danger:hover:not(:disabled) {
@@ -225,9 +223,9 @@ textarea {
   font: inherit;
   color: var(--text);
   background: var(--bg-sunken);
-  border: 2px solid var(--line);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 6px 10px;
+  padding: 7px 11px;
   min-height: 34px;
   box-sizing: border-box;
   transition:

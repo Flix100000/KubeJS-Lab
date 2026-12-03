@@ -78,7 +78,7 @@
     place-items: center;
     flex-shrink: 0;
     background: var(--slot);
-    border-radius: 0;
+    border-radius: var(--radius-slot);
     box-shadow:
       inset 2px 2px 0 var(--slot-dark),
       inset -2px -2px 0 var(--slot-light);

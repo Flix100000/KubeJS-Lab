@@ -60,7 +60,7 @@
     text-decoration: none;
     font: inherit;
     font-weight: 400;
-    border-radius: 0;
+    border-radius: var(--radius-lg);
     box-shadow: none;
     overflow: hidden;
     animation: rise-in var(--dur-slow) var(--ease) both;

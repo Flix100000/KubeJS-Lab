@@ -85,7 +85,7 @@
       {@render head()}
       <div class="body">{@render children()}</div>
       <div class="foot">
-        {#if formMode.task}<button type="button" class="secondary" onclick={collect} title={t('collect.hint')}>{t('collect.add')}</button>{/if}
+        {#if formMode.task}<button type="button" class="secondary collect" onclick={collect} title={t('collect.hint')}>{t('collect.add')}</button>{/if}
         {@render footer()}<span class="keys"><kbd>Ctrl</kbd> <kbd>Enter</kbd></span></div>
     </div>
     {#if side}<aside class="help side"><h3>{t('form.help.title')}</h3>{@render side()}</aside>{/if}
@@ -198,9 +198,28 @@
     padding: 14px var(--pad);
   }
 
-  /* The shortcut for the main button, quietly at the end of the button row. */
+  /* Buttons sit on the right: Cancel, Add to list, then the main button last, nearest the shortcut
+   * hint. Only the order on screen changes; the main button stays last in the page for Ctrl+Enter. */
+  .foot {
+    justify-content: flex-end;
+  }
+
+  .foot > :global(button) {
+    order: 1;
+  }
+
+  .foot > .collect {
+    order: 2;
+  }
+
+  .foot > :global(button:last-of-type) {
+    order: 3;
+  }
+
+  /* The shortcut for the main button, quietly at the start of the row. */
   .keys {
-    margin-left: auto;
+    order: 0;
+    margin-right: auto;
     color: var(--text-faint);
     font-size: 12px;
     white-space: nowrap;
