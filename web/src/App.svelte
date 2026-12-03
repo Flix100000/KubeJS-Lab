@@ -205,7 +205,8 @@
     // In the block view the id goes into the selected id block, not into the code beside it.
     if (showBlocks && blockView) {
       const view = blockView;
-      const pick = await pickFor(view.idKind() ?? 'item');
+      const idState = view.idKind();
+      const pick = await pickFor(idState?.kind ?? 'item', idState?.registry);
       if (pick) view.insertId(pick);
       return;
     }
@@ -2826,7 +2827,7 @@
           <button class="collected" onclick={reviewCollected} title={t('collect.reviewHint')}>{t('collect.review', { count: String(pending.length) })}</button>
         {/if}
         {#if away || !reloadable(current)}
-          <button onclick={reloadScripts} disabled={reloading || !me?.reload}>{reloading ? t('action.reloading') : t('action.reload')}</button>
+          <button onclick={() => reloadScripts()} disabled={reloading || !me?.reload}>{reloading ? t('action.reloading') : t('action.reload')}</button>
         {/if}
         <button class="quiet problems-button" class:has-errors={panelErrors > 0} class:active={problemsOpen} onclick={() => (problemsOpen = !problemsOpen)} title={t('action.problems', { count: String(panelProblems.length) })}>
           <span class="problems-label">{t('problems.title')}</span>
@@ -3403,6 +3404,8 @@
     grid-area: 2 / 1 / 3 / 3;
     min-height: 0;
     min-width: 0;
+    /* A page taller than its area scrolls here, never the whole window: the status bar stays at the bottom. */
+    overflow-y: auto;
     /* Every page rises in when it opens. */
     animation: rise-in var(--dur) var(--ease);
   }

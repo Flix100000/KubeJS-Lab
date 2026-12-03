@@ -8,6 +8,7 @@
   import { onDestroy, onMount } from 'svelte';
   import type { monaco } from './monaco';
   import type { Ask, BlockEditor } from './blocks/editor';
+  import type { IdState } from './blocks/api';
   import { locale, t } from './i18n.svelte';
   import type { Pick, PickKind } from './Picker.svelte';
   import { scriptTypeOf } from './typings';
@@ -17,7 +18,7 @@
     model: monaco.editor.ITextModel;
     ask: Ask;
     /** Opens the id picker for an id block. */
-    pick: (kind: PickKind) => Promise<Pick | null>;
+    pick: (kind: PickKind, registry?: string) => Promise<Pick | null>;
     /** Ctrl+S, also while the blocks have the focus. */
     onsave: () => void;
     /** Ctrl+Alt+I, like in the code. */
@@ -30,7 +31,7 @@
   let { path, model, ask, pick, onsave, onpickid, recipeForm, onerror }: Props = $props();
 
   /** The picker tab for "insert id", or null if it would add a new id block. */
-  export function idKind(): PickKind | null {
+  export function idKind(): IdState | null {
     return blocks?.idKind() ?? null;
   }
 

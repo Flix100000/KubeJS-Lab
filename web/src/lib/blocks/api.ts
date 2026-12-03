@@ -7,7 +7,7 @@
 import * as Blockly from 'blockly/core';
 import { javascriptGenerator, Order } from 'blockly/javascript';
 import { itemIcon } from '../api';
-import { kindOfType } from '../context';
+import { kindOfType, registryOfKind } from '../context';
 import { t } from '../i18n.svelte';
 import type { Pick, PickKind } from '../Picker.svelte';
 import { targetKind } from '../wiki/examples';
@@ -43,7 +43,7 @@ export interface ApiContext {
   groups: EventGroup[];
   bindings: Binding[];
   /** Opens the app's picker; resolves with the choice, or null if it was closed. */
-  pick: (kind: PickKind) => Promise<Pick | null>;
+  pick: (kind: PickKind, registry?: string) => Promise<Pick | null>;
   /**
    * Opens the form for a recipe (server scripts) or a `create` call (startup scripts). `target` is
    * the first argument of the event around it, e.g. `item` for StartupEvents.registry('item', ...).
@@ -81,16 +81,24 @@ function checkFor(type: string): string[] | null {
 }
 
 /** The picker tab for a Java type that KubeJS builds from an id string, if any. */
-export function pickKindOf(type: string): PickKind | null {
+export function pickKindOf(type: string): IdState | null {
   const kind = kindOfType(type);
-  if (!kind || kind.startsWith('registry:')) return null;
-  return kind === 'ingredient' ? 'item' : (kind as PickKind);
+  if (!kind) return null;
+  const registry = registryOfKind(kind);
+  if (registry) return { kind: 'other', registry };
+  return { kind: kind === 'ingredient' ? 'item' : (kind as PickKind) };
+}
+
+/** What an id block knows: the picker tab it opens, and the registry for the "other" tab. */
+export interface IdState {
+  kind: PickKind;
+  registry?: string;
 }
 
 /** A block to put into an empty socket of this type, so the block is usable right away. */
 function shadowFor(type: string): Blockly.serialization.blocks.State | null {
-  const kind = pickKindOf(type);
-  if (kind) return { type: ID, extraState: { kind }, fields: { ID: '' } };
+  const idState = pickKindOf(type);
+  if (idState) return { type: ID, extraState: idState, fields: { ID: '' } };
   if (NUMBER.test(type)) return { type: 'math_number', fields: { NUM: 0 } };
   if (BOOLEAN.test(type)) return { type: 'logic_boolean', fields: { BOOL: 'TRUE' } };
   if (STRING.test(type)) return { type: 'text', fields: { TEXT: '' } };
@@ -489,7 +497,7 @@ function defineEvent() {
   javascriptGenerator.forBlock[GLOBAL] = (block) => [(block as StatefulBlock<{ name: string }>).kjs!.name, Order.ATOMIC];
 }
 
-const SEARCH_ICON =
+export const SEARCH_ICON =
   'data:image/svg+xml,' +
   encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="#fff" stroke-width="2"/><path d="M10 10l4.5 4.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>',
@@ -504,15 +512,15 @@ function iconFor(kind: PickKind, id: string): string {
 
 function defineId(context: () => ApiContext | null) {
   Blockly.Blocks[ID] = {
-    init(this: StatefulBlock<{ kind: PickKind }>) {
+    init(this: StatefulBlock<IdState>) {
       this.setOutput(true, 'String');
       this.setColour(ID_COLOUR);
       this.setTooltip(() => t('blocks.id.tooltip'));
     },
-    saveExtraState(this: StatefulBlock<{ kind: PickKind }>) {
+    saveExtraState(this: StatefulBlock<IdState>) {
       return this.kjs ?? null;
     },
-    loadExtraState(this: StatefulBlock<{ kind: PickKind }>, state: { kind: PickKind }) {
+    loadExtraState(this: StatefulBlock<IdState>, state: IdState) {
       this.kjs = state;
       const block = this;
       const icon = new Blockly.FieldImage(BLANK, 16, 16, '');
@@ -523,7 +531,7 @@ function defineId(context: () => ApiContext | null) {
       const search = new Blockly.FieldImage(SEARCH_ICON, 14, 14, t('blocks.id.pick'), () => {
         const ctx = context();
         if (!ctx || block.isInFlyout) return;
-        ctx.pick(state.kind).then((pick) => {
+        ctx.pick(state.kind, state.registry).then((pick) => {
           if (pick && !block.isDisposed()) block.setFieldValue(pick.prefix + pick.id, 'ID');
         });
       });

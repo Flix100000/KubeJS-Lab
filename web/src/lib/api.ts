@@ -344,8 +344,8 @@ export { textureUrl, itemIcon, blockIcon, entityIcon, spawnEggIcon } from './ico
  * Reloads data and server scripts like /reload (or with `server-scripts` only the scripts, quicker),
  * waits for it, and returns what KubeJS found.
  */
-export async function reload(): Promise<ScriptProblem[]> {
-  const response = await call('POST', '/api/reload');
+export async function reload(scope?: 'server-scripts'): Promise<ScriptProblem[]> {
+  const response = await call('POST', scope ? `/api/reload?scope=${scope}` : '/api/reload');
   return (await response.json()).problems;
 }
 

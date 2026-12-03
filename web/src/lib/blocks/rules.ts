@@ -7,6 +7,7 @@ import * as Blockly from 'blockly/core';
 import { javascriptGenerator, Order } from 'blockly/javascript';
 import type { AnyNode } from 'acorn';
 import { t } from '../i18n.svelte';
+import { SEARCH_ICON, type ApiContext, type IdState } from './api';
 import {
   actionLine,
   ACTION_KINDS,
@@ -44,15 +45,49 @@ const FLOW_COLOUR = '#7a6aa8';
 
 // ------------------------------------------------------------ fields of each part
 
-type FieldSpec = { name: string; kind: 'text' | 'number' | 'choice'; label?: () => string; options?: () => [string, string][]; value: string | number };
+type FieldSpec = {
+  name: string;
+  kind: 'text' | 'number' | 'choice';
+  label?: () => string;
+  options?: () => [string, string][];
+  value: string | number;
+  /** A text field that holds an id gets the picker's button. */
+  pick?: IdState;
+};
+
+/** The app's picker, from the file open in the block view. */
+let pickContext: () => ApiContext | null = () => null;
+
+const idField = (name: string, value: string, pick: IdState): FieldSpec => ({ name, kind: 'text', value, pick });
+const DIMENSION: IdState = { kind: 'other', registry: 'minecraft:dimension' };
+
+/** What the target of a trigger is picked from, or null where it is plain text (a command, a key, seconds). */
+function targetState(id: TriggerId): IdState | null {
+  const kind = TRIGGERS[id]?.target ?? null;
+  if (kind === 'block' || kind === 'item' || kind === 'entity' || kind === 'advancement') return { kind };
+  return kind === 'dimension' ? DIMENSION : null;
+}
+
+/** A button that opens the picker and puts the choice into the block's field. */
+function pickButton(block: () => Blockly.Block, field: string, state: () => IdState | null) {
+  return new Blockly.FieldImage(SEARCH_ICON, 14, 14, t('blocks.id.pick'), () => {
+    const ctx = pickContext();
+    const b = block();
+    const wanted = state();
+    if (!ctx || !wanted || b.isInFlyout) return;
+    void ctx.pick(wanted.kind, wanted.registry).then((pick) => {
+      if (pick && !b.isDisposed()) b.setFieldValue(pick.prefix + pick.id, field);
+    });
+  });
+}
 
 const textField = (name: string, value = '', label?: () => string): FieldSpec => ({ name, kind: 'text', value, label });
 const numberField = (name: string, value: number, label?: () => string): FieldSpec => ({ name, kind: 'number', value, label });
 const opField = (): FieldSpec => ({ name: 'OP', kind: 'choice', value: 'atLeast', options: () => COUNTER_OPS.map((op) => [t(`rule.op.${op}`), op]) });
 
 const CONDITION_FIELDS: Record<Condition['kind'], FieldSpec[]> = {
-  held: [textField('VALUE', 'minecraft:stick')],
-  dimension: [textField('VALUE', 'minecraft:the_nether')],
+  held: [idField('VALUE', 'minecraft:stick', { kind: 'item' })],
+  dimension: [idField('VALUE', 'minecraft:the_nether', DIMENSION)],
   hasStage: [textField('VALUE', 'chapter_2')],
   lacksStage: [textField('VALUE', 'chapter_2')],
   chance: [numberField('VALUE', 0.5)],
@@ -62,22 +97,22 @@ const CONDITION_FIELDS: Record<Condition['kind'], FieldSpec[]> = {
 };
 
 const ACTION_FIELDS: Record<Exclude<Action['kind'], 'wait' | 'checkCounter'>, FieldSpec[]> = {
-  give: [textField('ITEM', 'minecraft:diamond'), numberField('COUNT', 1, () => t('rule.count'))],
-  takeItem: [textField('ITEM', 'minecraft:dirt'), numberField('COUNT', 1, () => t('rule.count'))],
+  give: [idField('ITEM', 'minecraft:diamond', { kind: 'item' }), numberField('COUNT', 1, () => t('rule.count'))],
+  takeItem: [idField('ITEM', 'minecraft:dirt', { kind: 'item' }), numberField('COUNT', 1, () => t('rule.count'))],
   message: [textField('TEXT', 'Hello!')],
   broadcast: [textField('TEXT', 'Hello everyone!')],
   actionbar: [textField('TEXT', 'Hello!')],
   title: [textField('TEXT', 'Hello!')],
-  sound: [textField('ID', 'minecraft:entity.player.levelup')],
-  particles: [textField('ID', 'minecraft:happy_villager'), numberField('COUNT', 10, () => t('rule.count'))],
-  effect: [textField('ID', 'minecraft:speed'), numberField('SECONDS', 10, () => t('rule.seconds')), numberField('LEVEL', 1, () => t('rule.level'))],
+  sound: [idField('ID', 'minecraft:entity.player.levelup', { kind: 'other', registry: 'minecraft:sound_event' })],
+  particles: [idField('ID', 'minecraft:happy_villager', { kind: 'other', registry: 'minecraft:particle_type' }), numberField('COUNT', 10, () => t('rule.count'))],
+  effect: [idField('ID', 'minecraft:speed', { kind: 'other', registry: 'minecraft:mob_effect' }), numberField('SECONDS', 10, () => t('rule.seconds')), numberField('LEVEL', 1, () => t('rule.level'))],
   damage: [numberField('AMOUNT', 4, () => t('rule.hearts'))],
   heal: [numberField('AMOUNT', 4, () => t('rule.hearts'))],
   xp: [numberField('AMOUNT', 1), { name: 'LEVELS', kind: 'choice', value: 'TRUE', options: () => [[t('rule.xpLevels'), 'TRUE'], [t('rule.xpPoints'), 'FALSE']] }],
   teleport: [numberField('X', 0, () => 'x'), numberField('Y', 64, () => 'y'), numberField('Z', 0, () => 'z')],
-  summon: [textField('ID', 'minecraft:pig')],
+  summon: [idField('ID', 'minecraft:pig', { kind: 'entity' })],
   setBlock: [
-    textField('ID', 'minecraft:gold_block'),
+    idField('ID', 'minecraft:gold_block', { kind: 'block' }),
     { name: 'WHERE', kind: 'choice', value: 'feet', options: () => (['clicked', 'feet', 'below'] as const).map((w) => [t(`rule.where.${w}`), w]) },
   ],
   command: [textField('COMMAND', 'say Hello')],
@@ -89,11 +124,13 @@ const ACTION_FIELDS: Record<Exclude<Action['kind'], 'wait' | 'checkCounter'>, Fi
 };
 const PLAIN_ACTIONS = ACTION_KINDS.filter((k): k is keyof typeof ACTION_FIELDS => k !== 'wait' && k !== 'checkCounter');
 
-function addFields(input: Blockly.Input, fields: FieldSpec[]) {
+function addFields(input: Blockly.Input, fields: FieldSpec[], block: Blockly.Block) {
   for (const f of fields) {
     if (f.label) input.appendField(f.label());
-    if (f.kind === 'text') input.appendField(new Blockly.FieldTextInput(String(f.value), undefined, { spellcheck: false }), f.name);
-    else if (f.kind === 'number') input.appendField(new Blockly.FieldNumber(Number(f.value)), f.name);
+    if (f.kind === 'text') {
+      input.appendField(new Blockly.FieldTextInput(String(f.value), undefined, { spellcheck: false }), f.name);
+      if (f.pick) input.appendField(pickButton(() => block, f.name, () => f.pick!));
+    } else if (f.kind === 'number') input.appendField(new Blockly.FieldNumber(Number(f.value)), f.name);
     else input.appendField(new Blockly.FieldDropdown(f.options!), f.name);
   }
 }
@@ -171,20 +208,23 @@ function triggerOf(b: Blockly.Block): TriggerId | null {
 
 let defined = false;
 
-export function defineRuleBlocks() {
+export function defineRuleBlocks(context: () => ApiContext | null) {
   if (defined) return;
   defined = true;
+  pickContext = context;
   const gen = javascriptGenerator;
 
   Blockly.Blocks[RULE] = {
     init(this: Blockly.Block) {
       const triggers = () => (Object.keys(TRIGGERS) as TriggerId[]).map((id): [string, string] => [t(`rule.trigger.${id}` as 'rule.trigger.loggedIn'), id]);
       const targetField = new Blockly.FieldTextInput('', undefined, { spellcheck: false });
+      const targetPick = pickButton(() => this, 'TARGET', () => targetState(this.getFieldValue('TRIGGER') as TriggerId));
       const unit = new Blockly.FieldLabel('');
       // The target sits on the trigger's line; only triggers that take one show it.
       const shape = (id: TriggerId) => {
         const kind = TRIGGERS[id]?.target ?? null;
         targetField.setVisible(kind !== null);
+        targetPick.setVisible(targetState(id) !== null);
         unit.setValue(kind === 'seconds' ? t('rule.seconds') : '');
         unit.setVisible(kind === 'seconds');
         if (this.rendered) (this as Blockly.BlockSvg).queueRender();
@@ -193,7 +233,7 @@ export function defineRuleBlocks() {
         shape(value as TriggerId);
         return value;
       });
-      this.appendDummyInput('HEAD').appendField(t('rule.when')).appendField(dropdown, 'TRIGGER').appendField(targetField, 'TARGET').appendField(unit, 'UNIT');
+      this.appendDummyInput('HEAD').appendField(t('rule.when')).appendField(dropdown, 'TRIGGER').appendField(targetField, 'TARGET').appendField(targetPick).appendField(unit, 'UNIT');
       this.appendStatementInput('DO').appendField(t('rule.then'));
       this.setPreviousStatement(true);
       this.setNextStatement(true);
@@ -264,7 +304,7 @@ export function defineRuleBlocks() {
     Blockly.Blocks[COND + kind] = {
       init(this: Blockly.Block) {
         const input = this.appendDummyInput().appendField(t(`rule.condition.${kind}`));
-        addFields(input, CONDITION_FIELDS[kind]);
+        addFields(input, CONDITION_FIELDS[kind], this);
         this.setOutput(true, 'Boolean');
         this.setColour(COND_COLOUR);
       },
@@ -279,7 +319,7 @@ export function defineRuleBlocks() {
     Blockly.Blocks[ACT + kind] = {
       init(this: Blockly.Block) {
         const input = this.appendDummyInput().appendField(t(`rule.action.${kind}`));
-        addFields(input, ACTION_FIELDS[kind]);
+        addFields(input, ACTION_FIELDS[kind], this);
         this.setPreviousStatement(true);
         this.setNextStatement(true);
         this.setColour(ACT_COLOUR);

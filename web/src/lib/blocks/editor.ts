@@ -11,7 +11,7 @@ import * as En from 'blockly/msg/en';
 import * as De from 'blockly/msg/de';
 import { FieldMultilineInput, registerFieldMultilineInput } from '@blockly/field-multilineinput';
 import { t } from '../i18n.svelte';
-import { apiCategories, defineApiBlocks, EVENT, ID, registerApiCallbacks, type ApiContext, type StatefulBlock } from './api';
+import { apiCategories, defineApiBlocks, EVENT, ID, registerApiCallbacks, type ApiContext, type IdState, type StatefulBlock } from './api';
 import type { Pick, PickKind } from '../Picker.svelte';
 import { codeToBlocks, plainCode } from './fromCode';
 import { CODE, CODE_VALUE } from './names';
@@ -57,7 +57,7 @@ function setUp() {
   if (ready) return;
   ready = true;
   registerFieldMultilineInput();
-  defineRuleBlocks();
+  defineRuleBlocks(() => currentApi);
 
   // Layer 0: anything the other blocks cannot say. Its text goes into the file as it is.
   Blockly.Blocks[CODE] = {
@@ -229,7 +229,7 @@ export interface BlockEditor {
    * Chooses what "insert id" fills (call it before opening the picker): returns the picker tab
    * for it, or null if a new id block will be added.
    */
-  idKind(): PickKind | null;
+  idKind(): IdState | null;
   /** Puts a picked id into the id or text block last selected, or adds an id block. */
   insertId(pick: Pick): void;
   resize(): void;
@@ -421,7 +421,7 @@ export function createBlockEditor(
       // Taken now: picking may take longer than the block counts as still selected.
       const block = (pending = currentIdBlock());
       if (!block) return null;
-      return block.type === ID ? ((block as StatefulBlock<{ kind: PickKind }>).kjs?.kind ?? 'item') : 'item';
+      return block.type === ID ? ((block as StatefulBlock<IdState>).kjs ?? { kind: 'item' }) : { kind: 'item' };
     },
     insertId(pick) {
       const value = pick.prefix + pick.id;

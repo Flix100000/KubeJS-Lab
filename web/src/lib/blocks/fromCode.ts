@@ -436,8 +436,8 @@ class Reader {
       case 'Literal': {
         const v = node.value;
         if (typeof v === 'string') {
-          const kind = javaType ? pickKindOf(javaType) : null;
-          return kind ? { type: ID, extraState: { kind }, fields: { ID: v } } : { type: 'text', fields: { TEXT: v } };
+          const idState = javaType ? pickKindOf(javaType) : null;
+          return idState ? { type: ID, extraState: idState, fields: { ID: v } } : { type: 'text', fields: { TEXT: v } };
         }
         if (typeof v === 'number') return { type: 'math_number', fields: { NUM: v } };
         if (typeof v === 'boolean') return { type: 'logic_boolean', fields: { BOOL: v ? 'TRUE' : 'FALSE' } };
