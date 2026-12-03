@@ -4,6 +4,7 @@
 
 import { parse, type AnyNode, type Node } from 'acorn';
 import type { MethodEntry } from '../wiki/data';
+import { registryOfName, registryOfType } from '../registryHints';
 import { emptyValue, isEmpty, readValue, valueCode, type Value, type Widget } from '../recipes/model';
 
 // ------------------------------------------------------------ fields
@@ -90,10 +91,13 @@ function paramWidget(type: string, method: string, enums: Set<string>): Widget |
   if (type === 'boolean' || type === 'java.lang.Boolean') return { kind: 'bool' };
   // A colour is written as text like '#33cc66', which KubeJS reads (a name or a number works too).
   if (type === 'java.lang.String' || type.endsWith('.Component') || type.endsWith('.KubeColor')) return { kind: 'text' };
-  if (type.endsWith('.ResourceLocation')) return /item/i.test(method) ? { kind: 'ingredient', pick: 'item' } : { kind: 'text' };
-  if (type.endsWith('.ResourceLocation[]')) return { kind: 'list', of: { kind: 'text' } };
   if (type === 'net.minecraft.world.item.ItemStack') return { kind: 'item' };
   if (enums.has(type)) return { kind: 'enum', className: type };
+  // An id of something with a registry (an effect, a sound …) gets that registry's picker.
+  const registry = registryOfType(type) ?? (type.endsWith('.ResourceLocation') ? registryOfName(method) : null);
+  if (registry) return { kind: 'ingredient', pick: 'other', registry };
+  if (type.endsWith('.ResourceLocation')) return /item/i.test(method) ? { kind: 'ingredient', pick: 'item' } : { kind: 'text' };
+  if (type.endsWith('.ResourceLocation[]')) return { kind: 'list', of: { kind: 'text' } };
   // KubeJS reads a registry entry (`Holder<SoundEvent>` …) from its id.
   if (type.startsWith('net.minecraft.core.Holder<')) return { kind: 'text' };
   return null;

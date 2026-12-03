@@ -6,13 +6,15 @@
 
 import { parse, type AnyNode, type Expression, type Node } from 'acorn';
 import type { RecipeKey, RecipeType } from '../wiki/data';
+import { registryOfName, registryOfType } from '../registryHints';
 import { splitStack } from './components';
 
 // ------------------------------------------------------------ widgets
 
 export type Widget =
   | { kind: 'item' }
-  | { kind: 'ingredient'; pick: 'item' | 'fluid' | 'block' | 'entity' | 'tag' | 'loot' | 'other' }
+  /** `registry` is the one the "other" tab opens on (an effect, a sound …). */
+  | { kind: 'ingredient'; pick: 'item' | 'fluid' | 'block' | 'entity' | 'tag' | 'loot' | 'other'; registry?: string }
   | { kind: 'bool' }
   | { kind: 'number'; integer: boolean; min?: number; max?: number }
   | { kind: 'text' }
@@ -53,6 +55,9 @@ function widgetOf(def: Definition | undefined, javaType: string | undefined, enu
   if (bounded) return { kind: 'number', integer: bounded[2] === 'int' || bounded[2] === 'long', min: bounded[1] === 'positive' && (bounded[2] === 'int' || bounded[2] === 'long') ? 1 : 0 };
   if (c === 'float' || c === 'double') return { kind: 'number', integer: false };
   if (c === 'string' || c === 'non_blank_string' || c === 'character') return { kind: 'text' };
+  // An id of something with a registry of its own: the picker of that registry, not a bare box.
+  const registry = registryOfType(javaType ?? '') ?? (c === 'id' || c.endsWith('resource_key') || c === 'registry_element' ? registryOfName(c) : null);
+  if (registry) return { kind: 'ingredient', pick: 'other', registry };
   if (c === 'id' || c.endsWith('resource_key') || c === 'registry_element') return { kind: 'text' };
   if (javaType && enums.has(javaType)) return { kind: 'enum', className: javaType };
   return { kind: 'code' };

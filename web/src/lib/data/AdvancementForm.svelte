@@ -40,10 +40,15 @@
   const keep = { title: start.read?.keepTitle ?? false, description: start.read?.keepDescription ?? false };
   const triggerKeys = Object.keys(TRIGGERS) as (keyof typeof TRIGGERS)[];
   /** The picker list for what a trigger needs. */
-  const valueKind = (key: TriggerKey): PickKind | null => {
+  /** The picker for what a trigger needs: a plain tab, or a registry on the "other" tab. */
+  const valueKind = (key: TriggerKey): { kind: PickKind; registry?: string } | null => {
     if (key === 'other') return null;
     const v = TRIGGERS[key].value;
-    return v === 'item' || v === 'block' || v === 'entity' || v === 'recipe' ? v : null;
+    if (v === 'item' || v === 'block' || v === 'entity' || v === 'recipe') return { kind: v };
+    if (v === 'dimension') return { kind: 'other', registry: 'minecraft:dimension' };
+    if (v === 'effect') return { kind: 'other', registry: 'minecraft:mob_effect' };
+    if (v === 'potion') return { kind: 'other', registry: 'minecraft:potion' };
+    return null;
   };
 
   const missing = $derived(advancementMissing(a));
@@ -145,14 +150,8 @@
           {#each triggerKeys as key (key)}<option value={key}>{t(`adv.trigger.${key}` as 'adv.trigger.tick')}</option>{/each}
           {#if c.trigger === 'other'}<option value="other">{String(c.raw?.trigger ?? t('adv.trigger.other'))}</option>{/if}
         </select>
-        {#if c.trigger !== 'other' && TRIGGERS[c.trigger].value === 'dimension'}
-          <select bind:value={c.value} aria-label={t('adv.value.dimension')}>
-            <option value="">{t('adv.value.dimension')}</option>
-            {#each ['minecraft:overworld', 'minecraft:the_nether', 'minecraft:the_end'] as dim (dim)}<option value={dim}>{t(`adv.dimension.${dim.split(':')[1]}` as 'adv.dimension.overworld')}</option>{/each}
-            {#if c.value && !['minecraft:overworld', 'minecraft:the_nether', 'minecraft:the_end'].includes(c.value)}<option value={c.value}>{c.value}</option>{/if}
-          </select>
-        {:else if c.trigger !== 'other' && valueKind(c.trigger)}
-          <IdInput bind:value={c.value} kind={valueKind(c.trigger)!} {pick} placeholder={t(`adv.value.${TRIGGERS[c.trigger].value}` as 'adv.value.item')} />
+        {#if c.trigger !== 'other' && valueKind(c.trigger)}
+          <IdInput bind:value={c.value} kind={valueKind(c.trigger)!.kind} registry={valueKind(c.trigger)!.registry} {pick} placeholder={t(`adv.value.${TRIGGERS[c.trigger].value}` as 'adv.value.item')} />
         {:else if c.trigger === 'other'}
           <span class="muted">{t('adv.keptCriterion')}</span>
         {:else}

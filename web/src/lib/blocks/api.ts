@@ -83,7 +83,7 @@ function checkFor(type: string): string[] | null {
 /** The picker tab for a Java type that KubeJS builds from an id string, if any. */
 export function pickKindOf(type: string): PickKind | null {
   const kind = kindOfType(type);
-  if (!kind) return null;
+  if (!kind || kind.startsWith('registry:')) return null;
   return kind === 'ingredient' ? 'item' : (kind as PickKind);
 }
 

@@ -8,11 +8,17 @@
   interface Props {
     value: string;
     kind: PickKind;
-    pick: (kind: PickKind) => Promise<Pick | null>;
+    pick: (kind: PickKind, registry?: string) => Promise<Pick | null>;
     placeholder?: string;
+    /** The registry the "other" and "tag" tabs open on, e.g. minecraft:mob_effect. */
+    registry?: string;
+    /** A comma separated list: picking adds to it (a tag stands alone, tags cannot be mixed). */
+    list?: boolean;
+    /** Without the # of a tag or the @ of a mod: the field wants the bare name (a mod's id). */
+    bare?: boolean;
   }
 
-  let { value = $bindable(), kind, pick, placeholder = '' }: Props = $props();
+  let { value = $bindable(), kind, pick, placeholder = '', registry, list = false, bare = false }: Props = $props();
 
   /** The pictures to try in the slot: blocks as drawn by the game, mobs in 3D, then their egg. */
   const pictures = $derived.by((): string[] => {
@@ -24,13 +30,16 @@
     if (kind === 'fluid') return [itemIcon(`${id}_bucket`)];
     return [];
   });
-  const pict = $derived<PictKind>(kind === 'other' ? pictFor('') : (kind as PictKind));
+  const pict = $derived<PictKind>(kind === 'other' ? pictFor(registry ?? '') : (kind as PictKind));
   /** A tag or a whole mod has no single picture: its sign stands in the slot. */
   const sign = $derived(/^[#@]/.test(value?.trim() ?? '') ? value.trim()[0] : '');
 
   async function choose() {
-    const chosen = await pick(kind);
-    if (chosen) value = chosen.prefix + chosen.id;
+    const chosen = await pick(kind, registry);
+    if (!chosen) return;
+    const id = bare ? chosen.id : chosen.prefix + chosen.id;
+    const now = (value ?? '').trim();
+    value = list && now && !id.startsWith('#') && !now.startsWith('#') ? `${now}, ${id}` : id;
   }
 </script>
 

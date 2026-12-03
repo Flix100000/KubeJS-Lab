@@ -14,6 +14,7 @@
 import { parse, type AnyNode, type Node } from 'acorn';
 import { loadClass, loadEvents, methodsOf, type MethodEntry } from '../wiki/data';
 import { emptyValue, isEmpty, readValue, valueCode, type Value, type Widget } from '../recipes/model';
+import { registryOfType } from '../registryHints';
 
 export type ModifyKind = 'item' | 'block';
 export const MODIFY_EVENTS: Record<ModifyKind, string> = { item: 'ItemEvents.modification', block: 'BlockEvents.modification' };
@@ -72,6 +73,8 @@ function paramWidget(type: string, enums: Map<string, string[]>): Widget | null 
   if (NUMBER.test(type) || type.endsWith('.TickDuration')) return { kind: 'number', integer: true };
   if (DECIMAL.test(type)) return { kind: 'number', integer: false };
   if (type === 'boolean' || type === 'java.lang.Boolean') return { kind: 'bool' };
+  const registry = registryOfType(type);
+  if (registry) return { kind: 'ingredient', pick: 'other', registry };
   if (type === 'java.lang.String' || type.endsWith('.Component') || type.endsWith('.KubeColor') || type.endsWith('.ResourceLocation')) return { kind: 'text' };
   if (type === 'net.minecraft.world.item.Item' || type.endsWith('.ItemStack')) return { kind: 'ingredient', pick: 'item' };
   if (enums.has(type)) return { kind: 'enum', className: type };

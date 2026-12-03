@@ -117,7 +117,7 @@
   import SearchPanel from './lib/SearchPanel.svelte';
   import TabBar from './lib/TabBar.svelte';
   import { fileTemplates } from './lib/templates';
-  import { expectedKind } from './lib/context';
+  import { expectedKind, registryOfKind } from './lib/context';
   import { registerHover } from './lib/hover';
   import { registerFixes, rememberFixes } from './lib/fixes';
   import { registerSnippets } from './lib/snippets';
@@ -219,7 +219,7 @@
     }
     // Where the spot does not say what it expects, the tab from the settings.
     pickerKind = kind === null && settings.pickerTab !== 'auto' ? settings.pickerTab : pickKindFor(kind);
-    pickerRegistry = undefined;
+    pickerRegistry = registryOfKind(kind) ?? undefined;
     pickerForField = false;
     pickerOpen = true;
   }

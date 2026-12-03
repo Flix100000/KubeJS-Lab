@@ -2,7 +2,7 @@
 // string, fitted to what the spot expects (see context.ts), so ids need no lookup in the game.
 
 import { itemIcon } from './api';
-import { expectedKind, type IdKind } from './context';
+import { expectedKind, registryOfKind, type IdKind } from './context';
 import { monaco } from './monaco';
 import type { Pick } from './Picker.svelte';
 import { loadRecipeIds, loadRegistry, loadDataIds } from './wiki/data';
@@ -51,7 +51,7 @@ interface IdSuggestion {
 }
 
 /** Registry and whether its tags fit too, per kind. Ingredients take tags, item stacks do not. */
-const SOURCES: Record<Exclude<IdKind, 'recipe' | 'loot'>, { registry: string; tags: boolean }> = {
+const SOURCES: Record<'item' | 'ingredient' | 'block' | 'fluid' | 'entity', { registry: string; tags: boolean }> = {
   item: { registry: 'minecraft:item', tags: false },
   ingredient: { registry: 'minecraft:item', tags: true },
   block: { registry: 'minecraft:block', tags: true },
@@ -79,7 +79,18 @@ function suggestionsFor(kind: IdKind | null): Promise<IdSuggestion[]> {
   if (kind === 'loot') {
     return cached('loot', async () => (await loadDataIds()).lootTables.map((id) => ({ id, prefix: '' as const })));
   }
-  const source = SOURCES[kind ?? 'ingredient'];
+  const registry = registryOfKind(kind);
+  if (registry) {
+    return cached(`registry:${registry}`, async () => {
+      const contents = await loadRegistry(registry);
+      const icons = new Map(contents.entries.map((e) => [e.id, e.icon]));
+      const out: IdSuggestion[] = contents.entries.map((e) => ({ id: e.id, name: e.name, icon: e.icon, prefix: '' }));
+      // Where tags exist for the registry, they fit too (biomes, enchantments …).
+      for (const tag of contents.tags) out.push({ id: tag.id, icon: tag.values.map((v) => icons.get(v)).find((i) => i), prefix: '#' });
+      return out;
+    });
+  }
+  const source = SOURCES[(kind ?? 'ingredient') as keyof typeof SOURCES];
   return cached(kind ?? 'ingredient', async () => {
     const contents = await loadRegistry(source.registry);
     const out: IdSuggestion[] = contents.entries.map((e) => ({ id: e.id, name: e.name, icon: e.icon, prefix: '' }));

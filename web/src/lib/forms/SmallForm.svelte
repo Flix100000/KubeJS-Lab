@@ -119,8 +119,10 @@
           <select bind:value={replace.filter}>
             {#each REPLACE_FILTERS as f (f)}<option value={f}>{t(`small.filter.${f}` as 'small.filter.all')}</option>{/each}
           </select>
-          {#if replace.filter === 'mod' || replace.filter === 'type'}
-            <input class="grow mono" bind:value={replace.filterValue} placeholder={replace.filter === 'mod' ? 'create' : 'minecraft:crafting_shaped'} spellcheck="false" />
+          {#if replace.filter === 'mod'}
+            <IdInput bind:value={replace.filterValue} kind="mod" bare {pick} placeholder="create" />
+          {:else if replace.filter === 'type'}
+            <IdInput bind:value={replace.filterValue} kind="other" registry="minecraft:recipe_type" {pick} placeholder="minecraft:crafting_shaped" />
           {:else if replace.filter !== 'all'}
             <IdInput bind:value={replace.filterValue} kind={filterKind} {pick} />
           {/if}

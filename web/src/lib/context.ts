@@ -3,8 +3,13 @@
 // event.remove({ id: '…' }), and so on.
 
 import { monaco } from './monaco';
+import { registryOfType } from './registryHints';
 
-export type IdKind = 'item' | 'ingredient' | 'block' | 'fluid' | 'entity' | 'recipe' | 'loot';
+/** `registry:minecraft:mob_effect` is an id from a registry of its own: an effect, a sound, a biome … */
+export type IdKind = 'item' | 'ingredient' | 'block' | 'fluid' | 'entity' | 'recipe' | 'loot' | `registry:${string}`;
+
+/** The registry of such a kind, or null for the others. */
+export const registryOfKind = (kind: IdKind | null): string | null => (kind?.startsWith('registry:') ? kind.slice('registry:'.length) : null);
 
 /** Object keys whose value names a known kind of thing, as KubeJS filters and recipes use them. */
 const KEYS: Record<string, IdKind> = {
@@ -17,6 +22,12 @@ const KEYS: Record<string, IdKind> = {
   fluid: 'fluid',
   block: 'block',
   entity: 'entity',
+  effect: 'registry:minecraft:mob_effect',
+  potion: 'registry:minecraft:potion',
+  sound: 'registry:minecraft:sound_event',
+  particle: 'registry:minecraft:particle_type',
+  biome: 'registry:minecraft:worldgen/biome',
+  dimension: 'registry:minecraft:dimension',
 };
 
 /**
@@ -33,7 +44,8 @@ export function kindOfType(type: string): IdKind | null {
   if (/\b(ItemStack|ItemLike|Item)\b/.test(type)) return 'item';
   if (/\b(BlockStatePredicate|BlockState|Block)\b/.test(type)) return 'block';
   if (/\bEntityType\b/.test(type)) return 'entity';
-  return null;
+  const registry = registryOfType(type);
+  return registry ? `registry:${registry}` : null;
 }
 
 /** The key in front of a string, as in `{ id: '` → id. */

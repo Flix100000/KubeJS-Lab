@@ -58,7 +58,7 @@
     />
   {/if}
 {:else if value.kind === 'ingredient'}
-  <IdInput bind:value={value.id} kind={widget.kind === 'ingredient' ? widget.pick : 'item'} {pick} placeholder={widget.kind !== 'ingredient' || widget.pick === 'item' ? t('recipe.form.ingredientHint') : ''} />
+  <IdInput bind:value={value.id} kind={widget.kind === 'ingredient' ? widget.pick : 'item'} registry={widget.kind === 'ingredient' ? widget.registry : undefined} {pick} placeholder={widget.kind !== 'ingredient' || widget.pick === 'item' ? t('recipe.form.ingredientHint') : ''} />
 {:else if value.kind === 'bool'}
   <select
     value={value.value === null ? '' : String(value.value)}

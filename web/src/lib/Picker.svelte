@@ -15,7 +15,7 @@
   /** The tab to open on for what the cursor's spot expects. */
   export function pickKindFor(kind: IdKind | null): PickKind {
     if (kind === null || kind === 'ingredient') return 'item';
-    return kind;
+    return kind.startsWith('registry:') ? 'other' : (kind as PickKind);
   }
 
   const REGISTRY: Record<'item' | 'block' | 'fluid' | 'entity', string> = {

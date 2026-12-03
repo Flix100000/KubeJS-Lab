@@ -96,7 +96,7 @@
               <option value="other">{t('ore.replaces.other')}</option>
             </select>
             {#if !presetKeys.includes(target.replaces)}
-              <input class="mono narrow" bind:value={target.replaces} placeholder="#minecraft:dirt" spellcheck="false" aria-label={t('ore.replaces')} />
+              <IdInput bind:value={target.replaces} kind="block" {pick} placeholder="#minecraft:dirt" />
             {/if}
             <span class="arrow">→</span>
             <IdInput bind:value={target.block} kind="block" {pick} placeholder="kubejs:ruby_ore" />
@@ -161,7 +161,7 @@
           <option value="other">{t('ore.biomes.other')}</option>
         </select>
         {#if biomePreset === 'other'}
-          <input class="mono grow" bind:value={ore.biomes} placeholder="minecraft:plains, minecraft:forest" spellcheck="false" />
+          <IdInput bind:value={ore.biomes} kind="other" registry="minecraft:worldgen/biome" list {pick} placeholder="minecraft:plains, minecraft:forest" />
         {/if}
       </span>
       <HelpText entry={h('biomes')} />

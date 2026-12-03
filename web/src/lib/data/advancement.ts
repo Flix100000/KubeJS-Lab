@@ -12,6 +12,8 @@ export const TRIGGERS = {
   kill: { trigger: 'minecraft:player_killed_entity', value: 'entity' },
   place: { trigger: 'minecraft:placed_block', value: 'block' },
   dimension: { trigger: 'minecraft:changed_dimension', value: 'dimension' },
+  effect: { trigger: 'minecraft:effects_changed', value: 'effect' },
+  potion: { trigger: 'minecraft:brewed_potion', value: 'potion' },
   recipe: { trigger: 'minecraft:recipe_unlocked', value: 'recipe' },
   tick: { trigger: 'minecraft:tick', value: null },
   impossible: { trigger: 'minecraft:impossible', value: null },
@@ -103,6 +105,13 @@ function criterionFrom(name: string, json: unknown): Criterion {
       return extra.length === 1 && typeof c.recipe === 'string' ? { name, trigger: 'recipe', value: c.recipe } : raw;
     case 'minecraft:changed_dimension':
       return extra.length === 1 && typeof c.to === 'string' ? { name, trigger: 'dimension', value: c.to } : raw;
+    case 'minecraft:effects_changed': {
+      const effects = obj(c.effects);
+      const ids = Object.keys(effects);
+      return extra.length === 1 && ids.length === 1 && Object.keys(obj(effects[ids[0]])).length === 0 ? { name, trigger: 'effect', value: ids[0] } : raw;
+    }
+    case 'minecraft:brewed_potion':
+      return extra.length === 1 && typeof c.potion === 'string' ? { name, trigger: 'potion', value: c.potion } : raw;
     case 'minecraft:player_killed_entity': {
       const list = Array.isArray(c.entity) ? c.entity.map(obj) : [];
       const p = obj(list[0]?.predicate);
@@ -136,6 +145,10 @@ function criterionJson(c: Criterion): Json {
       return { trigger: TRIGGERS.recipe.trigger, conditions: { recipe: v } };
     case 'dimension':
       return { trigger: TRIGGERS.dimension.trigger, conditions: { to: v } };
+    case 'effect':
+      return { trigger: TRIGGERS.effect.trigger, conditions: { effects: { [v]: {} } } };
+    case 'potion':
+      return { trigger: TRIGGERS.potion.trigger, conditions: { potion: v } };
     case 'kill':
       return { trigger: TRIGGERS.kill.trigger, conditions: { entity: [{ condition: 'minecraft:entity_properties', entity: 'this', predicate: { type: v } }] } };
     case 'place':

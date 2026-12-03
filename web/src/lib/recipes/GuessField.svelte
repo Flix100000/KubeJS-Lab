@@ -4,6 +4,7 @@
   import type { Pick, PickKind } from '../Picker.svelte';
   import GuessField from './GuessField.svelte';
   import IdInput from './IdInput.svelte';
+  import { registryOfName } from '../registryHints';
   import { emptyFor, fieldsFor, ingredientJson, ingredientText, pickKindFor, type Shape } from './guess';
 
   interface Props {
@@ -86,8 +87,9 @@
     <option value="true">{t('recipe.form.yes')}</option>
     <option value="false">{t('recipe.form.no')}</option>
   </select>
-{:else if shape.kind === 'id'}
-  <IdInput bind:value={() => String(value ?? ''), (id) => (value = id)} kind={pickKindFor(name)} {pick} />
+{:else if shape.kind === 'id' || (shape.kind === 'text' && !shape.options && registryOfName(name))}
+  {@const named = registryOfName(name)}
+  <IdInput bind:value={() => String(value ?? ''), (id) => (value = id)} kind={named ? 'other' : pickKindFor(name)} registry={named ?? undefined} {pick} />
 {:else if shape.kind === 'text'}
   <input bind:value={() => String(value ?? ''), (text) => (value = text)} spellcheck="false" list={shape.options ? listId : undefined} />
   {#if shape.options}

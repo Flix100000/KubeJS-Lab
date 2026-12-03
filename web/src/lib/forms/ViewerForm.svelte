@@ -93,7 +93,7 @@
         {#each call.ids as _, i (i)}
           <span class="row">
             {#if call.action === 'removeCategories'}
-              <input class="grow mono" bind:value={call.ids[i]} placeholder="minecraft:smelting" spellcheck="false" />
+              <IdInput bind:value={call.ids[i]} kind="other" registry="minecraft:recipe_type" {pick} placeholder="minecraft:smelting" />
             {:else}
               <IdInput bind:value={call.ids[i]} kind={idKind} {pick} placeholder={idKind === 'item' ? t('recipe.form.ingredientHint') : ''} />
             {/if}

@@ -21,6 +21,7 @@
   import HelpText from '../help/HelpText.svelte';
   import HelpToggle from '../help/HelpToggle.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
+  import IdInput from '../recipes/IdInput.svelte';
   import { DEFAULT_EFFECT, EFFECTS, enchantmentMissing, enchantmentPath, FOUND_IN, foundInPath, ITEM_TAGS, newEnchantment, SLOTS, writeEnchantment, writeFoundIn, type EffectKey, type Enchantment } from './enchantment';
 
   interface Props {
@@ -28,7 +29,7 @@
     pick: (kind: PickKind, registry?: string) => Promise<Pick | null>;
   }
 
-  let { request }: Props = $props();
+  let { request, pick }: Props = $props();
 
   // Mounted fresh per request: the start values are read once on purpose.
   // svelte-ignore state_referenced_locally
@@ -100,7 +101,7 @@
           {#each ITEM_TAGS as tag (tag)}<option value={tag}>{t(`ench.items.${tag.split('/').pop()}` as 'ench.items.weapon')}</option>{/each}
           <option value="other">{t('ench.items.other')}</option>
         </select>
-        {#if supportedPreset === 'other'}<input class="mono grow" bind:value={e.supported} placeholder="#c:tools, minecraft:stick" spellcheck="false" />{/if}
+        {#if supportedPreset === 'other'}<IdInput bind:value={e.supported} kind="item" list {pick} placeholder="#c:tools, minecraft:stick" />{/if}
       </span>
       <HelpText entry={h('supported')} />
     </div>
@@ -174,7 +175,7 @@
     </div>
     <div class="field">
       <span class="label">{t('ench.exclusive')} <HelpButton entry={h('exclusive')} /></span>
-      <input class="mono" bind:value={e.exclusive} placeholder="#minecraft:exclusive_set/damage" spellcheck="false" />
+      <IdInput bind:value={e.exclusive} kind="tag" registry="minecraft:enchantment" list {pick} placeholder="#minecraft:exclusive_set/damage" />
       <HelpText entry={h('exclusive')} />
     </div>
 
