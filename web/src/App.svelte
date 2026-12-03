@@ -5,6 +5,7 @@
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import {
     ApiError,
+    isOffline,
     checkScript,
     createFile,
     getLootTable,
@@ -2368,11 +2369,15 @@
       text = t('error.unauthorized');
       connection = 'unauthorized';
     } else if (error instanceof ApiError && error.status === 403) text = t('error.forbidden', { message: error.message });
-    else if (error instanceof TypeError || (error instanceof ApiError && [502, 503, 504].includes(error.status))) {
+    else if (isOffline(error)) {
       // No answer at all, or the game is shutting down: the banner says so and keeps trying.
       text = t('error.offline');
       connection = 'offline';
-    } else text = t('error.generic', { message: error instanceof Error ? error.message : String(error) });
+    } else {
+      text = t('error.generic', { message: error instanceof Error ? error.message : String(error) });
+      // Unexpected: the stack in the browser console tells where it came from.
+      console.error(error);
+    }
     status = { error: true, text };
   }
 
@@ -2408,7 +2413,7 @@
     const timer = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       getMe().catch((error) => {
-        if (error instanceof TypeError || error instanceof ApiError) showError(error);
+        if (isOffline(error) || error instanceof ApiError) showError(error);
       });
     }, 10000);
     return () => clearInterval(timer);

@@ -16,6 +16,17 @@ export class ApiError extends Error {
   }
 }
 
+/** A request that got no answer at all: the game (or its web server) is not there. */
+export class OfflineError extends Error {}
+
+/**
+ * Whether an error means "the game cannot be reached". A bug in the page (a plain TypeError) is not
+ * one: showing it as "offline" would hide the real message.
+ */
+export function isOffline(error: unknown): boolean {
+  return error instanceof OfflineError || (error instanceof ApiError && [502, 503, 504].includes(error.status));
+}
+
 function takeToken(): string | null {
   const match = location.hash.match(/token=([0-9a-f]+)/);
   if (match) {
@@ -34,11 +45,16 @@ export function hasToken(): boolean {
 }
 
 async function call(method: string, url: string, body?: BodyInit): Promise<Response> {
-  const response = await fetch(url, {
-    method,
-    headers: { Authorization: `Bearer ${token}` },
-    body,
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method,
+      headers: { Authorization: `Bearer ${token}` },
+      body,
+    });
+  } catch (error) {
+    throw new OfflineError(error instanceof Error ? error.message : String(error));
+  }
   if (!response.ok) {
     throw new ApiError(response.status, await response.text());
   }
