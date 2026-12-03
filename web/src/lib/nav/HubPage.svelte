@@ -8,14 +8,14 @@
   import Icon from '../ui/Icon.svelte';
   import Logo from '../ui/Logo.svelte';
   import { marquee } from '../ui/marquee';
-  import Pictogram, { type PictKind } from '../ui/Pictogram.svelte';
+  import Pictogram from '../ui/Pictogram.svelte';
   import { geodeUrl, loadGeodeTextures } from '../ui/geode';
   import type { PackSection } from '../pack/scan';
   import { ensurePackScan, packScan } from '../pack/packScan.svelte';
   import { packFocus } from '../pack/packFocus.svelte';
   import { recent, type RecentEntry } from './recent.svelte';
   import { ago, dayNumber, greetingPart, packStats } from './hubStats';
-  import { PAGES, pageTitle, START_GROUPS, taskHint, taskTitle, type PageLink, type StartTask } from './tasks';
+  import { START_GROUPS, taskHint, taskTitle, type StartTask } from './tasks';
 
   export interface HubProblem {
     severity: 'error' | 'warning';
@@ -118,19 +118,10 @@
   }
 
   const allTasks = START_GROUPS.flatMap((g) => g.tasks);
-  const QUICK = ['item', 'block', 'recipe', 'ore', 'rule'];
+  // The three most common; the rest is one click away under "All tasks" (and in the rail).
+  const QUICK = ['item', 'recipe', 'rule'];
   const quick = QUICK.map((id) => allTasks.find((task) => task.id === id)!).filter(Boolean);
   const allowed = (task: StartTask) => task.writes === null || canWrite(task.writes);
-
-  /** The "look things up" row, in this order; each page once. */
-  const LOOK: { id: PageLink['id']; pict: PictKind }[] = [
-    { id: 'pack', pict: 'book' },
-    { id: 'recipes', pict: 'recipe' },
-    { id: 'tags', pict: 'tag' },
-    { id: 'objects', pict: 'item' },
-    { id: 'wiki', pict: 'book' },
-  ];
-  const look = LOOK.map((l) => ({ ...l, page: PAGES.find((p) => p.id === l.id)! }));
 
   const title = $derived(settings.packName.trim() || 'KubeJS Lab');
   const continueList = $derived(recent.list.slice(0, 4));
@@ -157,23 +148,6 @@
   const fileName = (path: string) => path.split('/').pop() ?? path;
   const hideBroken = (e: Event) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden');
 
-  /** The recipe count rises to its value once, quickly (none for people who asked for less motion). */
-  let shownRecipes = $state<number | null>(null);
-  $effect(() => {
-    const target = recipeCount;
-    if (target === null) return;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      shownRecipes = target;
-      return;
-    }
-    const start = performance.now();
-    let frame = requestAnimationFrame(function step(now) {
-      const p = Math.min(1, (now - start) / 700);
-      shownRecipes = Math.round(target * (1 - Math.pow(1 - p, 3)));
-      if (p < 1) frame = requestAnimationFrame(step);
-    });
-    return () => cancelAnimationFrame(frame);
-  });
 </script>
 
 <div class="hub">
@@ -239,32 +213,7 @@
         </div>
       </section>
 
-      <section>
-        <div class="group-label">{t('hub.groupLookUp')}</div>
-        <div class="look">
-          {#each look as entry, i (entry.id)}
-            {@const off = entry.page.wiki && !wikiAllowed}
-            {#if off}
-              <span class="tile off" title={t('nav.noWiki')} style:--i={quick.length + 1 + i}>
-                <span class="icon small"><Icon srcs={[itemIcon(entry.page.icon)]} kind={entry.pict} size={32} /></span>
-                <span class="title" use:marquee><span>{pageTitle(entry.id)}</span></span>
-              </span>
-            {:else}
-              <a class="tile" href={entry.page.hash} style:--i={quick.length + 1 + i}>
-                <span class="icon small"><Icon srcs={[itemIcon(entry.page.icon)]} kind={entry.pict} size={32} /></span>
-                <span class="title" use:marquee><span>{pageTitle(entry.id)}</span></span>
-                {#if entry.id === 'recipes' && shownRecipes !== null}<span class="count">{shownRecipes.toLocaleString()}</span>{/if}
-              </a>
-            {/if}
-          {/each}
-        </div>
-      </section>
-
       <footer>
-        <a class="side-link" href="#/">
-          <img class="px" src={itemIcon('minecraft:command_block')} alt="" onerror={hideBroken} />
-          {pageTitle('editor')} <span aria-hidden="true">→</span>
-        </a>
         <a class="basics" href="#/wiki/basics" class:off={!wikiAllowed}>{t('hub.newHere')} {t('hub.basics')} · {t('hub.basicsTime')}</a>
       </footer>
     </div>
@@ -460,13 +409,7 @@
 
   .build {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
-  }
-
-  .look {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
 
@@ -526,23 +469,9 @@
     background: var(--brand-tint-2);
   }
 
-  .tile:disabled,
-  .tile.off {
+  .tile:disabled {
     opacity: 0.45;
     cursor: not-allowed;
-  }
-
-  /* Look things up: standing tiles, the picture above the word. */
-  .look .tile {
-    flex-direction: column;
-    justify-content: center;
-    gap: 10px;
-    padding: 20px 10px 16px;
-    text-align: center;
-  }
-
-  .look .count {
-    margin: -6px 0 0;
   }
 
   .icon {
@@ -551,13 +480,8 @@
     flex-shrink: 0;
   }
 
-  .icon.small {
-    width: 32px;
-    height: 32px;
-  }
-
   /* A little hop, like an item lying on the ground. */
-  .tile:hover:not(:disabled):not(.off) .icon {
+  .tile:hover:not(:disabled) .icon {
     animation: item-hop 420ms var(--ease);
   }
 
@@ -598,12 +522,6 @@
 
   .tile.all:hover .arrow {
     transform: translateX(4px);
-  }
-
-  .count {
-    margin-left: auto;
-    font: 12.5px var(--font-mono);
-    color: var(--text-faint);
   }
 
   .card {
@@ -677,27 +595,13 @@
   footer {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: 16px;
     flex-wrap: wrap;
     padding-top: 16px;
     border-top: 1px solid var(--line);
   }
 
-  .side-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--text-muted);
-    font-size: 14px;
-    text-decoration: none;
-  }
-
-  .side-link:hover {
-    color: var(--brand);
-  }
-
-  .side-link img,
   .recent img,
   .file-icon {
     width: 18px;
@@ -986,19 +890,12 @@
     }
   }
 
-  @media (max-width: 900px) {
-    .look {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-
   @media (max-width: 640px) {
     .column {
       padding: 16px;
     }
 
     .build,
-    .look,
     .numbers {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
