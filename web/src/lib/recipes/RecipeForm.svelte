@@ -36,6 +36,9 @@
   import FormShell from '../ui/FormShell.svelte';
   import { formMode } from '../nav/formMode.svelte';
   import GuessField from './GuessField.svelte';
+  import { recipeTypeIcon, recipeTypeName, workstationFace } from './typeNames';
+  import { textureUrl } from '../icons';
+  import Icon from '../ui/Icon.svelte';
   import { emptyFor, emptyIds, fieldsFor, guessFields, type Field } from './guess';
 
   interface Props {
@@ -89,7 +92,7 @@
       if (folded && !showAliases && words.length === 0) return false;
       if (noFields(type) && !showNoFields && words.length === 0) return false;
       // The description counts too, so "furnace" or "Werkbank" finds the right types.
-      const text = `${type.id} ${helpFor(typeHelpKeys(type.id))?.text ?? ''}`.toLowerCase();
+      const text = `${type.id} ${recipeTypeName(type.id)} ${helpFor(typeHelpKeys(type.id))?.text ?? ''}`.toLowerCase();
       return words.every((w) => text.includes(w));
     });
   });
@@ -197,7 +200,11 @@
     const code = customCall(customRecipe, effective.receiver, effective.id, request.indent) + effective.extra.join('');
     return { code, missing: asJson ? [] : emptyIds(guessed, customRecipe), dropped: [] };
   });
-  const keys = $derived(call ? call.type.keys.filter((k) => !k.excluded && !(grid && (k.names[0] === 'pattern' || k.names[0] === 'key'))) : []);
+  /** With a crafting grid, the result stands beside it (grid → arrow → result), like in the game. */
+  const resultKey = $derived(grid && call ? call.type.keys.find((k) => !k.excluded && k.role === 'output') : undefined);
+  const keys = $derived(call ? call.type.keys.filter((k) => !k.excluded && k !== resultKey && !(grid && (k.names[0] === 'pattern' || k.names[0] === 'key'))) : []);
+  /** The grid counts as filled once an item is in it and the result is set. */
+  const gridDone = $derived(!!grid && grid.cells.some((c) => c.trim()) && !!written && written.missing.length === 0);
 
   async function pickCell(i: number) {
     const chosen = await pick('item');
@@ -243,6 +250,10 @@
   const typeHelpKeys = (id: string) => [`help.recipe.type.${id}`, /:crafting_special_|:special$/.test(id) ? 'help.recipe.type.special' : null];
   /** A key as the messages name it: its readable name where there is one. */
   const keyName = (name: string) => labelFor([`label.recipe.key.${name}`]) ?? name;
+  /** What is still missing in plain words: the grid's layout and letters are one thing, "items in the grid". */
+  const missingText = $derived(
+    written ? [...new Set(written.missing.map((n) => (grid && (n === 'pattern' || n === 'key') ? t('recipe.form.gridItems') : keyName(n))))].join(', ') : '',
+  );
 
   /** Input/output badges only on things that go in or come out; KubeJS also marks times and xp. */
   function showsRole(key: RecipeType['keys'][number]) {
@@ -261,7 +272,12 @@
 <FormShell mode={formMode.current} icon="minecraft:crafting_table" title={editing ? t('recipe.form.edit') : t('recipe.form.title')} onclose={cancel}>
     <div class="type-bar">
       {#if call}
-        <code class="type">{call.type.id}</code>
+        {@const typeIcon = recipeTypeIcon(call.type.id)}
+        <span class="type-name">
+          {#if typeIcon}<Icon srcs={[itemIcon(typeIcon), textureUrl('minecraft', workstationFace(typeIcon))]} kind="recipe" size={20} />{/if}
+          <b>{recipeTypeName(call.type.id)}</b>
+          <code class="type">{call.type.id}</code>
+        </span>
         <button type="button" class="quiet small" onclick={() => (call = null)}>{t('recipe.form.changeType')}</button>
       {/if}
       <span class="spacer"></span>
@@ -278,8 +294,11 @@
       <ul class="types">
         {#each visible as type (type.id)}
           {@const typeHelp = helpFor(typeHelpKeys(type.id))}
+          {@const typeIcon = recipeTypeIcon(type.id)}
           <li>
             <button type="button" class="type-row" onclick={() => chooseType(type)} title={typeHelp?.text}>
+              <span class="type-icon">{#if typeIcon}<Icon srcs={[itemIcon(typeIcon), textureUrl('minecraft', workstationFace(typeIcon))]} kind="recipe" size={20} lazy />{:else}<Icon srcs={[]} kind="recipe" size={20} />{/if}</span>
+              <b class="type-label">{recipeTypeName(type.id)}</b>
               <code>{type.id}</code>
               {#if TYPE_ALIASES[type.id]}<span class="alias">{t('recipe.form.aliasOf', { type: TYPE_ALIASES[type.id] })}</span>{/if}
               {#if noFields(type)}<span class="alias">{t('recipe.form.jsonOnly')}</span>{/if}
@@ -355,6 +374,7 @@
                 {#each [1, 2, 3, 4, 5, 6, 7, 8, 9] as n (n)}<option value={n}>{n}×{n}</option>{/each}
               </select>
             </span>
+            <div class="craft" class:done={gridDone}>
             <div class="grid" style:grid-template-columns={`repeat(${grid.size}, 40px)`}>
               {#each grid.cells as id, i (i)}
                 {@const icon = cellIcon(id)}
@@ -372,6 +392,14 @@
                   {#if icon}<img src={icon} alt={id} />{:else if tagIcon}<img src={tagIcon} alt={id} /><span class="badge">#</span>{:else if id}<span class="tag">{id.startsWith('#') ? '#' : ''}{id.replace(/^.*[:/]/, '')}</span>{/if}
                 </button>
               {/each}
+            </div>
+            {#if resultKey && call}
+              <span class="arrow" aria-hidden="true">➜</span>
+              <div class="result">
+                <span class="label"><FieldName friendly={labelFor([`label.recipe.key.${resultKey.names[0]}`])} code={resultKey.names[0]} /> <HelpButton entry={keyHelp(resultKey)} /></span>
+                <ValueField widget={catalog.keyWidget(resultKey)} bind:value={call.values[resultKey.names[0]]} {pick} enums={catalog.enums} />
+              </div>
+            {/if}
             </div>
             <span class="hint">{t('recipe.form.gridHint')}</span>
             <HelpText entry={helpFor(['help.recipe.grid'])} />
@@ -410,7 +438,7 @@
     {#if call}<EffectNote effect="reload" />{/if}
     {#if written}
         <pre class="preview">{written.code}</pre>
-        {#if written.missing.length}<p class="warn">{t('recipe.form.missing', { keys: written.missing.map(keyName).join(', ') })}</p>{/if}
+        {#if written.missing.length}<p class="warn">{t('recipe.form.missing', { keys: missingText })}</p>{/if}
         {#if written.dropped.length}<p class="warn">{t('recipe.form.dropped', { keys: written.dropped.map(keyName).join(', ') })}</p>{/if}
       {/if}
   {/snippet}
@@ -496,8 +524,32 @@
     background: var(--brand-tint);
     border-left-color: var(--brand);
   }
+  .type-row {
+    align-items: center;
+  }
   .type-row code {
-    font-family: var(--font-mono);
+    font: 12px var(--font-mono);
+    color: var(--text-faint);
+  }
+  .type-icon {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+  }
+  .type-label {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .type-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .type-name .type {
+    font-size: 12px;
+    color: var(--text-faint);
   }
   .fields {
     display: flex;
@@ -520,16 +572,42 @@
   .role.output {
     color: var(--warn);
   }
-  /* The crafting grid as Minecraft slots on a light panel. */
+  /* Grid → arrow → result in one row, like the crafting table in the game. */
+  .craft {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 18px;
+    padding: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  }
+  .craft.done {
+    border-color: color-mix(in srgb, var(--brand) 60%, transparent);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--brand) 22%, transparent);
+  }
+  .arrow {
+    font-size: 26px;
+    color: var(--text-faint);
+    transition: color var(--dur) var(--ease), transform var(--dur) var(--ease);
+  }
+  .done .arrow {
+    color: var(--brand);
+    transform: translateX(3px);
+  }
+  .result {
+    flex: 1;
+    min-width: 240px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
   .grid {
     display: grid;
     gap: 0;
     width: max-content;
-    padding: 10px;
-    background: var(--panel-mc);
-    box-shadow:
-      inset 2px 2px 0 var(--slot-light),
-      inset -2px -2px 0 var(--panel-mc-dark);
   }
   .cell {
     position: relative;

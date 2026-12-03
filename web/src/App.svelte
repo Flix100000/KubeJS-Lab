@@ -2893,7 +2893,7 @@
           icon={pageTaskIcon}
           canReload={me?.reload === true}
           {reloading}
-          onreload={reloadScripts}
+          onreload={() => reloadScripts()}
           oneditor={() => {
             const path = formMode.done?.paths[0];
             endPageTask();
