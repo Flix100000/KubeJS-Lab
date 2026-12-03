@@ -12,7 +12,7 @@
     "@blockly/field-multilineinput": "^13.5.0",
     "acorn": "^8.19.0",
     "blockly": "^13.5.0",
-    "monaco-editor": "^0.57.0"
+    "monaco-editor": "^0.58.0"
   },
   "devDependencies": {
     "@fontsource/figtree": "^5.3.0",
