@@ -290,11 +290,12 @@
 
   /** The recipe under the cursor in the form, or a new one at the cursor. */
   /** `initial`: a recipe to start a new one from (copy or override from the recipe browser). */
-  async function recipeFormAtCursor(initial: RecipeCall | null = null) {
-    if (!editor || formKind !== 'recipe' || showBlocks) return;
+  /** Resolves to whether the form's code went into the file (false: cancelled or not opened). */
+  async function recipeFormAtCursor(initial: RecipeCall | null = null): Promise<boolean> {
+    if (!editor || formKind !== 'recipe' || showBlocks) return false;
     const model = editor.getModel();
     const position = editor.getPosition();
-    if (!model || !position) return;
+    if (!model || !position) return false;
     try {
       const catalog = await loadCatalog();
       const { found, receiver } = findAt(model.getValue(), model.getOffsetAt(position), catalog.types, catalog.keyWidget);
@@ -319,10 +320,12 @@
           },
         };
       });
-      if (code === null || model.isDisposed()) return;
+      if (code === null || model.isDisposed()) return false;
       placeCode(model, replace, line, indent, shape(code));
+      return true;
     } catch (error) {
       showError(error);
+      return false;
     }
   }
   let smallFormRequest = $state<SmallFormRequest | null>(null);
@@ -1011,6 +1014,8 @@
       await openFile(path);
       const model = editor?.getModel();
       if (!editor || !model) return;
+      // What the file held before the browser's edits, to put back if the form is cancelled.
+      const before = model.getValue();
       // A fresh line at the end, outside any event, for the recipe and its event.
       const last = model.getLineCount();
       const tail = model.getLineContent(last);
@@ -1035,7 +1040,11 @@
         editor.setPosition({ lineNumber: line + 2, column: 3 });
       }
       if (call) call.id = newId;
-      await recipeFormAtCursor(call);
+      // Cancelled: no removal of the original (an override) and no blank lines may stay behind.
+      // Undone step by step, so the file counts as unchanged again where it was before.
+      if (!(await recipeFormAtCursor(call)) && !model.isDisposed()) {
+        for (let step = 0; step < 10 && model.getValue() !== before && model.canUndo(); step++) await model.undo();
+      }
     } catch (error) {
       showError(error);
     }
