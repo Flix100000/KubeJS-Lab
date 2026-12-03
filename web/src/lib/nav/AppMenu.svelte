@@ -16,9 +16,11 @@
     onshare?: () => void;
     /** Actions that do not fit the bar on narrow windows; shown here only then. */
     narrow?: Snippet<[() => void]>;
+    /** Open above the button (the menu sits at the bottom of the rail). */
+    up?: boolean;
   }
 
-  let { user, consoleOpen, onconsole, onlang, onsettings, ongamefiles, onactivity, onshare, narrow }: Props = $props();
+  let { user, consoleOpen, onconsole, onlang, onsettings, ongamefiles, onactivity, onshare, narrow, up = false }: Props = $props();
   let open = $state(false);
   const close = () => (open = false);
 </script>
@@ -30,7 +32,7 @@
   {#if open}
     <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
     <div class="backdrop" onclick={close}></div>
-    <div class="menu" role="menu" tabindex="-1" onkeydown={(e) => e.key === 'Escape' && close()}>
+    <div class="menu" class:up role="menu" tabindex="-1" onkeydown={(e) => e.key === 'Escape' && close()}>
       {#if user}<span class="user">{user}</span>{/if}
       {#if narrow}<div class="narrow">{@render narrow(close)}</div>{/if}
       <button type="button" class="quiet" class:active={consoleOpen} role="menuitem" onclick={() => (onconsole(), close())} title={t('console.title')}>{t('console.button')}</button>
@@ -87,6 +89,14 @@
     box-shadow: var(--shadow-pop);
     animation: pop-in var(--dur-fast) var(--ease);
     transform-origin: top right;
+  }
+
+  .menu.up {
+    top: auto;
+    right: auto;
+    left: 0;
+    bottom: calc(100% + 6px);
+    transform-origin: bottom left;
   }
 
   .menu button {

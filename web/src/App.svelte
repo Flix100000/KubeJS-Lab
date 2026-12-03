@@ -61,6 +61,7 @@
   import TopBar, { type Crumb } from './lib/nav/TopBar.svelte';
   import AppMenu from './lib/nav/AppMenu.svelte';
   import Rail from './lib/nav/Rail.svelte';
+  import RailStatus from './lib/nav/RailStatus.svelte';
   import { railArea } from './lib/nav/rail';
   import { rail, setRailCollapsed } from './lib/nav/railState.svelte';
   import TaskSearch from './lib/nav/TaskSearch.svelte';
@@ -2816,7 +2817,46 @@
 </script>
 
 <div class="app" style:--rail-w={railIcons ? '56px' : '184px'} style:--aside-w={`${layout.aside}px`} style:--blocks-w={`${layout.blocks}%`} style:--problems-h={`${layout.problems}px`} style:--console-h={`${layout.console}px`}>
-  <Rail active={railArea(route)} collapsed={railIcons} ontoggle={narrow ? undefined : () => setRailCollapsed(!rail.collapsed)} />
+  <Rail active={railArea(route)} collapsed={railIcons} ontoggle={narrow ? undefined : () => setRailCollapsed(!rail.collapsed)}>
+    {#snippet status()}
+      <RailStatus
+        progress={reloadProgress}
+        offline={connection !== 'ok'}
+        errors={panelErrors}
+        warnings={panelProblems.filter((p) => p.severity !== 'error' && !p.stale).length}
+        canReload={me?.reload === true}
+        {reloading}
+        {problemsOpen}
+        onreload={() => reloadScripts()}
+        onproblems={() => (problemsOpen = !problemsOpen)}
+        collapsed={railIcons}
+      >
+        {#snippet menu()}
+          <AppMenu
+            up
+            user={me?.name ?? null}
+            {consoleOpen}
+            onconsole={() => (consoleOpen = !consoleOpen)}
+            onlang={toggleLang}
+            onsettings={() => (settingsOpen = true)}
+            ongamefiles={me?.game ? () => (gameFilesOpen = true) : undefined}
+            onactivity={me?.game ? () => (activityOpen = true) : undefined}
+            onshare={me?.read ? () => (shareOpen = true) : undefined}
+          >
+            {#snippet narrow(close)}
+              {#if !away}
+                <button class="quiet" class:active={showBlocks} onclick={() => (toggleBlocks(), close())} disabled={!canShowBlocks(current) || readOnly}>{showBlocks ? t('action.code') : t('action.blocks')}</button>
+                <button class="quiet" onclick={() => (close(), formAtCursor())} disabled={formKind === null || showBlocks}>{t('action.form')}</button>
+                <button class="quiet" onclick={() => (close(), openPicker())} disabled={!current || readOnly}>{t('action.insertId')}</button>
+                <button class="quiet" onclick={() => ((scriptOptionsOpen = true), close())} disabled={!hasScriptOptions(current) || readOnly || showBlocks}>{t('action.scriptOptions')}</button>
+                <button class="quiet" class:active={historyOpen} onclick={() => ((historyOpen = !historyOpen), close())} disabled={!current}>{t('action.history')}</button>
+              {/if}
+            {/snippet}
+          </AppMenu>
+        {/snippet}
+      </RailStatus>
+    {/snippet}
+  </Rail>
 
   {#if !inStart}
     <TopBar crumbs={crumbs} progress={reloadProgress} onsearch={() => (searchOpen = true)}>
@@ -2842,35 +2882,6 @@
         {#if pending.length > 0}
           <button class="collected" onclick={reviewCollected} title={t('collect.reviewHint')}>{t('collect.review', { count: String(pending.length) })}</button>
         {/if}
-        {#if away || !reloadable(current)}
-          <button onclick={() => reloadScripts()} disabled={reloading || !me?.reload}>{reloading ? t('action.reloading') : t('action.reload')}</button>
-        {/if}
-        <button class="quiet problems-button" class:has-errors={panelErrors > 0} class:active={problemsOpen} onclick={() => (problemsOpen = !problemsOpen)} title={t('action.problems', { count: String(panelProblems.length) })}>
-          <span class="problems-label">{t('problems.title')}</span>
-          <span class="count" class:zero={panelProblems.length === 0}>{panelProblems.length}</span>
-        </button>
-      {/snippet}
-      {#snippet menu()}
-        <AppMenu
-          user={me?.name ?? null}
-          {consoleOpen}
-          onconsole={() => (consoleOpen = !consoleOpen)}
-          onlang={toggleLang}
-          onsettings={() => (settingsOpen = true)}
-          ongamefiles={me?.game ? () => (gameFilesOpen = true) : undefined}
-          onactivity={me?.game ? () => (activityOpen = true) : undefined}
-          onshare={me?.read ? () => (shareOpen = true) : undefined}
-        >
-          {#snippet narrow(close)}
-            {#if !away}
-              <button class="quiet" class:active={showBlocks} onclick={() => (toggleBlocks(), close())} disabled={!canShowBlocks(current) || readOnly}>{showBlocks ? t('action.code') : t('action.blocks')}</button>
-              <button class="quiet" onclick={() => (close(), formAtCursor())} disabled={formKind === null || showBlocks}>{t('action.form')}</button>
-              <button class="quiet" onclick={() => (close(), openPicker())} disabled={!current || readOnly}>{t('action.insertId')}</button>
-              <button class="quiet" onclick={() => ((scriptOptionsOpen = true), close())} disabled={!hasScriptOptions(current) || readOnly || showBlocks}>{t('action.scriptOptions')}</button>
-              <button class="quiet" class:active={historyOpen} onclick={() => ((historyOpen = !historyOpen), close())} disabled={!current}>{t('action.history')}</button>
-            {/if}
-          {/snippet}
-        </AppMenu>
       {/snippet}
     </TopBar>
   {/if}
@@ -2881,13 +2892,10 @@
         meta={hubMeta}
         {recipeCount}
         problems={panelProblems.filter((p) => !p.stale)}
-        {reloading}
-        canReload={me?.reload === true}
         canWrite={(path) => canWrite(me, path)}
         {wikiAllowed}
         onstart={(id) => void startTask(id)}
         onsearch={() => (searchOpen = true)}
-        onreload={reloadScripts}
         onopenrecent={openRecent}
         offline={connection !== 'ok'}
         progress={reloadProgress}
@@ -2899,9 +2907,6 @@
           void jumpTo(problem);
         }}
       >
-        {#snippet menu()}
-          <AppMenu user={me?.name ?? null} {consoleOpen} onconsole={() => (consoleOpen = !consoleOpen)} onlang={toggleLang} onsettings={() => (settingsOpen = true)} ongamefiles={me?.game ? () => (gameFilesOpen = true) : undefined} onactivity={me?.game ? () => (activityOpen = true) : undefined} onshare={me?.read ? () => (shareOpen = true) : undefined} />
-        {/snippet}
       </HubPage>
     </section>
   {/if}
@@ -3355,38 +3360,6 @@
   .console-split {
     grid-area: console;
     align-self: start;
-  }
-  @media (max-width: 1000px) {
-    .problems-label {
-      display: none;
-    }
-  }
-  .problems-button {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .count {
-    min-width: 18px;
-    padding: 0 5px;
-    box-sizing: border-box;
-    font: 600 12px/18px var(--font-mono);
-    text-align: center;
-    background: var(--warn-tint);
-    color: var(--warn);
-    border-radius: 9px;
-    animation: item-pop var(--dur) var(--ease);
-  }
-  .count.zero {
-    background: var(--surface-2);
-    color: var(--text-faint);
-  }
-  .has-errors .count {
-    background: var(--error-tint);
-    color: var(--error);
-  }
-  .has-errors {
-    color: var(--error) !important;
   }
   /* The editor's tools: one quiet group beside Save. */
   .tool-group {

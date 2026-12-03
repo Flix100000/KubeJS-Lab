@@ -28,21 +28,16 @@
     meta: Meta | null;
     recipeCount: number | null;
     problems: HubProblem[];
-    reloading: boolean;
-    canReload: boolean;
     canWrite: (path: string) => boolean;
     wikiAllowed: boolean;
     onstart: (task: string) => void;
     onsearch: () => void;
-    onreload: () => void;
     onopenrecent: (entry: RecentEntry) => void;
     onopenproblem: (problem: HubProblem) => void;
     /** The game does not answer: the status says so instead of the last reload's result. */
     offline?: boolean;
     /** The last reload's outcome; the crystals flash with it. */
     progress?: 'idle' | 'running' | 'ok' | 'error';
-    /** Console, language and settings (the ⋯ menu other pages have in their top bar). */
-    menu?: Snippet;
     /** All files under kubejs/, for "your pack in numbers". */
     paths?: string[];
     read?: (path: string) => Promise<string>;
@@ -54,16 +49,12 @@
     meta,
     recipeCount,
     problems,
-    reloading,
-    canReload,
     canWrite,
     wikiAllowed,
     onstart,
     onsearch,
-    onreload,
     onopenrecent,
     onopenproblem,
-    menu,
     offline = false,
     progress = 'idle',
     paths = [],
@@ -141,8 +132,6 @@
   ];
   const look = LOOK.map((l) => ({ ...l, page: PAGES.find((p) => p.id === l.id)! }));
 
-  const errors = $derived(problems.filter((p) => p.severity === 'error').length);
-  const warnings = $derived(problems.length - errors);
   const title = $derived(settings.packName.trim() || 'KubeJS Lab');
   const continueList = $derived(recent.list.slice(0, 4));
 
@@ -197,17 +186,6 @@
         {#if meta}
           <span class="versions">{t('hub.versionLine', { mc: meta.minecraft, mods: String(meta.mods.length), kubejs: meta.kubejs })}</span>
         {/if}
-      </div>
-      <div class="status">
-        {#if offline}
-          <span class="chip error">{t('conn.offline.title')}</span>
-        {:else}
-          <span class="chip" class:ok={problems.length === 0} class:warn={errors === 0 && warnings > 0} class:error={errors > 0}>
-            {problems.length === 0 ? t('hub.statusOk') : t('hub.statusProblems', { errors: String(errors), warnings: String(warnings) })}
-          </span>
-        {/if}
-        <button class="secondary" onclick={onreload} disabled={reloading || !canReload}>⟳ {reloading ? t('action.reloading') : t('hub.reload')}</button>
-        {#if menu}<span class="menu">{@render menu()}</span>{/if}
       </div>
     </div>
   </GeodeBand>
@@ -404,19 +382,6 @@
     margin-top: 6px;
     color: var(--text-muted);
     font-size: 14px;
-  }
-
-  .status {
-    margin-left: auto;
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-
-  .menu :global(button.icon) {
-    background: var(--surface-2);
-    color: var(--text);
-    padding: 5px 10px;
   }
 
   /* Two columns: doing things on the left, your pack on the right. */
@@ -1024,10 +989,6 @@
   @media (max-width: 900px) {
     .look {
       grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
-    .status {
-      margin-left: 0;
     }
   }
 

@@ -58,7 +58,9 @@
     border-right: 1px solid var(--line);
     padding: 10px 8px 8px;
     box-sizing: border-box;
-    overflow: hidden;
+    /* The ⋯ menu opens over the page; the entries scroll on their own. */
+    position: relative;
+    z-index: 15;
   }
 
   .logo {
@@ -134,8 +136,13 @@
     border-top: 1px solid var(--line);
   }
 
+  /* Shares the last line with settings and the ⋯ menu (they sit on the right). */
+  .foot:has(:global(.menu)) .fold {
+    margin-top: -30px;
+  }
+
   .fold {
-    align-self: flex-end;
+    align-self: flex-start;
     width: 28px;
     height: 24px;
     padding: 0;
@@ -170,5 +177,6 @@
 
   .collapsed .fold {
     align-self: center;
+    margin-top: 0 !important;
   }
 </style>

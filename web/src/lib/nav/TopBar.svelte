@@ -15,11 +15,9 @@
     onsearch: () => void;
     /** What this page needs on the right (save, reload, problems …). */
     actions?: Snippet;
-    /** The ⋯ menu. */
-    menu: Snippet;
   }
 
-  let { crumbs, progress, onsearch, actions, menu }: Props = $props();
+  let { crumbs, progress, onsearch, actions }: Props = $props();
 </script>
 
 <header class="top">
@@ -49,7 +47,6 @@
       <kbd>Ctrl K</kbd>
     </button>
     {#if actions}<div class="actions">{@render actions()}</div>{/if}
-    {@render menu()}
   </div>
 </header>
 
