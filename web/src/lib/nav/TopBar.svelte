@@ -31,7 +31,7 @@
         <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" /></svg>
       </button>
     </span>
-    <nav class="crumbs" aria-label="breadcrumb">
+    <nav class="crumbs" aria-label={t('nav.breadcrumb')}>
       {#each crumbs as crumb, i (i)}
         {#if i > 0}<span class="slash">/</span>{/if}
         {#if crumb.href && i < crumbs.length - 1}

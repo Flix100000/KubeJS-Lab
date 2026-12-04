@@ -104,18 +104,18 @@
       <div class="field">
         <span class="label">{t('spawn.height')} <HelpButton entry={h('height')} /></span>
         <span class="row">
-          <input class="num" type="number" value={call.minY} oninput={(e) => (call.minY = num(e))} placeholder="-64" aria-label="min" />
+          <input class="num" type="number" value={call.minY} oninput={(e) => (call.minY = num(e))} placeholder="-64" aria-label={t('lootmod.min')} />
           <span class="muted">–</span>
-          <input class="num" type="number" value={call.maxY} oninput={(e) => (call.maxY = num(e))} placeholder="320" aria-label="max" />
+          <input class="num" type="number" value={call.maxY} oninput={(e) => (call.maxY = num(e))} placeholder="320" aria-label={t('lootmod.max')} />
         </span>
         <HelpText entry={h('height')} />
       </div>
       <div class="field">
         <span class="label">{t('spawn.light')} <HelpButton entry={h('light')} /></span>
         <span class="row">
-          <input class="num" type="number" min="0" max="15" value={call.minLight} oninput={(e) => (call.minLight = num(e))} placeholder="0" aria-label="min" />
+          <input class="num" type="number" min="0" max="15" value={call.minLight} oninput={(e) => (call.minLight = num(e))} placeholder="0" aria-label={t('lootmod.min')} />
           <span class="muted">–</span>
-          <input class="num" type="number" min="0" max="15" value={call.maxLight} oninput={(e) => (call.maxLight = num(e))} placeholder="15" aria-label="max" />
+          <input class="num" type="number" min="0" max="15" value={call.maxLight} oninput={(e) => (call.maxLight = num(e))} placeholder="15" aria-label={t('lootmod.max')} />
         </span>
         <HelpText entry={h('light')} />
       </div>

@@ -28,9 +28,9 @@
   {#if mode === 'constant'}
     <input type="number" step="any" value={constantOf(value)} oninput={(e) => onchange(num(e))} />
   {:else if mode === 'uniform'}
-    <input type="number" step="any" value={value.min} oninput={(e) => onchange({ ...value, min: num(e) })} aria-label="min" />
+    <input type="number" step="any" value={value.min} oninput={(e) => onchange({ ...value, min: num(e) })} aria-label={t('lootmod.min')} />
     <span class="muted">–</span>
-    <input type="number" step="any" value={value.max} oninput={(e) => onchange({ ...value, max: num(e) })} aria-label="max" />
+    <input type="number" step="any" value={value.max} oninput={(e) => onchange({ ...value, max: num(e) })} aria-label={t('lootmod.max')} />
   {:else if mode === 'binomial'}
     <span class="muted">n</span>
     <input type="number" step="1" value={value.n} oninput={(e) => onchange({ ...value, n: num(e) })} aria-label="n" />

@@ -237,7 +237,7 @@
           {:else if a.kind === 'summon'}
             <IdInput bind:value={a.id} kind="entity" {pick} placeholder="minecraft:pig" />
           {:else if a.kind === 'command'}
-            <input class="grow mono" bind:value={a.command} placeholder="say Hallo" spellcheck="false" />
+            <input class="grow mono" bind:value={a.command} placeholder={t('rule.commandExample')} spellcheck="false" />
           {:else if a.kind === 'addStage' || a.kind === 'removeStage'}
             <input class="grow" bind:value={a.stage} placeholder={t('rule.stageHint')} spellcheck="false" />
           {/if}
