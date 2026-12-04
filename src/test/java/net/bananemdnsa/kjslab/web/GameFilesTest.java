@@ -83,4 +83,12 @@ class GameFilesTest {
         Files.write(game.resolve("config/umlaut.toml"), "name = \"Größe\"\n".getBytes(StandardCharsets.UTF_8));
         assertEquals("name = \"Größe\"\n", new GameFiles(game).read("config/umlaut.toml").text());
     }
+
+    @Test
+    void aLogInTheWindowsCodePageIsReadWithoutBrokenCharacters() throws IOException {
+        Files.createDirectories(game.resolve("logs"));
+        // "Found 2 097 recipes" with a no-break space as a German Windows JVM writes it: one byte 0xA0.
+        Files.write(game.resolve("logs/latest.log"), new byte[] {'2', (byte) 0xA0, '0', '9', '7', '\n'});
+        assertEquals("2\u00A0097\n", new GameFiles(game).read("logs/latest.log").text());
+    }
 }

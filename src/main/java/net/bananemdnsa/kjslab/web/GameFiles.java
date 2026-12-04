@@ -3,6 +3,10 @@ package net.bananemdnsa.kjslab.web;
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -75,13 +79,30 @@ public final class GameFiles {
             in.seek(skip);
             in.readFully(bytes);
         }
-        String text = new String(bytes, StandardCharsets.UTF_8);
+        int start = 0;
         if (skip > 0) {
-            // Start on a whole line.
-            int newline = text.indexOf('\n');
-            text = newline >= 0 ? text.substring(newline + 1) : text;
+            // Start on a whole line (and so never inside a character).
+            while (start < bytes.length && bytes[start] != '\n') start++;
+            start = Math.min(bytes.length, start + 1);
         }
+        String text = decode(bytes, start);
         return new Content(text, skip > 0);
+    }
+
+    /**
+     * UTF-8 where the file is UTF-8. Logs on Windows are often written in the system code page
+     * instead (a German "2 097" has a byte 0xA0 in it), which UTF-8 would turn into a replacement character.
+     */
+    static String decode(byte[] bytes, int start) {
+        try {
+            return StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes, start, bytes.length - start))
+                    .toString();
+        } catch (CharacterCodingException notUtf8) {
+            return new String(bytes, start, bytes.length - start, Charset.forName("windows-1252"));
+        }
     }
 
     private Path resolve(String path) {
