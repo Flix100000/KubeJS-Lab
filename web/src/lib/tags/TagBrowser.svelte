@@ -154,10 +154,10 @@
           <span class="muted">{t('tags.memberCount', { count: count(members.length - change.remove.length + change.add.length) })}</span>
         </h3>
         {#if canWrite}
-          <div class="add-row">
+          <form class="add-row" onsubmit={(e) => { e.preventDefault(); addMember(); }}>
             <IdInput bind:value={newMember} kind={pickKind} pick={(k) => pick(k, registry)} placeholder={t('tags.addHint')} />
-            <button type="button" class="small" onclick={addMember} disabled={!newMember.trim()}>+ {t('tags.add')}</button>
-          </div>
+            <button type="submit" class="small" disabled={!newMember.trim()}>+ {t('tags.add')}</button>
+          </form>
         {/if}
         <ul class="grid">
           {#each change.add as id (id)}
