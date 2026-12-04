@@ -15,6 +15,8 @@
   }
 
   let { paths, icon, canReload, reloading, onreload, oneditor, onback, onagain }: Props = $props();
+  // Startup scripts only run when the game starts, so a reload would do nothing for them.
+  const startupOnly = $derived(paths.length > 0 && paths.every((path) => path.startsWith('startup_scripts/')));
 </script>
 
 <div class="done">
@@ -28,9 +30,9 @@
     <ul>
       {#each paths as path (path)}<li class="mono">{path}</li>{/each}
     </ul>
-    <p class="hint">{t('form.done.hint')}</p>
+    <p class="hint">{t(startupOnly ? 'form.done.hint.startup' : 'form.done.hint')}</p>
     <div class="buttons">
-      {#if canReload}<button onclick={onreload} disabled={reloading}>⟳ {reloading ? t('action.reloading') : t('form.done.reload')}</button>{/if}
+      {#if canReload && !startupOnly}<button onclick={onreload} disabled={reloading}>⟳ {reloading ? t('action.reloading') : t('form.done.reload')}</button>{/if}
       <button class="secondary" onclick={onagain}>{t('form.done.again')}</button>
       <button class="secondary" onclick={oneditor}>{t('form.done.openEditor')}</button>
       <button class="quiet" onclick={onback}>{t('form.done.back')}</button>
