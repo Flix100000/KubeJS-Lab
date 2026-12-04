@@ -123,7 +123,7 @@ export function isEmpty(value: Value): boolean {
   }
 }
 
-const quote = (text: string) => `'${text.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n')}'`;
+export const quote = (text: string) => `'${text.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n')}'`;
 
 /** The value as a script writes it. */
 export function valueCode(value: Value): string {

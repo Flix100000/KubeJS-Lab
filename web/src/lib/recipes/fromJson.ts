@@ -4,7 +4,7 @@
 
 import type { RecipeType } from '../wiki/data';
 import type { RecipeCatalog } from './catalog';
-import { emptyValue, newCall, type RecipeCall, type Value, type Widget } from './model';
+import { emptyValue, newCall, quote, type RecipeCall, type Value, type Widget } from './model';
 
 type Json = any;
 
@@ -81,6 +81,12 @@ export function callFromJson(json: Json, catalog: RecipeCatalog, receiver: strin
   } catch (error) {
     if (error instanceof Unreadable) return null;
     throw error;
+  }
+  // The recipe book group: every KubeJS recipe has `.group('...')`, and vanilla writes it often.
+  if (!type.keys.some((k) => k.names.includes('group')) && json.group !== undefined) {
+    if (typeof json.group !== 'string') return null;
+    known.add('group');
+    if (json.group) call.extra.push(`.group(${quote(json.group)})`);
   }
   if (Object.keys(json).some((k) => !known.has(k))) return null;
   return call;
