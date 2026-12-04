@@ -63,7 +63,7 @@
   const cancel = () => start.resolve(null);
 </script>
 
-<FormShell mode={formMode.current} icon="minecraft:hopper" title={t(`small.${start.kind}.title`) + (editing ? ` – ${t('small.edit')}` : '')} onclose={cancel}>
+<FormShell mode={formMode.current} icon={start.kind === 'compost' ? 'minecraft:composter' : 'minecraft:hopper'} title={t(`small.${start.kind}.title`) + (editing ? ` – ${t('small.edit')}` : '')} onclose={cancel}>
     <div class="form-tools">
         <HelpToggle />
     </div>
@@ -133,7 +133,7 @@
 
     <pre class="preview">{written.code}</pre>
     <EffectNote effect="reload" />
-    {#if written.missing}<p class="warn">{t('small.missing')}</p>{/if}
+    {#if written.missing}<p class="warn">{t(start.kind === 'compost' ? 'small.missing.compost' : 'small.missing')}</p>{/if}
 
   {#snippet footer()}
     <button type="button" class="secondary" onclick={cancel}>{t('dialog.cancel')}</button>

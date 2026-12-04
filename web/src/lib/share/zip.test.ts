@@ -1,4 +1,5 @@
 // @vitest-environment node
+/// <reference types="node" />
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { crc32, makeZip, readZip } from './zip';

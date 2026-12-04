@@ -261,7 +261,7 @@
   {/if}
 {/snippet}
 
-<FormShell mode={formMode.current} icon="minecraft:emerald" title={editing ? t('builder.form.edit') : request.registry === 'item' ? t('start.task.item') : request.registry === 'block' ? t('start.task.block') : t('builder.form.title')} onclose={cancel}>
+<FormShell mode={formMode.current} icon="minecraft:emerald" title={editing ? t('builder.form.edit') : request.registry === 'item' ? t('start.task.item') : request.registry === 'block' ? t('start.task.block') : request.registry === 'mob_effect' ? t('start.task.effect') : request.registry === 'potion' ? t('start.task.potion') : t('builder.form.title')} onclose={cancel}>
     <div class="form-tools">
         <HelpToggle />
     </div>

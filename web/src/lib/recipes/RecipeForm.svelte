@@ -687,10 +687,17 @@
   }
   .type-row {
     align-items: center;
+    /* On a narrow page the fields it needs move to their own line instead of a thin column. */
+    flex-wrap: wrap;
+    row-gap: 2px;
   }
   .type-row code {
     font: 12px var(--font-mono);
     color: var(--text-faint);
+    overflow-wrap: anywhere;
+  }
+  .type-row .muted {
+    flex: 1 0 12em;
   }
   .type-icon {
     width: 20px;

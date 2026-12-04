@@ -119,7 +119,9 @@
   min-width: 0;
 }
 
-.form .row > button.quiet.small:last-child {
+/* The square × at the end of a row. Only icon buttons carry an aria-label; a button with words
+   (⚙ Item data, ▸ More) keeps its width. */
+.form .row > button.quiet.small[aria-label]:last-child {
   width: 26px;
   height: 26px;
   padding: 0;
@@ -128,7 +130,7 @@
   color: var(--text-faint);
 }
 
-.form .row > button.quiet.small:last-child:hover:not(:disabled) {
+.form .row > button.quiet.small[aria-label]:last-child:hover:not(:disabled) {
   background: var(--error-tint);
   color: var(--error);
 }

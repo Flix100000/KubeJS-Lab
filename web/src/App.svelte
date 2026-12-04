@@ -203,6 +203,8 @@
     else blockFiles.add(current);
   }
   let pickerOpen = $state(false);
+  /** The page the picker was opened on; it closes when the player goes to another one. */
+  let pickerHash = '';
   let pickerKind = $state<PickKind>('item');
   let pickerRegistry = $state<string | undefined>(undefined);
 
@@ -229,6 +231,7 @@
     pickerKind = kind === null && settings.pickerTab !== 'auto' ? settings.pickerTab : pickKindFor(kind);
     pickerRegistry = registryOfKind(kind) ?? undefined;
     pickerForField = false;
+    pickerHash = location.hash;
     pickerOpen = true;
   }
   /** Set while an id block waits for the picker: the pick goes there instead of into the code. */
@@ -239,6 +242,7 @@
     pickerKind = kind;
     pickerRegistry = registry;
     pickerForField = true;
+    pickerHash = location.hash;
     pickerOpen = true;
     return new Promise((resolve) => {
       pickerResolve = (pick) => {
@@ -2445,9 +2449,15 @@
     }
     try {
       let file = openFiles.get(path);
-      if (!file) {
-        const { content, hash } = await readFile(path);
-        const model = monaco.editor.createModel(content, languageFor(path), monaco.Uri.parse(`file:///${path}`));
+      const read = file ? null : await readFile(path);
+      // Two quick opens of the same file both wait for it above; only the first makes the model.
+      file ??= openFiles.get(path);
+      if (!file && read) {
+        const { content, hash } = read;
+        const uri = monaco.Uri.parse(`file:///${path}`);
+        // A model this page no longer tracks (left over from a hot reload during development) is replaced.
+        monaco.editor.getModel(uri)?.dispose();
+        const model = monaco.editor.createModel(content, languageFor(path), uri);
         // An empty or new file would get the system's line ends (CRLF on Windows); scripts use LF.
         if (!content.includes('\r\n')) model.setEOL(monaco.editor.EndOfLineSequence.LF);
         file = { model, savedVersion: model.getAlternativeVersionId(), hash };
@@ -2465,6 +2475,7 @@
         setMarkers(model, 'kubejs', problems.filter((problem) => problem.path === path && problem.line > 0));
         scheduleSyntaxCheck(path, model);
       }
+      if (!file) return;
       editor.setModel(file.model);
       editor.focus();
       current = path;
@@ -3262,6 +3273,15 @@
 {#if debugLinesForm}
   <DebugLinesForm request={debugLinesForm} />
 {/if}
+<!-- A picker belongs to the page it was opened on; going to another page closes it. -->
+<svelte:window
+  onhashchange={() => {
+    if (!pickerOpen || location.hash === pickerHash) return;
+    pickerOpen = false;
+    pickerResolve?.(null);
+    pickerResolve = null;
+  }}
+/>
 {#if pickerOpen}
   <Picker
     initial={pickerKind}

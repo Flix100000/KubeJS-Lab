@@ -1,17 +1,20 @@
 <script lang="ts">
+  import { t } from '../i18n.svelte';
+
   interface Props {
-    /** What is being loaded, in words. */
-    text: string;
+    /** What is being loaded, in words. Without it a plain "Loading …". */
+    text?: string;
     /** `inline` for a list row or a line inside a field; the default fills a little space. */
     inline?: boolean;
   }
 
   let { text, inline = false }: Props = $props();
+  const shown = $derived(text ?? t('loading'));
 </script>
 
 <span class="loading" class:inline role="status">
   <span class="blocks" aria-hidden="true"><i></i><i></i><i></i></span>
-  <span class="text">{text}</span>
+  <span class="text">{shown}</span>
 </span>
 
 <style>
