@@ -40,6 +40,14 @@ function takeToken(): string | null {
 
 const token = takeToken();
 
+// A new link pasted into this same tab only changes the part after `#`, which loads nothing: start
+// over so the new token is taken (an expired one would otherwise stay in use).
+if (typeof window !== 'undefined') {
+  window.addEventListener('hashchange', () => {
+    if (/token=[0-9a-f]+/.test(location.hash)) location.reload();
+  });
+}
+
 export function hasToken(): boolean {
   return token !== null;
 }
