@@ -220,18 +220,19 @@
     <button type="button" class="link" onclick={() => (location.hash = `#/inspect/${encodeURIComponent(node.item)}`)}>{nameOf(node.item)}</button>
     {#if node.loop}
       <span class="chip warnchip">{t('inspect.loopMark')}</span>
+    {:else if node.alternatives.length > 1 || (!node.recipe && node.alternatives.length > 0)}
+      <!-- A raw material that also has recipes (they only go around) can still be switched to one. -->
+      <select
+        aria-label={t('inspect.chooseRecipe')}
+        value={node.recipe?.id ?? ''}
+        onchange={(e) => (choice = new Map(choice).set(pathKey([...path, node.item]), e.currentTarget.value))}
+      >
+        {#if !node.recipe}<option value="">{t('inspect.rawMark')}</option>{/if}
+        {#each node.alternatives as r (r.id)}<option value={r.id}>{typeName(r)}: {r.id}</option>{/each}
+      </select>
+      {#if node.cut}<span class="muted">…</span>{/if}
     {:else if node.recipe}
-      {#if node.alternatives.length > 1}
-        <select
-          aria-label={t('inspect.chooseRecipe')}
-          value={node.recipe.id}
-          onchange={(e) => (choice = new Map(choice).set(pathKey([...path, node.item]), e.currentTarget.value))}
-        >
-          {#each node.alternatives as r (r.id)}<option value={r.id}>{typeName(r)}: {r.id}</option>{/each}
-        </select>
-      {:else}
-        <span class="muted">{typeName(node.recipe)}</span>
-      {/if}
+      <span class="muted">{typeName(node.recipe)}</span>
       {#if node.cut}<span class="muted">…</span>{/if}
     {:else}
       <span class="chip">{t('inspect.rawMark')}</span>

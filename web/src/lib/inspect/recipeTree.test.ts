@@ -41,6 +41,22 @@ describe('recipeTree', () => {
     expect(findLoop(forced)).toEqual(['iron', 'iron_block', 'iron']);
   });
 
+  it('takes an item whose every recipe only goes around as a raw material, unless one is chosen', () => {
+    const rock = [
+      r('cobble_cut', 'cobble', ['stone'], { serializer: 'mod:cutting' }),
+      r('stone_smelt', 'stone', ['cobble'], { serializer: 'minecraft:smelting' }),
+      r('furnace', 'furnace', ['cobble', 'cobble', 'cobble', 'cobble', null, 'cobble', 'cobble', 'cobble', 'cobble']),
+    ];
+    const tree = buildTree('furnace', 1, indexByOutput(rock));
+    const cobble = tree.children.find((c) => c.item === 'cobble')!;
+    expect(cobble.recipe).toBeNull();
+    expect(cobble.alternatives.map((a) => a.id)).toEqual(['cobble_cut']);
+    expect(rawTotals(tree)).toEqual([['cobble', 8]]);
+    expect(findLoop(tree)).toBeNull();
+    const chosen = buildTree('furnace', 1, indexByOutput(rock), new Map([[pathKey(['furnace', 'cobble']), 'cobble_cut']]));
+    expect(chosen.children[0].recipe?.id).toBe('cobble_cut');
+  });
+
   it('follows a chosen recipe', () => {
     const choice = new Map([[pathKey(['pickaxe', 'iron']), 'iron_from_block']]);
     const tree = buildTree('pickaxe', 1, indexByOutput(recipes), choice);

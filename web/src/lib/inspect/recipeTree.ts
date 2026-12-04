@@ -71,11 +71,22 @@ export function buildTree(item: string, amount: number, byOutput: Map<string, Re
     const chosen = choice.get(pathKey([...path, current]));
     const wanted = alternatives.find((r) => r.id === chosen);
     // Not a recipe that takes back what the item itself makes (an ingot from the block that is made
-    // from ingots), nor one that needs something already being made above.
-    const free = alternatives.find(
-      (r) => !ingredientsOf(r).some(([i]) => path.includes(i) || i === current || (byOutput.get(i) ?? []).some((back) => ingredientsOf(back).some(([b]) => b === current))),
-    );
-    node.recipe = wanted ?? free ?? alternatives[0];
+    // from ingots, or from nuggets), nor one that needs something already being made above. Only
+    // when there is none: a recipe whose ingredients can at least also be made another way (a block
+    // from ingots that also come from ore).
+    const backTo = (i: string, all: boolean) => {
+      const made = byOutput.get(i) ?? [];
+      const back = (r: RecipeEntry) => ingredientsOf(r).some(([b]) => b === current);
+      return all ? made.length > 0 && made.every(back) : made.some(back);
+    };
+    const freeOf = (all: boolean) => alternatives.find((r) => !ingredientsOf(r).some(([i]) => path.includes(i) || i === current || backTo(i, all)));
+    // When every recipe only goes around (cobblestone from stone, stone from cobblestone), the item is
+    // a raw material: it is mined, not made. The player can still pick one of its recipes. A loop the
+    // player's own choice above leads into is shown as such, so they see why.
+    const intoChoice = alternatives.find((r) => ingredientsOf(r).some(([i]) => path.includes(i)));
+    const picked = wanted ?? freeOf(false) ?? freeOf(true) ?? intoChoice;
+    if (!picked) return node;
+    node.recipe = picked;
     if (path.length + 1 >= MAX_DEPTH || nodes >= MAX_NODES) {
       node.cut = true;
       return node;
