@@ -370,6 +370,42 @@ class KubeJsFilesTest {
     }
 
     @Test
+    void aRegularExpressionThatNeverEndsIsStopped() throws IOException {
+        files.searchBudgetNanos = 200_000_000L;
+        save("server_scripts/a.js", "a".repeat(40));
+        // Backtracking tries every way to split the a's into twelve parts before giving up.
+        java.util.regex.Pattern evil = java.util.regex.Pattern.compile("(.*a){12}x");
+        long start = System.nanoTime();
+        assertEquals(400, status(() -> files.search(evil, 100)));
+        assertEquals(400, status(() -> files.replace(evil, "x", List.of("server_scripts/a.js"))));
+        assertTrue(System.nanoTime() - start < 5_000_000_000L, "took too long");
+        // Nothing was written by the replace that ran out of time.
+        assertEquals("a".repeat(40), files.read("server_scripts/a.js"));
+    }
+
+    @Test
+    void aSmallPngThatClaimsAHugePictureIsRefusedBeforeDecoding() throws IOException {
+        // A valid PNG header for 100000 x 100000 pixels, without any picture data.
+        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+        png.write(new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'});
+        java.nio.ByteBuffer ihdr = java.nio.ByteBuffer.allocate(17);
+        ihdr.put("IHDR".getBytes(StandardCharsets.US_ASCII)).putInt(100_000).putInt(100_000)
+                .put((byte) 8).put((byte) 6).put((byte) 0).put((byte) 0).put((byte) 0);
+        java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+        crc.update(ihdr.array());
+        png.write(java.nio.ByteBuffer.allocate(4).putInt(13).array());
+        png.write(ihdr.array());
+        png.write(java.nio.ByteBuffer.allocate(4).putInt((int) crc.getValue()).array());
+        assertEquals(400, status(() -> files.writeAsset("assets/kubejs/textures/item/bomb.png", png.toByteArray())));
+
+        // Another picture format saved under a .png name is not a PNG either.
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.io.ByteArrayOutputStream bmp = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image, "bmp", bmp);
+        assertEquals(400, status(() -> files.writeAsset("assets/kubejs/textures/item/bmp.png", bmp.toByteArray())));
+    }
+
+    @Test
     void createWithContentButNeverOverAFile() throws IOException {
         files.createFile("server_scripts/new.js", "// hi".getBytes(StandardCharsets.UTF_8));
         assertEquals("// hi", files.read("server_scripts/new.js"));

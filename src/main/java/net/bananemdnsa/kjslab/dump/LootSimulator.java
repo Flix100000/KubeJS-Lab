@@ -43,6 +43,18 @@ import net.neoforged.neoforge.common.util.FakePlayerFactory;
  */
 public final class LootSimulator {
     public static final int MAX_ROLLS = 10_000;
+    /**
+     * How long the rolling may hold the server thread. A table that takes longer is rolled fewer
+     * times; the result says how many rolls were done.
+     */
+    static final long BUDGET_NANOS = 3_000_000_000L;
+
+    /** Thrown inside a roll that runs past the time budget. */
+    private static final class OutOfTime extends RuntimeException {
+        OutOfTime() {
+            super(null, null, false, false);
+        }
+    }
 
     private LootSimulator() {
     }
@@ -147,13 +159,26 @@ public final class LootSimulator {
         Map<Item, long[]> stats = new LinkedHashMap<>(); // total, rolls with any, min (in rolls with any), max
         Map<Item, Integer> roll = new HashMap<>();
         int empty = 0;
+        long deadline = System.nanoTime() + BUDGET_NANOS;
+        int done = 0;
         for (int i = 0; i < rolls; i++) {
+            if (System.nanoTime() > deadline) {
+                break;
+            }
             roll.clear();
-            table.getRandomItemsRaw(built, stack -> {
-                if (!stack.isEmpty()) {
-                    roll.merge(stack.getItem(), stack.getCount(), Integer::sum);
-                }
-            });
+            try {
+                table.getRandomItemsRaw(built, stack -> {
+                    if (System.nanoTime() > deadline) {
+                        throw new OutOfTime();
+                    }
+                    if (!stack.isEmpty()) {
+                        roll.merge(stack.getItem(), stack.getCount(), Integer::sum);
+                    }
+                });
+            } catch (OutOfTime e) {
+                break; // This roll is cut short, so it is left out.
+            }
+            done++;
             if (roll.isEmpty()) {
                 empty++;
             }
@@ -168,12 +193,12 @@ public final class LootSimulator {
         List<Drop> drops = new ArrayList<>();
         for (Map.Entry<Item, long[]> entry : stats.entrySet()) {
             long[] s = entry.getValue();
-            drops.add(new Drop(BuiltInRegistries.ITEM.getKey(entry.getKey()).toString(), s[0], (double) s[0] / rolls,
-                    (double) s[1] / rolls, s[1] < rolls ? 0 : (int) s[2], (int) s[3]));
+            drops.add(new Drop(BuiltInRegistries.ITEM.getKey(entry.getKey()).toString(), s[0], (double) s[0] / done,
+                    (double) s[1] / done, s[1] < done ? 0 : (int) s[2], (int) s[3]));
         }
         drops.sort(Comparator.comparingDouble(Drop::chance).reversed().thenComparing(Drop::id));
-        return new Result(rolls, blockId, entityId, BuiltInRegistries.ITEM.getKey(tool.getItem()).toString(), player != null,
-                drops, (double) empty / rolls);
+        return new Result(done, blockId, entityId, BuiltInRegistries.ITEM.getKey(tool.getItem()).toString(), player != null,
+                drops, done == 0 ? 0 : (double) empty / done);
     }
 
     private static <T> void set(LootParams.Builder params, LootContextParamSet set, LootContextParam<T> param, T value) {
@@ -184,8 +209,18 @@ public final class LootSimulator {
 
     private static LootTable table(MinecraftServer server, Request request) {
         if (notEmpty(request.json())) {
+            com.google.gson.JsonElement json;
+            try {
+                json = JsonParser.parseString(request.json());
+            } catch (RuntimeException e) {
+                throw new Invalid("The table cannot be read: " + e.getMessage());
+            }
+            String tooMany = LootRollLimit.check(json);
+            if (tooMany != null) {
+                throw new Invalid(tooMany);
+            }
             return LootTable.DIRECT_CODEC
-                    .parse(server.registryAccess().createSerializationContext(JsonOps.INSTANCE), JsonParser.parseString(request.json()))
+                    .parse(server.registryAccess().createSerializationContext(JsonOps.INSTANCE), json)
                     .getOrThrow(message -> new Invalid("The table cannot be read: " + message));
         }
         ResourceLocation id = notEmpty(request.id()) ? ResourceLocation.tryParse(request.id()) : null;

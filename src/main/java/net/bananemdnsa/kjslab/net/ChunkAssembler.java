@@ -12,6 +12,9 @@ import java.util.Map;
 public final class ChunkAssembler {
     private final int maxBytes;
     private final int maxPending;
+    private final long maxTotal;
+    /** Bytes held in all unfinished messages together. */
+    private long held;
     private final Map<Integer, Pending> pending = new LinkedHashMap<>();
 
     private static final class Pending {
@@ -29,8 +32,17 @@ public final class ChunkAssembler {
      * @param maxPending how many unfinished messages may be open at once
      */
     public ChunkAssembler(int maxBytes, int maxPending) {
+        this(maxBytes, maxPending, 2L * maxBytes);
+    }
+
+    /**
+     * @param maxTotal bytes all unfinished messages together may hold; without it a sender could
+     *                 keep {@code maxPending} messages of {@code maxBytes} each half-sent
+     */
+    public ChunkAssembler(int maxBytes, int maxPending, long maxTotal) {
         this.maxBytes = maxBytes;
         this.maxPending = maxPending;
+        this.maxTotal = maxTotal;
     }
 
     /**
@@ -40,7 +52,7 @@ public final class ChunkAssembler {
     public synchronized byte[] accept(int id, int index, int total, byte[] data) {
         int maxChunks = maxBytes / TunnelCodec.CHUNK_SIZE + 1;
         if (total < 1 || total > maxChunks || data.length > TunnelCodec.CHUNK_SIZE) {
-            pending.remove(id);
+            drop(id);
             throw new IllegalArgumentException("Bad piece size or count for message " + id);
         }
         Pending message = pending.get(id);
@@ -55,19 +67,32 @@ public final class ChunkAssembler {
             pending.put(id, message);
         }
         if (index != message.next || total != message.total || message.bytes.size() + data.length > maxBytes) {
-            pending.remove(id);
+            drop(id);
             throw new IllegalArgumentException("Piece " + index + " of message " + id + " is out of order or too big");
         }
+        if (held + data.length > maxTotal) {
+            drop(id);
+            throw new IllegalArgumentException("Too much unfinished data at once");
+        }
         message.bytes.writeBytes(data);
+        held += data.length;
         message.next++;
         if (message.next < message.total) {
             return null;
         }
-        pending.remove(id);
+        drop(id);
         return message.bytes.toByteArray();
+    }
+
+    private void drop(int id) {
+        Pending message = pending.remove(id);
+        if (message != null) {
+            held -= message.bytes.size();
+        }
     }
 
     public synchronized void clear() {
         pending.clear();
+        held = 0;
     }
 }

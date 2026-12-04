@@ -88,6 +88,8 @@ public final class EditorApi {
     /** Built once per server run: what KubeJS and the mods offer does not change meanwhile. */
     private final DumpCache dumps = new DumpCache();
     private volatile ClassDump classDump;
+    /** When a caller without any permission was last written to the audit log. */
+    private final java.util.Map<UUID, Long> lastNoAccessLog = new java.util.concurrent.ConcurrentHashMap<>();
     /** When the last reload from the editor started; its server problems are the current ones. */
     private volatile long lastReload;
 
@@ -141,6 +143,9 @@ public final class EditorApi {
             return route(request, caller(who, mustBeOnline));
         } catch (HttpError e) {
             return ApiResponse.text(e.status, e.getMessage());
+        } catch (JsonParseException e) {
+            // A body that is not the JSON the endpoint expects is the caller's mistake, not the server's.
+            return ApiResponse.text(400, "Invalid JSON");
         } catch (IOException | RuntimeException e) {
             KjsLab.LOGGER.error("KubeJS Lab request failed: {} {}", request.method(), request.path(), e);
             return ApiResponse.text(500, String.valueOf(e.getMessage()));
@@ -209,11 +214,20 @@ public final class EditorApi {
             // Which file the caller has open, answered with the files others have open.
             case "POST /api/presence" -> {
                 requireWikiOrRead(caller);
-                if (caller.player() == null) {
+                // Which files others have open is only for those who can read the files themselves.
+                if (caller.player() == null || !caller.access().read()) {
                     return json(Map.of("others", Map.of()));
                 }
-                PresenceRequest report = GSON.fromJson(request.bodyText(), PresenceRequest.class);
+                PresenceRequest report;
+                try {
+                    report = GSON.fromJson(request.bodyText(), PresenceRequest.class);
+                } catch (JsonParseException e) {
+                    throw new HttpError(400, "Invalid JSON");
+                }
                 String path = report == null ? null : report.path;
+                if (path != null && path.length() > 512) {
+                    throw new HttpError(400, "Path too long");
+                }
                 return json(Map.of("others", presence.report(caller.player(), caller.name(), path)));
             }
             case "GET /api/files" -> {
@@ -683,7 +697,15 @@ public final class EditorApi {
         }
         Caller caller = new Caller(uuid, name, access);
         if (!access.any()) {
-            deny(caller, EditorPermissions.FILES_READ.getNodeName(), "any access");
+            // Someone without any permission can send requests as fast as they like; one line a
+            // minute is enough, or they could push the real entries out of the rotating log.
+            long now = System.currentTimeMillis();
+            Long last = lastNoAccessLog.get(uuid);
+            if (last == null || now - last > 60_000) {
+                lastNoAccessLog.put(uuid, now);
+                log(caller, "denied", EditorPermissions.FILES_READ.getNodeName() + " any access");
+            }
+            throw new HttpError(403, "Missing permission " + EditorPermissions.FILES_READ.getNodeName());
         }
         return caller;
     }

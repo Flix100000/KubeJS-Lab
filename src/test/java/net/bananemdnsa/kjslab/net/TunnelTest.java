@@ -99,6 +99,23 @@ class TunnelTest {
     }
 
     @Test
+    void halfSentMessagesCannotHoldMoreThanTheTotal() {
+        int max = TunnelCodec.CHUNK_SIZE * 4;
+        ChunkAssembler assembler = new ChunkAssembler(max, 16, max);
+        byte[] piece = new byte[TunnelCodec.CHUNK_SIZE];
+        // Four messages each start with one full piece: that is all the room there is.
+        for (int id = 1; id <= 4; id++) {
+            assertNull(assembler.accept(id, 0, 4, piece));
+        }
+        assertThrows(IllegalArgumentException.class, () -> assembler.accept(5, 0, 4, piece));
+        // Finishing or dropping messages frees their room again.
+        assembler.clear();
+        assertNull(assembler.accept(6, 0, 2, piece));
+        assertArrayEquals(new byte[TunnelCodec.CHUNK_SIZE * 2], assembler.accept(6, 1, 2, piece));
+        assertNull(assembler.accept(7, 0, 4, piece));
+    }
+
+    @Test
     void garbageIsNotARequest() {
         assertThrows(IOException.class, () -> TunnelCodec.decodeRequest(new byte[] {0, 5, 'a'}));
     }

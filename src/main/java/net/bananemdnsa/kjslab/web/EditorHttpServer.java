@@ -286,6 +286,9 @@ public final class EditorHttpServer {
         response.headers().forEach((name, value) -> exchange.getResponseHeaders().set(name, value));
         exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
         exchange.getResponseHeaders().set("Referrer-Policy", "no-referrer");
+        // No other page may show the editor in a frame (clicks through an invisible editor).
+        exchange.getResponseHeaders().set("X-Frame-Options", "DENY");
+        exchange.getResponseHeaders().set("Content-Security-Policy", "frame-ancestors 'none'");
         if (!response.headers().containsKey("Cache-Control")) {
             exchange.getResponseHeaders().set("Cache-Control", "no-store");
         }

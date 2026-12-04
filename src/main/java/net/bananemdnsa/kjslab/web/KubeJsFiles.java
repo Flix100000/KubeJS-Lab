@@ -1,7 +1,8 @@
 package net.bananemdnsa.kjslab.web;
 
 import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -21,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HexFormat;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -211,17 +213,35 @@ public final class KubeJsFiles {
         if (content.length > MAX_FILE_BYTES) {
             throw new HttpError(413, "Picture too large");
         }
-        BufferedImage image;
-        try {
-            image = ImageIO.read(new ByteArrayInputStream(content));
-        } catch (IOException e) {
-            image = null;
-        }
-        if (image == null) {
+        // The size comes from the header first: a small PNG can claim a huge picture, and decoding
+        // that would fill the server's memory.
+        try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(content))) {
+            Iterator<ImageReader> readers = in == null ? null : ImageIO.getImageReaders(in);
+            if (readers == null || !readers.hasNext()) {
+                throw new HttpError(400, "Not a PNG picture");
+            }
+            ImageReader reader = readers.next();
+            if (!reader.getFormatName().equalsIgnoreCase("png")) {
+                throw new HttpError(400, "Not a PNG picture");
+            }
+            try {
+                reader.setInput(in, true, true);
+                int width = reader.getWidth(0);
+                int height = reader.getHeight(0);
+                if (width > MAX_TEXTURE_SIDE || height > MAX_TEXTURE_SIDE * 8) {
+                    throw new HttpError(400, "Picture too large: " + width + "x" + height);
+                }
+                if (reader.read(0) == null) {
+                    throw new HttpError(400, "Not a PNG picture");
+                }
+            } finally {
+                reader.dispose();
+            }
+        } catch (IOException | RuntimeException e) {
+            if (e instanceof HttpError error) {
+                throw error;
+            }
             throw new HttpError(400, "Not a PNG picture");
-        }
-        if (image.getWidth() > MAX_TEXTURE_SIDE || image.getHeight() > MAX_TEXTURE_SIDE * 8) {
-            throw new HttpError(400, "Picture too large: " + image.getWidth() + "x" + image.getHeight());
         }
     }
 
@@ -300,11 +320,55 @@ public final class KubeJsFiles {
     }
 
     private static final int MAX_LINE = 400;
+    /** How long one search or replace may run; a regular expression can take forever on a line. */
+    static final long SEARCH_BUDGET_NANOS = 5_000_000_000L;
+    /** {@link #SEARCH_BUDGET_NANOS}, shorter in tests. */
+    long searchBudgetNanos = SEARCH_BUDGET_NANOS;
+
+    /**
+     * Text that stops the regular expression reading it once the time is up. Java's matcher only
+     * looks at the text through {@link #charAt}, so this is where it can be stopped.
+     */
+    private static final class TimedText implements CharSequence {
+        private final String text;
+        private final long deadline;
+        private int reads;
+
+        TimedText(String text, long deadline) {
+            this.text = text;
+            this.deadline = deadline;
+        }
+
+        @Override
+        public char charAt(int index) {
+            // Counted per read, not per position: backtracking reads the same few characters again and again.
+            if ((++reads & 0x3ff) == 0 && System.nanoTime() > deadline) {
+                throw new HttpError(400, "The search takes too long. Try a simpler regular expression.");
+            }
+            return text.charAt(index);
+        }
+
+        @Override
+        public int length() {
+            return text.length();
+        }
+
+        @Override
+        public CharSequence subSequence(int start, int end) {
+            return text.subSequence(start, end);
+        }
+
+        @Override
+        public String toString() {
+            return text;
+        }
+    }
 
     /** Every editable file in kubejs/, line by line. Files too big for the editor are skipped. */
     public SearchResult search(Pattern pattern, int maxMatches) throws IOException {
         List<Match> matches = new ArrayList<>();
         int files = 0;
+        long deadline = System.nanoTime() + searchBudgetNanos;
         for (Entry entry : list()) {
             if (entry.dir() || !isEditable(entry.path())) {
                 continue;
@@ -316,7 +380,7 @@ public final class KubeJsFiles {
             String[] lines = Files.readString(file, StandardCharsets.UTF_8).split("\\R", -1);
             boolean hit = false;
             for (int i = 0; i < lines.length; i++) {
-                Matcher matcher = pattern.matcher(lines[i]);
+                Matcher matcher = pattern.matcher(new TimedText(lines[i], deadline));
                 while (matcher.find()) {
                     if (matcher.end() == matcher.start()) {
                         break; // An empty match (e.g. "a*") would repeat forever.
@@ -343,7 +407,10 @@ public final class KubeJsFiles {
      * @param replacement already in Java's replacement syntax ($1 for groups)
      */
     public List<Replaced> replace(Pattern pattern, String replacement, List<String> paths) throws IOException {
-        List<Replaced> done = new ArrayList<>();
+        long deadline = System.nanoTime() + searchBudgetNanos;
+        // Everything is worked out before anything is written, so running out of time changes nothing.
+        Map<String, String> results = new LinkedHashMap<>();
+        Map<String, Integer> counts = new LinkedHashMap<>();
         for (String relative : paths) {
             String before = read(relative);
             StringBuilder after = new StringBuilder();
@@ -351,7 +418,7 @@ public final class KubeJsFiles {
             // Line by line, so a replace changes exactly what the search showed.
             String[] lines = before.split("(?<=\\R)", -1);
             for (String line : lines) {
-                Matcher matcher = pattern.matcher(line);
+                Matcher matcher = pattern.matcher(new TimedText(line, deadline));
                 StringBuilder replaced = new StringBuilder();
                 while (matcher.find()) {
                     if (matcher.end() == matcher.start()) {
@@ -364,9 +431,14 @@ public final class KubeJsFiles {
                 after.append(replaced);
             }
             if (count > 0) {
-                String hash = write(relative, after.toString().getBytes(StandardCharsets.UTF_8));
-                done.add(new Replaced(relative, count, hash));
+                results.put(relative, after.toString());
+                counts.put(relative, count);
             }
+        }
+        List<Replaced> done = new ArrayList<>();
+        for (Map.Entry<String, String> result : results.entrySet()) {
+            String hash = write(result.getKey(), result.getValue().getBytes(StandardCharsets.UTF_8));
+            done.add(new Replaced(result.getKey(), counts.get(result.getKey()), hash));
         }
         return done;
     }
