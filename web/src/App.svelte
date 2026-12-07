@@ -2216,8 +2216,16 @@
   async function jumpTo(problem: { path: string | null; line: number }) {
     if (!problem.path) return;
     historyOpen = false;
+    // From the problems panel over another page (a form, the recipes …): to the code editor.
+    const wasAway = away;
+    if (wasAway) openEditor();
     await openFile(problem.path);
     if (!editor || current !== problem.path) return;
+    // The editor was hidden: let it be shown and measured first, or it paints a stale line.
+    if (wasAway) {
+      await new Promise((done) => requestAnimationFrame(done));
+      editor.layout();
+    }
     if (problem.line > 0) {
       editor.revealLineInCenter(problem.line);
       editor.setPosition({ lineNumber: problem.line, column: 1 });
