@@ -11,6 +11,8 @@ export interface Me {
   reload: boolean;
   /** Read the game's own configs and logs. */
   game?: boolean;
+  /** Counts the game's finished reloads (also /reload typed in the console). */
+  reloads?: number;
 }
 
 /** Same split as the server's: by top folder below kubejs/. */

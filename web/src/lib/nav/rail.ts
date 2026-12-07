@@ -44,6 +44,9 @@ export function railArea(route: Route): RailId {
   switch (route.mode) {
     case 'inspect':
       return 'objects';
+    // A form opened from a My pack card belongs to My pack.
+    case 'build':
+      return route.id === 'packEdit' ? 'pack' : 'build';
     default:
       return route.mode;
   }

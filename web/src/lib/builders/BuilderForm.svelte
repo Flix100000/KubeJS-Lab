@@ -316,10 +316,10 @@
         <span class="texture-text">
           <span class="head-label">{t('texture.field')} <HelpButton entry={helpFor(['help.texture.field'])} /></span>
           {#if textureFile}
-            <code>{textureFile}</code>
-            {#if !textureUrl}<span class="muted small-text">{t('texture.missing')}</span>{/if}
+            <code title={textureFile}>{textureFile}</code>
+            {#if !textureUrl}<span class="muted small-text" title={t('texture.missing')}>{t('texture.missing')}</span>{/if}
           {:else}
-            <span class="muted small-text">{t('texture.needId')}</span>
+            <span class="muted small-text" title={t('texture.needId')}>{t('texture.needId')}</span>
           {/if}
         </span>
         <button type="button" class="quiet" onclick={paintTexture} disabled={!textureFile}>{textureUrl ? t('texture.edit') : t('texture.create')}</button>
@@ -396,9 +396,20 @@
     font-size: 14px;
     color: var(--text-muted);
   }
+  /* Three lines are kept free and each line stays on one line, so typing the id (the path grows,
+     the "no picture yet" line comes and goes) never pushes the fields below up and down. */
+  .texture-text {
+    min-height: calc(3 * 1.55em + 4px);
+    justify-content: center;
+  }
+  .texture-text > code,
+  .texture-text > .small-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .texture-text code {
     color: var(--text);
-    word-break: break-all;
   }
   .small-text {
     font-size: 13.5px;

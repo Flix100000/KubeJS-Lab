@@ -138,6 +138,9 @@
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
   );
   const visibleGroups = $derived(groups.filter((group) => group.events.some((event) => visible(event.scriptTypes))));
+  // The sidebar counts what the pages count (events, recipe types), not the groups listed below them.
+  const visibleEventCount = $derived(visibleGroups.reduce((sum, group) => sum + group.events.filter((event) => visible(event.scriptTypes)).length, 0));
+  const recipeTypeCount = $derived(namespaces.reduce((sum, ns) => sum + ns.types.length, 0));
   const visibleBindings = $derived((classIndex?.bindings ?? []).filter((binding) => visible(binding.scriptTypes)));
   const isActive = (kind: WikiKind, id: string) => route.kind === kind && route.id === id;
 </script>
@@ -169,7 +172,7 @@
       </ul>
 
       <h2 class="heading">{t('wiki.nav.lookup')}</h2>
-      <a class="home" href={wikiHref('mods')} class:active={route.kind === 'mods'}>{t('wiki.nav.mods')}<span class="count">{countLabel(addons.length, partState('meta'))}</span></a>
+      <a class="home" href={wikiHref('mods')} class:active={route.kind === 'mods'}>{t('wiki.nav.mods')}<span class="count">{countLabel(meta?.mods.length ?? 0, partState('meta'))}</span></a>
 
       {#snippet section(key: string, title: string, count: number | string)}
         <button class="section" aria-expanded={!!open[key]} onclick={() => (open[key] = !open[key])}>
@@ -177,7 +180,7 @@
         </button>
       {/snippet}
 
-      {@render section('events', t('wiki.events'), countLabel(visibleGroups.length, partState('events')))}
+      {@render section('events', t('wiki.events'), countLabel(visibleEventCount, partState('events')))}
       {#if open.events}
         <ul class="list">
           {#each visibleGroups as group (group.name)}
@@ -186,7 +189,7 @@
         </ul>
       {/if}
 
-      {@render section('recipes', t('wiki.recipeTypes'), countLabel(namespaces.length, partState('recipes')))}
+      {@render section('recipes', t('wiki.recipeTypes'), countLabel(recipeTypeCount, partState('recipes')))}
       {#if open.recipes}
         <ul class="list">
           {#each namespaces as ns (ns.name)}

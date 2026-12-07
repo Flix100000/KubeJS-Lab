@@ -16,6 +16,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.CommandEvent;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
@@ -38,6 +39,18 @@ public class KjsLab {
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> {
             DirectWeb.stop();
             ServerTunnel.stop();
+        });
+        // A /reload typed in the game or the console starts: its script problems are the current ones
+        // from here on. (The editor's own reload keeps its start time itself.)
+        NeoForge.EVENT_BUS.addListener((CommandEvent event) -> {
+            String command = event.getParseResults().getReader().getString().trim();
+            if (command.startsWith("/")) {
+                command = command.substring(1);
+            }
+            EditorApi api = ServerTunnel.api();
+            if (api != null && (command.equals("reload") || command.startsWith("reload "))) {
+                api.reloadStarting();
+            }
         });
         // Without a player it is a whole data reload (/reload, also from the editor), not a join.
         NeoForge.EVENT_BUS.addListener((OnDatapackSyncEvent event) -> {

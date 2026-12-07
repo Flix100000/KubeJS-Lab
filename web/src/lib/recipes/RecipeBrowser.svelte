@@ -12,7 +12,8 @@
     /** Whether the player may write server scripts, to offer removing. */
     canRemove: boolean;
     /** Writes removals; resolves when the code is in a script. */
-    onremove: (lines: string[]) => void;
+    /** Adds the removals to a script; resolves false when the player went back (the selection stays). */
+    onremove: (lines: string[]) => Promise<boolean>;
     /** Opens a loaded recipe in the recipe form: to override it (same id) or as a new copy. */
     onedit: (id: string, mode: 'override' | 'copy') => void;
     /** Opens the recipe form for a new recipe. */
@@ -150,9 +151,8 @@
   function selectAllShown() {
     selected = new Set([...selected, ...visible.map((r) => r.id)]);
   }
-  function removeSelected() {
-    onremove([...selected].sort().map((id) => `event.remove({ id: '${id}' })`));
-    selected = new Set();
+  async function removeSelected() {
+    if (await onremove([...selected].sort().map((id) => `event.remove({ id: '${id}' })`))) selected = new Set();
   }
 
   function follow(item: string | null | undefined, as: 'output' | 'input') {

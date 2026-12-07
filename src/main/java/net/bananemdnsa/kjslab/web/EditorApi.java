@@ -90,13 +90,27 @@ public final class EditorApi {
     private volatile ClassDump classDump;
     /** When a caller without any permission was last written to the audit log. */
     private final java.util.Map<UUID, Long> lastNoAccessLog = new java.util.concurrent.ConcurrentHashMap<>();
-    /** When the last reload from the editor started; its server problems are the current ones. */
+    /** When the last reload (from the editor or /reload) started; its server problems are the current ones. */
     private volatile long lastReload;
+    /** When a /reload typed in the game or console started, until it is done. */
+    private volatile long reloadStarted;
+    /** Counts finished reloads, so an open editor can tell its problems list is old (sent with /api/me). */
+    private final java.util.concurrent.atomic.AtomicLong reloads = new java.util.concurrent.atomic.AtomicLong();
+
+    /** A /reload typed in the game or console begins (the editor does not start it). */
+    public void reloadStarting() {
+        reloadStarted = System.currentTimeMillis();
+    }
 
     /** After any data reload: what it replaced is built again on next use. */
     public void dataReloaded() {
         dumps.forgetReloaded();
         lootIndex = null;
+        if (reloadStarted > 0) {
+            lastReload = Math.max(lastReload, reloadStarted);
+            reloadStarted = 0;
+        }
+        reloads.incrementAndGet();
     }
 
     /** Item id to the loot tables that can give it; built on first use, dropped on a reload. */
@@ -180,7 +194,7 @@ public final class EditorApi {
                 EditorPermissions.Access access = caller.access();
                 return json(Map.of("name", caller.name(), "wiki", access.wiki(), "read", access.read(),
                         "write", access.write().stream().map(area -> area.id).toList(), "reload", access.reload(),
-                        "game", access.game()));
+                        "game", access.game(), "reloads", reloads.get()));
             }
             // The game's own configs and logs, read only. Its own permission: logs and mod configs can
             // hold more than a script author should see.
@@ -565,6 +579,7 @@ public final class EditorApi {
                 if (scriptsOnly) {
                     reloadServerScripts();
                     lastReload = started;
+                    reloads.incrementAndGet();
                     return json(problems());
                 }
                 reloadAndWait();

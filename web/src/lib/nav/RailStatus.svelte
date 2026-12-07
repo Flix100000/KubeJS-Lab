@@ -5,6 +5,8 @@
   interface Props {
     progress: 'idle' | 'running' | 'ok' | 'error';
     offline: boolean;
+    /** Offline because the link expired, not because the game is gone. */
+    unauthorized?: boolean;
     errors: number;
     warnings: number;
     canReload: boolean;
@@ -18,12 +20,12 @@
     menu: Snippet;
   }
 
-  let { progress, offline, errors, warnings, canReload, reloading, problemsOpen, onreload, onproblems, collapsed, menu }: Props = $props();
+  let { progress, offline, unauthorized = false, errors, warnings, canReload, reloading, problemsOpen, onreload, onproblems, collapsed, menu }: Props = $props();
 
   const total = $derived(errors + warnings);
   const kind = $derived(offline ? 'offline' : reloading ? 'running' : errors > 0 ? 'error' : warnings > 0 ? 'warn' : 'ok');
   const text = $derived(
-    offline ? t('conn.offline.title') : reloading ? t('action.reloading') : total === 0 ? t('rail.status.ok') : t('hub.statusProblems', { errors: String(errors), warnings: String(warnings) }),
+    offline ? t(unauthorized ? 'conn.unauthorized.title' : 'conn.offline.title') : reloading ? t('action.reloading') : total === 0 ? t('rail.status.ok') : t('hub.statusProblems', { errors: String(errors), warnings: String(warnings) }),
   );
 </script>
 

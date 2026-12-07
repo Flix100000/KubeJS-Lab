@@ -677,11 +677,13 @@
   const inTags = $derived(route.mode === 'tags' && wikiAllowed);
   const inObjects = $derived(route.mode === 'objects' && wikiAllowed);
   const inInspect = $derived(route.mode === 'inspect' && wikiAllowed);
+  /** A wiki, recipe or tag page for a player who may see none of them: a page that says so. */
+  const inDenied = $derived(me !== null && !wikiAllowed && ['wiki', 'recipes', 'tags', 'objects', 'inspect'].includes(route.mode));
   const inStart = $derived(route.mode === 'start');
   const inBuild = $derived(route.mode === 'build');
   const inPack = $derived(route.mode === 'pack');
   /** The editor's own views are hidden (but kept) while the wiki or the recipe browser is open. */
-  const away = $derived(inStart || inBuild || inPack || inWiki || inRecipes || inTags || inObjects || inInspect);
+  const away = $derived(inStart || inBuild || inPack || inWiki || inRecipes || inTags || inObjects || inInspect || inDenied);
 
   let searchOpen = $state(false);
 
@@ -706,6 +708,7 @@
 
   /** Where the player is, for the top bar: the main menu, then the area, then what is open in it. */
   const crumbs = $derived.by((): Crumb[] => {
+    if (inBuild && route.id === PACK_EDIT) return [{ label: pageTitle('pack'), href: '#/pack' }, { label: taskTitle(PACK_EDIT) }];
     if (inBuild) return route.id ? [{ label: pageTitle('build'), href: '#/build' }, { label: taskTitle(route.id.split(':')[0]) }] : [{ label: pageTitle('build') }];
     if (inPack) return [{ label: pageTitle('pack') }];
     if (inRecipes) return [{ label: pageTitle('recipes') }];
@@ -1062,33 +1065,35 @@
   }
 
   /** Puts `event.remove(...)` lines into a server script, opened in the editor for a check. */
-  async function addRemovals(lines: string[]) {
-    if (lines.length === 0) return;
+  async function addRemovals(lines: string[]): Promise<boolean> {
+    if (lines.length === 0) return false;
     const path = await ask({
       title: t('browser.removeTo.title'),
       message: t('browser.removeTo.message'),
       value: REMOVALS,
       confirmLabel: t('browser.removeTo.ok'),
     });
-    if (!path) return;
+    if (!path) return false;
     try {
       // The file as it is now (open, on disk, or not there yet), and with the removals added.
       const exists = entries.some((e) => e.path === path);
       const now = openFiles.get(path)?.model.getValue() ?? (exists ? (await readFile(path)).content : '');
       const lead = now.length > 0 && !now.endsWith('\n') ? '\n' : '';
       const added = `${lead}${now.trim() ? '\n' : ''}ServerEvents.recipes(event => {\n${lines.map((l) => `  ${l}`).join('\n')}\n})\n`;
-      if (!(await previewChange(path, now, now + added))) return;
+      if (!(await previewChange(path, now, now + added))) return false;
       openEditor();
       await openFile(path, true);
       const model = editor?.getModel();
-      if (!editor || !model) return;
+      if (!editor || !model) return false;
       const end = model.getFullModelRange().getEndPosition();
       editor.executeEdits('recipe-browser', [{ range: new monaco.Range(end.lineNumber, end.column, end.lineNumber, end.column), text: added }]);
       editor.pushUndoStop();
       editor.revealLine(model.getLineCount());
       status = { error: false, text: t('status.removalsAdded', { count: String(lines.length), path }) };
+      return true;
     } catch (error) {
       showError(error);
+      return false;
     }
   }
   const readOnly = $derived(current !== null && !canWrite(me, current));
@@ -1806,6 +1811,11 @@
       if (id === 'wiki') return openWiki();
       if (id === 'pack') return openPack();
       if (id === 'code') return openEditor();
+      // A form page from My pack has nothing to start again (a reload of its link): back there.
+      if (id === PACK_EDIT) {
+        if (formMode.task) endPageTask();
+        return openPack();
+      }
       // A task id from an old link or a stale "Continue" entry: the task list instead of an empty page.
       const known = START_GROUPS.flatMap((g) => g.tasks).find((x) => x.id === id);
       if (!known || (known.writes !== null && !canWrite(me, known.writes))) {
@@ -1908,6 +1918,8 @@
   taskRunner.start = (task) => void startTask(task);
   taskRunner.canStart = (task) => canStartTask(task, (path) => canWrite(me, path));
 
+  /** The page task of a form opened from a My pack card. */
+  const PACK_EDIT = 'packEdit';
   /** Cards that only open their file: there is no form for them. */
   const FORMLESS = new Set(['event', 'broken', 'data', 'tagFile', 'texture']);
 
@@ -1916,6 +1928,9 @@
     try {
       // A sound file has no text to show; its form knows it by the id.
       if (card.kind === 'soundFile') return await openSoundForm(card.title);
+      // A card with a form opens it as a page of its own, like "Build new" does; the code editor
+      // only for what has no form, or when no form fits the spot after all.
+      if (!FORMLESS.has(card.kind) && (await packCardAsPage(card))) return;
       openEditor();
       await jumpTo({ path: card.path, line: card.line });
       if (!editor || current !== card.path) return;
@@ -1928,6 +1943,27 @@
     } catch (error) {
       showError(error);
     }
+  }
+
+  /** The form of a My pack card as a page; false when no form opened (the caller shows the code). */
+  async function packCardAsPage(card: PackCard): Promise<boolean> {
+    arrivedAt = null;
+    beginPageTask(PACK_EDIT, location.hash || '#/pack');
+    location.hash = buildHref(PACK_EDIT);
+    try {
+      await openFile(card.path);
+      const model = editor?.getModel();
+      if (!editor || !model || current !== card.path) throw new Error(card.path);
+      if (card.line > 0) editor.setPosition({ lineNumber: card.line, column: model.getLineFirstNonWhitespaceColumn(card.line) || 1 });
+      if (showBlocks) toggleBlocks();
+      await formAtCursor();
+    } catch (error) {
+      if (formMode.task === PACK_EDIT) endPageTask();
+      throw error;
+    }
+    if (formMode.task !== PACK_EDIT || formMode.opened) return true;
+    endPageTask();
+    return false;
   }
 
   async function formAtCursor() {
@@ -2222,12 +2258,13 @@
     );
   }
 
-  async function loadProblems() {
+  /** Reads the problems; `open` shows the panel when there are errors (not for a reload the player did not start here). */
+  async function loadProblems(open = true) {
     try {
       problems = await listProblems();
       stale.clear();
       showProblemMarkers();
-      if (errorCount > 0) problemsOpen = true;
+      if (open && errorCount > 0) problemsOpen = true;
     } catch (error) {
       showError(error);
     }
@@ -2439,6 +2476,7 @@
     try {
       const who = await getMe();
       me = who;
+      seenReloads = who.reloads ?? null;
       connection = 'ok';
       status = { error: false, text: t('conn.back') };
       if (who.read) {
@@ -2461,12 +2499,34 @@
     if (connection !== 'ok' || !hasToken()) return;
     const timer = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
-      getMe().catch((error) => {
-        if (isOffline(error) || error instanceof ApiError) showError(error);
-      });
+      getMe()
+        .then((who) => {
+          if (!who.read) return;
+          // Files added or deleted outside the editor show up in the tree.
+          void refreshFilesQuietly();
+          // A /reload typed in the game or console: its problems replace the old list.
+          if (who.reloads !== undefined && seenReloads !== null && who.reloads !== seenReloads) void loadProblems(false);
+          seenReloads = who.reloads ?? null;
+        })
+        .catch((error) => {
+          if (isOffline(error) || error instanceof ApiError) showError(error);
+        });
     }, 10000);
     return () => clearInterval(timer);
   });
+
+  /** The game's reload count when the problems were last read (see the heartbeat). */
+  let seenReloads: number | null = null;
+
+  /** The file list again, without a message on failure; the tree only changes when the list did. */
+  async function refreshFilesQuietly() {
+    try {
+      const next = await listFiles();
+      if (JSON.stringify(next) !== JSON.stringify($state.snapshot(entries))) entries = next;
+    } catch {
+      // The next look, or the ↻ button, tries again.
+    }
+  }
 
   async function refreshFiles() {
     try {
@@ -2864,6 +2924,7 @@
       getMe()
         .then((who) => {
           me = who;
+          seenReloads = who.reloads ?? null;
           if (who.read) {
             refreshFiles();
             loadProblems();
@@ -2914,6 +2975,7 @@
       <RailStatus
         progress={reloadProgress}
         offline={connection !== 'ok'}
+        unauthorized={connection === 'unauthorized'}
         errors={panelErrors}
         warnings={panelProblems.filter((p) => p.severity !== 'error' && !p.stale).length}
         canReload={me?.reload === true}
@@ -2992,11 +3054,14 @@
             openEditor();
             if (path) void openFile(path);
           }}
-          onback={() => (location.hash = '#/start')}
-          onagain={() => {
-            const task = formMode.task;
-            if (task) void startTask(task);
-          }}
+          onback={() => (location.hash = formMode.task === PACK_EDIT ? '#/pack' : '#/start')}
+          backLabel={formMode.task === PACK_EDIT ? t('form.done.backToPack') : undefined}
+          onagain={formMode.task === PACK_EDIT
+            ? undefined
+            : () => {
+                const task = formMode.task;
+                if (task) void startTask(task);
+              }}
         />
       {/if}
     </section>
@@ -3005,6 +3070,16 @@
     <section class="wiki-area">
       <AreaBand area={railArea(route)} />
       <BuildPage onstart={(id) => void startTask(id)} canWrite={(path) => canWrite(me, path)} />
+    </section>
+  {/if}
+  {#if inDenied}
+    <section class="wiki-area">
+      <AreaBand area={railArea(route)} />
+      <div class="no-access">
+        <h2 class="pixel">{t('access.denied.title')}</h2>
+        <p>{t('access.denied.text')}</p>
+        <button type="button" onclick={openStart}>{t('access.denied.back')}</button>
+      </div>
     </section>
   {/if}
   {#if inPack}
@@ -3237,7 +3312,7 @@
     <div class="split-bottom console-split">
       <Splitter direction="y" onstart={startDrag('console')} ondrag={(d) => setLayout('console', dragStart - d)} onreset={resetLayout('console')} />
     </div>
-    <ConsolePanel onclose={() => (consoleOpen = false)} onreloaded={loadProblems} />
+    <ConsolePanel onclose={() => (consoleOpen = false)} onreloaded={() => loadProblems()} />
   {/if}
 
   <footer class:error={status?.error}>
@@ -3606,5 +3681,14 @@
       opacity: 0;
       transform: translateX(-8px);
     }
+  }
+  .no-access {
+    max-width: 560px;
+    margin: 48px auto;
+    padding: 0 20px;
+    text-align: center;
+  }
+  .no-access p {
+    color: var(--text-muted);
   }
 </style>

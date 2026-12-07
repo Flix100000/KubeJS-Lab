@@ -44,7 +44,7 @@
   import ItemStackEditor from './ItemStackEditor.svelte';
   import { textureUrl } from '../icons';
   import Icon from '../ui/Icon.svelte';
-  import { emptyFor, emptyIds, fieldsFor, guessFields, type Field } from './guess';
+  import { emptyFor, emptyIds, fieldsFor, guessFields, missingField, resultIdOf, type Field } from './guess';
 
   interface Props {
     request: RecipeFormRequest;
@@ -186,8 +186,10 @@
   const autoId = $derived.by(() => {
     const ns = settings.recipeNamespace.trim();
     if (!call || !ns) return '';
+    // A recipe without fields (a mod's own type) has its result in the JSON.
     const result = Object.values(call.values).find((v) => v.kind === 'item' && v.id.trim());
-    return result && result.kind === 'item' ? `${ns}:${result.id.trim().replace(/^.*:/, '').replace(/[^a-z0-9_/.-]/g, '_')}` : '';
+    const resultId = result && result.kind === 'item' ? result.id : noFields(call.type) ? resultIdOf(customRecipe) : '';
+    return resultId.trim() ? `${ns}:${resultId.trim().replace(/^.*:/, '').replace(/[^a-z0-9_/.-]/g, '_')}` : '';
   });
   const effective = $derived.by(() => {
     if (!call) return null;
@@ -322,9 +324,14 @@
   const typeHelpKeys = (id: string) => [`help.recipe.type.${id}`, /:crafting_special_|:special$/.test(id) ? 'help.recipe.type.special' : null];
   /** A key as the messages name it: its readable name where there is one. */
   const keyName = (name: string) => labelFor([`label.recipe.key.${name}`]) ?? name;
+  /** A missing spot in a guessed recipe (`ingredients[1].item`) as "Ingredients no. 2". */
+  function missingName(path: string) {
+    const { name, position } = missingField(path);
+    return position === null ? keyName(name) : t('recipe.form.missingAt', { name: keyName(name), position: String(position) });
+  }
   /** What is still missing in plain words: the grid's layout and letters are one thing, "items in the grid". */
   const missingText = $derived(
-    written ? [...new Set(written.missing.map((n) => (grid && (n === 'pattern' || n === 'key') ? t('recipe.form.gridItems') : keyName(n))))].join(', ') : '',
+    written ? [...new Set(written.missing.map((n) => (grid && (n === 'pattern' || n === 'key') ? t('recipe.form.gridItems') : missingName(n))))].join(', ') : '',
   );
 
   /** Input/output badges only on things that go in or come out; KubeJS also marks times and xp. */
@@ -583,7 +590,8 @@
     {/if}
 
   {#snippet side()}
-    {#if call}<EffectNote effect="reload" />{/if}
+    {#if !call}<p class="muted">{t('recipe.form.sideChoose')}</p>{/if}
+    <EffectNote effect="reload" />
     {#if written}
         <pre class="preview">{written.code}</pre>
         {#if written.missing.length}<p class="warn">{t('recipe.form.missing', { keys: missingText })}</p>{/if}

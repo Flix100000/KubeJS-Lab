@@ -161,3 +161,26 @@ export function pickKindFor(name: string): 'item' | 'fluid' | 'block' | 'entity'
   if (n.includes('entity')) return 'entity';
   return 'item';
 }
+
+/** The id of the recipe's result (`result`, `output` or the first of `results`/`outputs`), or ''. */
+export function resultIdOf(value: JsonObject | null): string {
+  if (!value) return '';
+  const idOf = (v: Json): string => {
+    if (typeof v === 'string') return v;
+    if (Array.isArray(v)) return v.length ? idOf(v[0]) : '';
+    if (isObject(v)) return String(v.id ?? v.item ?? v.fluid ?? '');
+    return '';
+  };
+  for (const key of ['result', 'output', 'results', 'outputs']) {
+    const id = idOf(value[key]).trim();
+    if (id && !id.startsWith('#')) return id;
+  }
+  return '';
+}
+
+/** A missing path from {@link emptyIds} (`ingredients[1].item`) as its field and position: `ingredients`, 2. */
+export function missingField(path: string): { name: string; position: number | null } {
+  const name = path.match(/^[^.[]+/)?.[0] ?? path;
+  const index = path.slice(name.length).match(/^\[(\d+)\]/);
+  return { name, position: index ? Number(index[1]) + 1 : null };
+}
