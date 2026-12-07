@@ -146,10 +146,16 @@ export function valueCode(value: Value): string {
       if (entries.length === 0) return '{}';
       return `{ ${entries.map((e) => `${/^[A-Za-z_$][\w$]*$/.test(e.key) ? e.key : quote(e.key)}: ${valueCode(e.value)}`).join(', ')} }`;
     }
-    case 'code':
-      return value.code.trim() || 'null';
+    case 'code': {
+      const code = value.code.trim();
+      // A bare id typed into a code field (an addon's own result type) is meant as text, not as code.
+      return code === '' ? 'null' : BARE_ID.test(code) ? quote(code) : code;
+    }
   }
 }
+
+/** `kubejs:ruby`, `#c:gems`, `2x minecraft:stone`: no valid code on its own, clearly an id. */
+const BARE_ID = /^(\d+x )?#?[a-z0-9_.-]+:[a-z0-9_./-]+$/;
 
 /** Reads an argument of a script into a value; what does not fit stays raw code. */
 export function readValue(node: Node | null, widget: Widget, source: string): Value {

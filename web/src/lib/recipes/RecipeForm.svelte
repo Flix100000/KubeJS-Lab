@@ -16,6 +16,7 @@
 </script>
 
 <script lang="ts">
+  import { SvelteSet } from 'svelte/reactivity';
   import Loading from '../ui/Loading.svelte';
   import { itemIcon } from '../api';
   import { t } from '../i18n.svelte';
@@ -285,7 +286,9 @@
     for (let r = 0; r < Math.min(size, grid.size); r++) for (let c = 0; c < Math.min(size, grid.size); c++) cells[r * size + c] = grid.cells[r * grid.size + c];
     grid = { size, cells };
   }
-  const cellIcon = (id: string) => (id && !/^[#@]/.test(id) ? itemIcon(id) : null);
+  /** Items whose picture did not load (a dedicated server cannot draw every item): their short name stands in. */
+  const noPicture = new SvelteSet<string>();
+  const cellIcon = (id: string) => (id && !/^[#@]/.test(id) && !noPicture.has(id) ? itemIcon(id) : null);
   /** Item tag → the picture of its first member that has one, so a #tag cell looks like an item. */
   let tagIcons = $state(new Map<string, string>());
   $effect(() => {
@@ -537,7 +540,7 @@
                     if (grid) grid.cells[i] = '';
                   }}
                 >
-                  {#if icon}<img src={icon} alt={id} />{:else if tagIcon}<img src={tagIcon} alt={id} /><span class="badge">#</span>{:else if id}<span class="tag">{id.startsWith('#') ? '#' : ''}{id.replace(/^.*[:/]/, '')}</span>{/if}
+                  {#if icon}<img src={icon} alt="" onerror={() => noPicture.add(id)} />{:else if tagIcon}<img src={tagIcon} alt={id} /><span class="badge">#</span>{:else if id}<span class="tag">{id.startsWith('#') ? '#' : ''}{id.replace(/^.*[:/]/, '')}</span>{/if}
                 </button>
               {/each}
             </div>

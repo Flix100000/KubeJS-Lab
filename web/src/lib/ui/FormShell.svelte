@@ -258,6 +258,14 @@
     border-left: 3px solid var(--brand-strong);
   }
 
+  /* Laptop widths: a narrower side panel, so the form itself (recipe stations, id fields) fits. */
+  @media (max-width: 1280px) {
+    .help.side {
+      width: 240px;
+      padding: 20px 16px;
+    }
+  }
+
   @media (max-width: 900px) {
     .form.page {
       flex-direction: column;

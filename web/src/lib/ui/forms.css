@@ -38,7 +38,8 @@
 /* A field: name on the left, the input on the right, its help under the input. */
 .form .field {
   display: grid;
-  grid-template-columns: minmax(150px, 210px) minmax(0, 1fr);
+  /* The name column gives way in a narrow form (a side panel beside it), so the inputs keep room. */
+  grid-template-columns: minmax(130px, min(210px, 32%)) minmax(0, 1fr);
   align-items: center;
   gap: 8px 20px;
   padding: 10px 0;
