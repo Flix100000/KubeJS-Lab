@@ -44,6 +44,7 @@
   import { loadModifyCatalog, MODIFY_EVENTS, modifyAt, readModify, type ModifyCatalog, type ModifyKind } from './lib/forms/modify';
   import ChangePreview, { type ChangeRequest, type FileChange } from './lib/ChangePreview.svelte';
   import { spotAt, type CallSpot, type EventSpot } from './lib/forms/calls';
+  import { mergeIntoEvent } from './lib/forms/mergeEvent';
   import { readTag, readTooltip } from './lib/forms/model';
   import LootForm, { type LootFormRequest } from './lib/loot/LootForm.svelte';
   import { lootIdOf, lootPathOf } from './lib/loot/model';
@@ -794,8 +795,10 @@
   /** A file made only for a form page that was left without saving: it goes again while still empty. */
   async function removeIfStillEmpty(created: string | null) {
     if (!created || openFiles.get(created)?.model.getValue().trim() !== '' || dirty.has(created)) return;
+    const neverSaved = openFiles.get(created)?.hash === MISSING;
+    closeFile(created);
+    if (neverSaved) return;
     try {
-      closeFile(created);
       await deleteEntry(created);
       await refreshFiles();
     } catch {
@@ -896,7 +899,7 @@
     if (!(await previewChange(changes[0].path, changes[0].before, changes[0].after, changes.slice(1), true))) return false;
     for (const [i, f] of files.entries()) {
       const before = befores[i];
-      const hash = before ? await writeFile(f.path, f.content, before.hash) : (await createFile(f.path, f.content), null);
+      const hash = await writeFile(f.path, f.content, before?.hash ?? MISSING);
       // An open tab follows at once, so the editor does not report its own write as a change from outside.
       const open = openFiles.get(f.path);
       if (open) {
@@ -928,13 +931,9 @@
     if (!(await previewChange(changes[0].path, changes[0].before, changes[0].after, changes.slice(1), true))) return false;
     if (formMode.collect && formMode.current === 'page') {
       try {
-        // Each file goes into an editor tab, unsaved; a new file is made empty on disk first.
+        // Each file goes into an editor tab, unsaved; a new one only reaches the disk when saved.
         for (const f of files) {
-          if (!entries.some((e) => e.path === f.path)) {
-            await createFile(f.path, '');
-            await refreshFiles();
-          }
-          await openFile(f.path);
+          await openFile(f.path, true);
           openFiles.get(f.path)?.model.setValue(f.content);
         }
         await collectChange(files.map((f) => f.path));
@@ -950,7 +949,7 @@
     for (const [i, f] of files.entries()) {
       const before = befores[i];
       if (before && before.content === f.content) continue;
-      const hash = before ? await writeFile(f.path, f.content, before.hash) : (await createFile(f.path, f.content), null);
+      const hash = await writeFile(f.path, f.content, before?.hash ?? MISSING);
       const open = openFiles.get(f.path);
       if (open) {
         open.model.setValue(f.content);
@@ -991,12 +990,8 @@
       const lead = now.length > 0 && !now.endsWith('\n') ? '\n' : '';
       const added = `${lead}${now.trim() ? '\n' : ''}ServerEvents.tags('${registry}', event => {\n${lines.map((l) => `  ${l}`).join('\n')}\n})\n`;
       if (!(await previewChange(path, now, now + added))) return;
-      if (!exists) {
-        await createFile(path, '');
-        await refreshFiles();
-      }
       openEditor();
-      await openFile(path);
+      await openFile(path, true);
       const model = editor?.getModel();
       if (!editor || !model) return;
       const end = model.getFullModelRange().getEndPosition();
@@ -1026,12 +1021,8 @@
       const catalog = await loadCatalog();
       const json = id ? JSON.parse(await getRecipeJson(id)) : null;
       const newId = id && mode === 'copy' ? `${id}_copy` : (id ?? '');
-      if (!entries.some((e) => e.path === path)) {
-        await createFile(path, '');
-        await refreshFiles();
-      }
       openEditor();
-      await openFile(path);
+      await openFile(path, true);
       const model = editor?.getModel();
       if (!editor || !model) return;
       // What the file held before the browser's edits, to put back if the form is cancelled.
@@ -1087,12 +1078,8 @@
       const lead = now.length > 0 && !now.endsWith('\n') ? '\n' : '';
       const added = `${lead}${now.trim() ? '\n' : ''}ServerEvents.recipes(event => {\n${lines.map((l) => `  ${l}`).join('\n')}\n})\n`;
       if (!(await previewChange(path, now, now + added))) return;
-      if (!exists) {
-        await createFile(path, '');
-        await refreshFiles();
-      }
       openEditor();
-      await openFile(path);
+      await openFile(path, true);
       const model = editor?.getModel();
       if (!editor || !model) return;
       const end = model.getFullModelRange().getEndPosition();
@@ -1159,6 +1146,9 @@
    */
   function eventSpot(model: monaco.editor.ITextModel, line: number, indent: string, code: string): { line: number; indent: string; code: string } {
     if (!/^(?:[A-Z]\w*Events\.\w+\(|\/\/ |if \(Platform\.)/.test(code)) return { line, indent, code };
+    // The same event is in the file already: its block takes the new lines.
+    const merge = mergeIntoEvent(model.getValue(), code);
+    if (merge) return merge;
     const lineText = model.getLineContent(line);
     const at = model.getOffsetAt({ lineNumber: line, column: Math.max(1, lineText.search(/\S/) + 1) });
     const statement = lineText.trim() ? statementAt(model.getValue(), at) : null;
@@ -1795,12 +1785,8 @@
     // The file list may be old: not there yet right after the page loads (a form page opened by its
     // link), or the file was deleted outside the editor since. Unless the file is open here, look again.
     if (!openFiles.has(path)) await refreshFiles();
-    if (!entries.some((e) => e.path === path)) {
-      await createFile(path, '');
-      await refreshFiles();
-      if (formMode.current === 'page') formMode.created = path;
-    }
-    await openFile(path);
+    if (!entries.some((e) => e.path === path) && formMode.current === 'page') formMode.created = path;
+    await openFile(path, true);
     const model = editor?.getModel();
     if (!editor || !model) return;
     const last = model.getLineCount();
@@ -2493,7 +2479,11 @@
     }
   }
 
-  async function openFile(path: string) {
+  /**
+   * Opens a file in a tab. With `allowNew`, a file that is not there yet opens empty and is only
+   * made on disk by its first save, so a cancelled form or list leaves no empty file behind.
+   */
+  async function openFile(path: string, allowNew = false) {
     if (!editor) return;
     // A picture under assets/ opens in the texture editor, not as text.
     if (isPicture(path)) {
@@ -2502,7 +2492,12 @@
     }
     try {
       let file = openFiles.get(path);
-      const read = file ? null : await readFile(path);
+      const read = file
+        ? null
+        : await readFile(path).catch((error) => {
+            if (allowNew && error instanceof ApiError && error.status === 404) return { content: '', hash: MISSING };
+            throw error;
+          });
       // Two quick opens of the same file both wait for it above; only the first makes the model.
       file ??= openFiles.get(path);
       if (!file && read) {
@@ -2561,8 +2556,10 @@
         });
         if (confirmed === null) return false;
       }
+      const wasNew = file.hash === MISSING;
       file.hash = await writeFile(path, text, file.hash);
       file.savedVersion = version;
+      if (wasNew) await refreshFiles();
       if (file.model.getAlternativeVersionId() === version) dirty.delete(path);
       conflicts.delete(path);
       if (problems.some((problem) => problem.path === path)) {

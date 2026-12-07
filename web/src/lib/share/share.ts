@@ -15,6 +15,12 @@ export const SHARE_FOLDERS = ['server_scripts', 'client_scripts', 'startup_scrip
 const TEXT = /\.(js|json|txt|md|mcmeta)$/i;
 const BINARY = /\.(png|ogg)$/i;
 
+/**
+ * A zip of the whole kubejs folder (the easy way to make one by hand) has every path under
+ * `kubejs/`; inside the pack the paths start one level lower.
+ */
+export const unwrapSharePath = (path: string) => (path.startsWith('kubejs/') ? path.slice('kubejs/'.length) : path);
+
 /** A name every system can store: no Windows device (CON, com1.js …), no character Windows forbids, no trailing dot or space. */
 export function portableName(name: string): boolean {
   return (

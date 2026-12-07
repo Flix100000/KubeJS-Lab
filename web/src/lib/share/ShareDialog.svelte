@@ -5,7 +5,7 @@
   import Overlay from '../ui/Overlay.svelte';
   import { readAsset, writeAsset } from '../api';
   import { t } from '../i18n.svelte';
-  import { classify, isBinaryPath, SHARE_FOLDERS, sharePathProblem, type ShareEntry } from './share';
+  import { classify, isBinaryPath, SHARE_FOLDERS, sharePathProblem, unwrapSharePath, type ShareEntry } from './share';
   import { makeZip, readZip, ZipTooLargeError, type ZipFile } from './zip';
 
   interface Props {
@@ -94,7 +94,7 @@
         received = [];
         return;
       }
-      const files = await readZip(new Uint8Array(await file.arrayBuffer()));
+      const files = (await readZip(new Uint8Array(await file.arrayBuffer()))).map((f) => ({ ...f, path: unwrapSharePath(f.path) }));
       // The bytes of the files that are already there, to tell the same from the different.
       const there = new Map<string, Uint8Array>();
       for (const f of files) {

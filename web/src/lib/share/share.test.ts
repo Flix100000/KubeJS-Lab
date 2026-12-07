@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classify, sharePathProblem } from './share';
+import { classify, sharePathProblem, unwrapSharePath } from './share';
 
 const bytes = (s: string) => new TextEncoder().encode(s);
 
@@ -56,5 +56,13 @@ describe('classify', () => {
     );
     expect(result.map((r) => r.status)).toEqual(['same', 'changed', 'new', 'skipped']);
     expect(result[3].reason).toBe('path');
+  });
+});
+
+describe('unwrapSharePath', () => {
+  it('takes away a leading kubejs folder and nothing else', () => {
+    expect(unwrapSharePath('kubejs/server_scripts/a.js')).toBe('server_scripts/a.js');
+    expect(unwrapSharePath('server_scripts/a.js')).toBe('server_scripts/a.js');
+    expect(unwrapSharePath('data/kubejs/loot_table/x.json')).toBe('data/kubejs/loot_table/x.json');
   });
 });
