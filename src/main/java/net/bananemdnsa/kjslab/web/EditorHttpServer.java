@@ -76,6 +76,25 @@ public final class EditorHttpServer {
             "/icons/(item|texture|block|entity)/([a-z0-9_.-]+)/([a-z0-9_./-]+)\\.png");
     private static final long ICON_TIMEOUT_SECONDS = 20;
 
+    /** How long a request may take to arrive; a client that sends slower is cut off. */
+    static final long REQUEST_TIMEOUT_SECONDS = 30;
+    /** How long an answer may take, a reload included (the request body is read in this time too). */
+    static final long RESPONSE_TIMEOUT_SECONDS = ANSWER_TIMEOUT_SECONDS + 30;
+
+    static {
+        // The JDK's server waits forever by default: a client that sends a request (or its body) very
+        // slowly would hold a connection and one of the few worker threads as long as it likes. The
+        // limits are read once, when the first server starts; one set on the command line stays.
+        limit("sun.net.httpserver.maxReqTime", REQUEST_TIMEOUT_SECONDS);
+        limit("sun.net.httpserver.maxRspTime", RESPONSE_TIMEOUT_SECONDS);
+    }
+
+    private static void limit(String property, long seconds) {
+        if (System.getProperty(property) == null) {
+            System.setProperty(property, Long.toString(seconds));
+        }
+    }
+
     private final HttpServer http;
     private final ExecutorService executor;
     private final Backend backend;

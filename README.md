@@ -10,7 +10,8 @@ editor, and they keep working if you remove KubeJS Lab.
 KubeJS addons are picked up on their own. The editor reads recipe types, events, methods and registries from the
 running game, so an addon's recipe types get a form and a wiki page even if nobody wrote support for that addon.
 
-> KubeJS Lab is in beta. Expect rough edges, and keep a backup of your `kubejs/` folder. Bug reports are welcome in the issues.
+> Every save keeps the earlier version and deleted files go to a trash, but a backup of your `kubejs/` folder is
+> still a good idea before big changes. Bug reports are welcome in the issues.
 
 ## What it can do
 
@@ -75,8 +76,19 @@ over the normal game connection, so you are editing the server's `kubejs/` folde
 
 If you'd rather edit without starting the game, the server can serve the editor itself. Set
 `directWeb.enabled = true` in `config/kjslab-common.toml` and run `/kjslab web` in the server console to get a
-link. This is plain HTTP. Leave the bind address at `127.0.0.1` and use an SSH tunnel, or put an HTTPS reverse
-proxy in front of it.
+link.
+
+> **The direct web port speaks plain HTTP.** Whoever can listen on the network between your browser and the
+> server can read the link token and your scripts, and with the token act as you. So:
+>
+> - Keep `directWeb.bindAddress = "127.0.0.1"` (the default) and reach the port through an SSH tunnel, for
+>   example `ssh -L 8765:127.0.0.1:8765 you@your-server`, then open the link on your own machine.
+> - Or put an HTTPS reverse proxy (nginx, Caddy, …) in front of it and set `directWeb.publicUrl` to its
+>   address, e.g. `https://editor.example.com`. The links then point there, and only that host name is accepted.
+> - Don't set the bind address to `0.0.0.0` without one of the two.
+>
+> Requests that arrive too slowly are cut off (30 seconds for a request, 3 minutes for an answer), so a slow
+> client can't hold the server's connections.
 
 ### Permissions
 
@@ -92,6 +104,7 @@ can hand out each part separately:
 | `kjslab.files.write.client`  | Writing `client_scripts`                |
 | `kjslab.files.write.other`   | Writing everything else under `kubejs/` |
 | `kjslab.reload`              | Reloading scripts from the editor       |
+| `kjslab.files.read.game`     | Reading the game's configs and logs     |
 
 Each change made through the editor is written to an audit log in the `kjslab/` folder of the game directory.
 

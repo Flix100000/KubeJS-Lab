@@ -19,6 +19,10 @@ more than in an ordinary mod. Anything like the following is a security issue:
 - Crashing or hanging a server with a manipulated packet or request
 - Getting around the permission nodes, for example writing server scripts with only `files.write.client`
 
+The direct web port on a dedicated server is plain HTTP by design (see the README). That a token can be read
+off an unencrypted connection, when the port was opened to a network without HTTPS in front, is not a
+vulnerability of the mod; ways around the token, the host check or the timeouts are.
+
 Ordinary bugs, crashes you can trigger in your own singleplayer world, and compatibility problems are **not**
 security issues — please report those in the [issue tracker](https://github.com/Flix100000/KubeJS-Lab/issues)
 as usual.
