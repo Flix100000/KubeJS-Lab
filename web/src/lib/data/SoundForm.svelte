@@ -133,7 +133,7 @@
         <span class="row">
           <button type="button" class="quiet" onclick={() => fileInput?.click()}>{hasSound ? t('sound.replace') : t('sound.upload')}</button>
           <input bind:this={fileInput} type="file" accept=".ogg,audio/ogg" hidden onchange={choose} />
-          {#if chosen}<span class="muted">{chosen.name} · {(chosen.size / 1024 / 1024).toFixed(1)} MB</span>{/if}
+          {#if chosen}<span class="muted">{chosen.name} · {chosen.size < 1024 * 1024 ? `${Math.max(1, Math.round(chosen.size / 1024))} KB` : `${(chosen.size / 1024 / 1024).toFixed(1)} MB`}</span>{/if}
         </span>
         {#if chosenUrl || existingUrl}<audio controls src={chosenUrl ?? existingUrl}></audio>{/if}
         {#if fileError}<span class="warn">{fileError}</span>{/if}

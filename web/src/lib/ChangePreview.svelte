@@ -90,7 +90,7 @@
       <code>{files[shown].path}</code>
       <span class="muted">{changes === null ? '' : changes === 0 ? t('preview.none') : changes === 1 ? t('preview.change') : t('preview.changes', { count: String(changes) })}</span>
     </header>
-    <p class="hint">{request.direct || formMode.current === 'page' ? t('preview.hintDirect') : t('preview.hint')}</p>
+    <p class="hint">{formMode.current === 'page' && formMode.collect ? t('preview.hintCollect') : request.direct || formMode.current === 'page' ? t('preview.hintDirect') : t('preview.hint')}</p>
     {#if files.length > 1}
       <div class="files" role="tablist">
         {#each files as f, i (f.path)}

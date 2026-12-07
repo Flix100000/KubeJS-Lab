@@ -879,19 +879,32 @@
    * Writes a whole small file straight to disk (lang entries, item models) after showing the change.
    * A file open with unsaved edits is left alone, so nothing typed there is lost.
    */
-  async function writeWholeFile(path: string, content: string): Promise<boolean> {
-    const open = openFiles.get(path);
-    if (open && open.model.getAlternativeVersionId() !== open.savedVersion) {
-      status = { error: true, text: t('objects.unsaved', { path }) };
-      return false;
+  async function writeWholeFiles(files: { path: string; content: string }[]): Promise<boolean> {
+    if (files.length === 0) return true;
+    for (const { path } of files) {
+      const open = openFiles.get(path);
+      if (open && open.model.getAlternativeVersionId() !== open.savedVersion) {
+        status = { error: true, text: t(collected.includes(path) ? 'objects.onList' : 'objects.unsaved', { path }) };
+        return false;
+      }
     }
-    const exists = entries.some((e) => e.path === path);
-    const before = exists ? await readFile(path) : null;
-    if (!(await previewChange(path, before?.content ?? '', content, undefined, true))) return false;
-    if (before) await writeFile(path, content, before.hash);
-    else await createFile(path, content);
+    const befores = await Promise.all(files.map(async (f) => (entries.some((e) => e.path === f.path) ? await readFile(f.path) : null)));
+    const changes = files.map((f, i) => ({ path: f.path, before: befores[i]?.content ?? '', after: f.content }));
+    if (!(await previewChange(changes[0].path, changes[0].before, changes[0].after, changes.slice(1), true))) return false;
+    for (const [i, f] of files.entries()) {
+      const before = befores[i];
+      const hash = before ? await writeFile(f.path, f.content, before.hash) : (await createFile(f.path, f.content), null);
+      // An open tab follows at once, so the editor does not report its own write as a change from outside.
+      const open = openFiles.get(f.path);
+      if (open) {
+        open.model.setValue(f.content);
+        open.savedVersion = open.model.getAlternativeVersionId();
+        if (hash) open.hash = hash;
+        dirty.delete(f.path);
+      }
+    }
     await refreshFiles();
-    status = { error: false, text: t('status.saved', { path }) };
+    status = { error: false, text: t('status.saved', { path: files.map((f) => f.path).join(', ') }) };
     return true;
   }
 
@@ -1227,6 +1240,24 @@
     } catch (error) {
       showError(error);
     }
+  }
+
+  /**
+   * The Reload button: the game reads the files as they are saved, so changes still waiting on the
+   * list would be left out (a new data file is even empty on disk until then). Offer to save them first.
+   */
+  async function reloadFromRail() {
+    const waiting = pending.length;
+    if (waiting > 0) {
+      const answer = await ask({
+        title: t('collect.reload.title'),
+        message: t('collect.reload.message', { count: String(waiting) }),
+        confirmLabel: t('collect.reload.confirm'),
+      });
+      if (answer !== null) await reviewCollected();
+      return;
+    }
+    await reloadScripts();
   }
 
   /** A form page put its code into the (hidden) file: save it right away and say so. */
@@ -1758,8 +1789,9 @@
 
   /** Opens a task's file (made if missing) with the cursor on a free line at its end. */
   async function openTaskFile(path: string) {
-    // Right after the page loads (a form page opened by its link) the file list may not be there yet.
-    if (!entries.some((e) => e.path === path)) await refreshFiles();
+    // The file list may be old: not there yet right after the page loads (a form page opened by its
+    // link), or the file was deleted outside the editor since. Unless the file is open here, look again.
+    if (!openFiles.has(path)) await refreshFiles();
     if (!entries.some((e) => e.path === path)) {
       await createFile(path, '');
       await refreshFiles();
@@ -2862,7 +2894,7 @@
         canReload={me?.reload === true}
         {reloading}
         {problemsOpen}
-        onreload={() => reloadScripts()}
+        onreload={reloadFromRail}
         onproblems={() => (problemsOpen = !problemsOpen)}
         collapsed={railIcons}
       >
@@ -2986,7 +3018,7 @@
           openEditor();
           jumpTo({ path, line });
         }}
-        onchange={writeWholeFile}
+        onchange={writeWholeFiles}
         pick={pickFor}
         canWrite={canWrite(me, 'assets/x.json')}
         onerror={showError}

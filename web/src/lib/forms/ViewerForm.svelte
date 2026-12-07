@@ -134,7 +134,8 @@
     {/if}
 
     <pre class="preview">{written.code}</pre>
-    <EffectNote effect="reload" />
+    <!-- A client script: the game reads it again on F3+T, not on /reload. -->
+    <EffectNote effect="assets" />
     {#if written.missing}<p class="warn">{t('viewer.missing')}</p>{/if}
 
   {#snippet footer()}

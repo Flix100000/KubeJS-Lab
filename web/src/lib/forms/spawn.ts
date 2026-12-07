@@ -71,6 +71,8 @@ export function writeSpawn(call: SpawnCall): { code: string; missing: boolean } 
     if (call.maxLight !== '') lines.push(`if (${e}.block.light > ${call.maxLight}) return`);
     if (call.reasons.length) lines.push(`if (!${strings(call.reasons)}.includes(String(${e}.type))) return`);
     lines.push(...call.extra);
+    // Neither a mob nor a condition: that would stop every spawn of every mob.
+    missing = !call.target.trim() && lines.length === 0;
     lines.push(`${e}.cancel()`);
   } else {
     lines.push(`const mob = ${e}.entity`);

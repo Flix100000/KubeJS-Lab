@@ -14,7 +14,7 @@
   interface Props {
     paths: string[];
     read: (path: string) => Promise<string>;
-    onchange: (path: string, content: string) => Promise<boolean>;
+    onchange: (files: { path: string; content: string }[]) => Promise<boolean>;
     /** What the scripts create, with the English name a script gives (`displayName`). */
     created: (FoundObject & { displayName?: string })[];
     onerror: (error: unknown) => void;
@@ -118,6 +118,7 @@
     saving = true;
     try {
       const namespaces = new Set(changed.map((r) => r.id.split(':')[0]));
+      const files: { path: string; content: string }[] = [];
       for (const ns of namespaces) {
         for (const lang of ['en_us', 'de_de'] as const) {
           const mine = changed.filter((r) => r.id.startsWith(`${ns}:`) && (lang === 'en_us' ? r.en !== r.savedEn : r.de !== r.savedDe));
@@ -130,9 +131,11 @@
             if (text) json[r.key] = text;
             else delete json[r.key];
           }
-          if (!(await onchange(path, `${JSON.stringify(json, null, 2)}\n`))) return;
+          files.push({ path, content: `${JSON.stringify(json, null, 2)}\n` });
         }
       }
+      // Every language file in one preview.
+      if (!(await onchange(files))) return;
       for (const r of changed) {
         r.savedEn = r.en;
         r.savedDe = r.de;

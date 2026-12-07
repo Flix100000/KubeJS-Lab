@@ -23,7 +23,7 @@
   import { t } from '../i18n.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import ValueField from '../recipes/ValueField.svelte';
-  import { emptyValue, type Value } from '../recipes/model';
+  import { emptyValue, type Value, type Widget } from '../recipes/model';
   import { builderType, type BuilderCatalog } from './catalog';
   import { helpFor, labelFor } from '../help.svelte';
   import EffectNote from '../help/EffectNote.svelte';
@@ -35,6 +35,9 @@
   import { readAsset } from '../api';
   import TextureEditor, { type TextureRequest } from '../texture/TextureEditor.svelte';
   import { defaultTexture, texturePath } from '../texture/pixels';
+
+  /** An id with its picture and search button needs more room than a number beside it. */
+  const isId = (widget: Widget) => widget.kind === 'item' || widget.kind === 'ingredient';
 
   interface Props {
     request: BuilderFormRequest;
@@ -75,8 +78,13 @@
       fields = list;
     });
   });
+  // The id field gets the cursor once, when it first shows; not again when the form redraws it
+  // (a row added further down would lose the cursor to it).
+  let idFocused = false;
   $effect(() => {
-    idInput?.focus();
+    if (!idInput || idFocused) return;
+    idFocused = true;
+    idInput.focus();
   });
 
   const common = $derived.by(() => {
@@ -235,7 +243,7 @@
         {#each v.rows as row, r (r)}
           <span class="params">
             {#each f.params as param, i (i)}
-              <span class="param" title={param.name}>
+              <span class="param" class:id={isId(param.widget)} title={param.name}>
                 <ValueField widget={param.widget} bind:value={row[i]} {pick} enums={catalog.enums} />
                 {#if param.name}<span class="param-name">{labelFor([`label.param.${f.name}.${param.name}`, `label.param.${param.name}`]) ?? param.name}</span>{/if}
               </span>
@@ -249,7 +257,7 @@
       {@const v = values[f.name] as { kind: 'args'; values: Value[] }}
       <span class="params">
         {#each f.params as param, i (i)}
-          <span class="param" title={param.name}>
+          <span class="param" class:id={isId(param.widget)} title={param.name}>
             <ValueField widget={param.widget} bind:value={v.values[i]} {pick} enums={catalog.enums} />
             {#if f.params.length > 1 && param.name}<span class="param-name">{labelFor([`label.param.${f.name}.${param.name}`, `label.param.${param.name}`]) ?? param.name}</span>{/if}
           </span>
@@ -501,14 +509,19 @@
   }
   .params {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
     min-width: 0;
   }
   .param {
     display: flex;
     flex-direction: column;
-    flex: 1;
+    flex: 1 1 90px;
     min-width: 0;
+  }
+  /* An id with its picture and search button needs room to be read; the rest wraps below it. */
+  .param.id {
+    flex: 2.5 1 220px;
   }
   .more {
     align-self: flex-start;

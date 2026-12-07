@@ -22,8 +22,8 @@
     paths: string[];
     read: (path: string) => Promise<string>;
     onopen: (path: string, line: number) => void;
-    /** Writes a whole file (shown as a change first). */
-    onchange: (path: string, content: string) => Promise<boolean>;
+    /** Writes whole files, all shown in one preview first. */
+    onchange: (files: { path: string; content: string }[]) => Promise<boolean>;
     pick: (kind: PickKind, registry?: string) => Promise<Pick | null>;
     canWrite: boolean;
     onerror: (error: unknown) => void;
@@ -126,17 +126,16 @@
     busy = true;
     try {
       const ns = targetId.split(':')[0];
+      const files: { path: string; content: string }[] = [];
       for (const [lang, name] of [['en_us', nameEn], ['de_de', nameDe]] as const) {
         const path = langPath(ns, lang);
         const before = paths.includes(path) ? await read(path) : '';
         const after = withName(before, langKey, name);
-        if (after !== (before || '{}\n') && !(before === '' && !name.trim())) {
-          if (!(await onchange(path, after))) return;
-        }
+        if (after !== (before || '{}\n') && !(before === '' && !name.trim())) files.push({ path, content: after });
       }
-      if (looksLike.trim()) {
-        if (!(await onchange(modelPath(targetId), lookAlikeModel(looksLike.trim())))) return;
-      }
+      if (looksLike.trim()) files.push({ path: modelPath(targetId), content: lookAlikeModel(looksLike.trim()) });
+      // One preview for every file: the names in both languages and the look.
+      await onchange(files);
     } catch (error) {
       onerror(error);
     } finally {

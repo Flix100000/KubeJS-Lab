@@ -157,7 +157,7 @@
 
     <pre class="preview">{written.code}</pre>
     <EffectNote effect="reload" />
-    {#if written.missing}<p class="warn">{t('spawn.missing')}</p>{/if}
+    {#if written.missing}<p class="warn">{t(call.kind === 'block' ? 'spawn.missingStop' : 'spawn.missing')}</p>{/if}
 
   {#snippet footer()}
     <button type="button" class="secondary" onclick={cancel}>{t('dialog.cancel')}</button>

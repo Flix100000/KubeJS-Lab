@@ -105,11 +105,12 @@ export function canStartTask(id: string, canWrite: (path: string) => boolean): b
   return !!task && (task.writes === null || canWrite(task.writes));
 }
 
-/** Every task whose name or hint contains all the words, in menu order. */
+/** Every task whose name, hint or extra search words contain all the words, in menu order. */
 export function searchTasks(query: string): StartTask[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return START_GROUPS.flatMap((g) => g.tasks).filter((task) => {
-    const text = `${taskTitle(task.id)} ${taskHint(task.id)}`.toLowerCase();
+    const extra = `start.words.${task.id}`;
+    const text = `${taskTitle(task.id)} ${taskHint(task.id)} ${hasKey(extra) ? t(extra) : ''}`.toLowerCase();
     return words.every((w) => text.includes(w));
   });
 }
