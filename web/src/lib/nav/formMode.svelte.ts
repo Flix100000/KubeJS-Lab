@@ -43,25 +43,38 @@ export function endPageTask(): void {
 
 /**
  * Moves an element into another one (the page area), so a form rendered anywhere shows there. A form
- * may open a moment before its page area exists; then it waits for it.
+ * may open a moment before its page area exists; then it waits for it. When the page area is built
+ * anew (the route went elsewhere for a moment, e.g. "Leave this form?" → Cancel), the form moves
+ * into the new one instead of staying in the old, detached area.
  */
 export function portal(node: HTMLElement, target: string | null) {
   let frame = 0;
-  const move = (selector: string | null, tries = 120) => {
+  let selector = target;
+  const move = (tries = 120) => {
     cancelAnimationFrame(frame);
     if (!selector) return;
     const into = document.querySelector(selector);
     if (into) {
       if (node.parentElement !== into) into.appendChild(node);
     } else if (tries > 0) {
-      frame = requestAnimationFrame(() => move(selector, tries - 1));
+      frame = requestAnimationFrame(() => move(tries - 1));
     }
   };
-  move(target);
+  move();
+  const watch = new MutationObserver(() => {
+    if (!selector) return;
+    const into = document.querySelector(selector);
+    if (into && node.parentElement !== into) into.appendChild(node);
+  });
+  watch.observe(document.body, { childList: true, subtree: true });
   return {
-    update: (selector: string | null) => move(selector),
+    update: (next: string | null) => {
+      selector = next;
+      move();
+    },
     destroy: () => {
       cancelAnimationFrame(frame);
+      watch.disconnect();
       node.remove();
     },
   };
