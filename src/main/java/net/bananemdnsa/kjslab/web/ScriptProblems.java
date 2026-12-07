@@ -13,6 +13,8 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
 
 /**
  * The errors and warnings KubeJS collected while loading scripts: the same list its in-game error
@@ -67,10 +69,48 @@ public final class ScriptProblems {
             if (path == null && line.externalFile != null) {
                 path = inside(root, line.externalFile);
             }
-            into.add(new Problem(type.name.toLowerCase(Locale.ROOT), severity, path,
-                    where == null ? "" : where.toString(), where == null ? 0 : Math.max(where.line(), 0),
+            String source = where == null ? "" : where.toString();
+            int lineNumber = where == null ? 0 : Math.max(where.line(), 0);
+            if (path == null) {
+                // A syntax error: KubeJS names the line's text ("})#3") instead of the script, but the
+                // error itself says where it is: "… (server_scripts:broken.js#3)".
+                Located found = fromTrace(root, line.stackTrace);
+                if (found != null) {
+                    path = found.path();
+                    source = found.source();
+                    lineNumber = found.line();
+                }
+            }
+            into.add(new Problem(type.name.toLowerCase(Locale.ROOT), severity, path, source, lineNumber,
                     line.message, line.timestamp));
         }
+    }
+
+    record Located(String path, String source, int line) {}
+
+    private static final Pattern TRACE_PLACE = Pattern.compile("\\(([a-z]+_scripts):([^#()]+)#(\\d+)\\)");
+
+    static Located fromTrace(Path root, List<String> trace) {
+        if (trace == null) {
+            return null;
+        }
+        for (String text : trace) {
+            Matcher matcher = TRACE_PLACE.matcher(text == null ? "" : text);
+            if (!matcher.find()) {
+                continue;
+            }
+            String path;
+            try {
+                path = inside(root, root.resolve(matcher.group(1)).resolve(matcher.group(2)));
+            } catch (RuntimeException notAPath) {
+                path = null;
+            }
+            if (path != null) {
+                int line = Integer.parseInt(matcher.group(3));
+                return new Located(path, matcher.group(2) + "#" + line, line);
+            }
+        }
+        return null;
     }
 
     private static SourceLine firstKnown(Collection<SourceLine> sourceLines) {
