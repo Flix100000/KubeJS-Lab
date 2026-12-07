@@ -14,3 +14,19 @@ export function canReloadScriptsOnly(path: string, text: string): boolean {
   if (events.length === 0) return false;
   return events.every(([, group, event]) => LIVE_GROUPS.has(group) || (group === 'ServerEvents' && LIVE_SERVER_EVENTS.has(event)));
 }
+
+// Data the game only reads when the world starts (1.21.1's data-driven registries): /reload leaves
+// it as it was, only a restart of the game or server brings it in.
+const RESTART_DATA = new Set([
+  'worldgen', 'dimension', 'dimension_type', 'enchantment', 'enchantment_provider', 'damage_type', 'trim_material',
+  'trim_pattern', 'painting_variant', 'jukebox_song', 'banner_pattern', 'wolf_variant', 'chat_type',
+]);
+
+/** Whether a saved file only takes effect after a restart: startup scripts and registry data. */
+export function needsRestart(path: string): boolean {
+  const parts = path.toLowerCase().split('/');
+  if (parts[0] === 'startup_scripts') return true;
+  if (parts[0] !== 'data' || parts.length < 4) return false;
+  // data/<namespace>/<registry>/… and NeoForge's own data/<namespace>/neoforge/biome_modifier/…
+  return RESTART_DATA.has(parts[2]) || (parts[2] === 'neoforge' && parts[3] === 'biome_modifier');
+}

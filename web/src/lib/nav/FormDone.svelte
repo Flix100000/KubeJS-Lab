@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '../i18n.svelte';
   import { itemIcon } from '../icons';
+  import { needsRestart } from '../reloadScope';
 
   interface Props {
     paths: string[];
@@ -15,8 +16,10 @@
   }
 
   let { paths, icon, canReload, reloading, onreload, oneditor, onback, onagain }: Props = $props();
-  // Startup scripts only run when the game starts, so a reload would do nothing for them.
+  // Startup scripts and registry data (ores, biomes, enchantments …) are only read when the game
+  // starts, so a reload would do nothing for them. Pictures and sounds next to them do not count.
   const startupOnly = $derived(paths.length > 0 && paths.every((path) => path.startsWith('startup_scripts/')));
+  const restartOnly = $derived(paths.some(needsRestart) && paths.every((path) => needsRestart(path) || path.startsWith('assets/')));
 </script>
 
 <div class="done">
@@ -30,9 +33,9 @@
     <ul>
       {#each paths as path (path)}<li class="mono">{path}</li>{/each}
     </ul>
-    <p class="hint">{t(startupOnly ? 'form.done.hint.startup' : 'form.done.hint')}</p>
+    <p class="hint">{t(startupOnly ? 'form.done.hint.startup' : restartOnly ? 'form.done.hint.restart' : 'form.done.hint')}</p>
     <div class="buttons">
-      {#if canReload && !startupOnly}<button onclick={onreload} disabled={reloading}>⟳ {reloading ? t('action.reloading') : t('form.done.reload')}</button>{/if}
+      {#if canReload && !restartOnly}<button onclick={onreload} disabled={reloading}>⟳ {reloading ? t('action.reloading') : t('form.done.reload')}</button>{/if}
       <button class="secondary" onclick={onagain}>{t('form.done.again')}</button>
       <button class="secondary" onclick={oneditor}>{t('form.done.openEditor')}</button>
       <button class="quiet" onclick={onback}>{t('form.done.back')}</button>
