@@ -294,7 +294,9 @@
     request.resolve(false);
   }
 
+  // On the window: after the picker ("From the game …") closes, the focus is no longer inside.
   function keydown(e: KeyboardEvent) {
+    if (e.defaultPrevented) return; // a picker on top handled it
     if (e.key === 'Escape') return cancel();
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();
@@ -307,8 +309,9 @@
   }
 </script>
 
+<svelte:window onkeydown={keydown} />
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="backdrop" onmousedown={cancel} onkeydown={keydown}>
+<div class="backdrop" onmousedown={cancel}>
   <div class="texture-editor" role="dialog" aria-modal="true" aria-label={t('texture.title')} tabindex="-1" onmousedown={(e) => e.stopPropagation()}>
     <header>
       <h2>{t('texture.title')}</h2>
