@@ -1,5 +1,7 @@
 package net.bananemdnsa.kjslab;
 
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.EventPriority;
 import com.mojang.logging.LogUtils;
 import net.bananemdnsa.kjslab.client.ClientEditor;
 import net.bananemdnsa.kjslab.client.InspectKey;
@@ -42,6 +44,13 @@ public class KjsLab {
             EditorApi api = ServerTunnel.api();
             if (event.getPlayer() == null && api != null) {
                 api.dataReloaded();
+            }
+        });
+        // The commands sent while logging in were decided before a permission mod knew the player
+        // (see EditorPermissions#has): send them again now, so /kjslab shows for whoever may use it.
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (PlayerEvent.PlayerLoggedInEvent event) -> {
+            if (event.getEntity() instanceof ServerPlayer player) {
+                player.server.getCommands().sendCommands(player);
             }
         });
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) ->

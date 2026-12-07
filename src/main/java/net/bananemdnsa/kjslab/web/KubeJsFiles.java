@@ -660,7 +660,32 @@ public final class KubeJsFiles {
         if (!existing.toRealPath().startsWith(root.toRealPath())) {
             throw new HttpError(403, "Outside kubejs/: " + relative);
         }
+        // New names must work on every system a pack goes to. Old files keep working, so they can be
+        // opened, renamed or deleted.
+        if (!existing.equals(path)) {
+            for (Path part : root.relativize(path)) {
+                if (!portable(part.toString())) {
+                    throw new HttpError(400, "Invalid name: " + relative);
+                }
+            }
+        }
         return path;
+    }
+
+    /** Windows devices like CON or com1.js, characters Windows forbids, a trailing dot or space. */
+    private static final Pattern WINDOWS_DEVICE = Pattern.compile("(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(\\..*)?");
+
+    static boolean portable(String name) {
+        if (name.isEmpty() || name.endsWith(".") || name.endsWith(" ") || WINDOWS_DEVICE.matcher(name).matches()) {
+            return false;
+        }
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (c < 32 || "<>:\"|?*\\".indexOf(c) >= 0) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private String relative(Path path) {

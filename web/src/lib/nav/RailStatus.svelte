@@ -37,7 +37,7 @@
     <span class="text">{t('problems.title')}</span>
     <span class="count">{total}</span>
   </button>
-  <button type="button" class="reload secondary" class:running={progress === 'running' || reloading} onclick={onreload} disabled={reloading || !canReload || offline} title={t('rail.reload.title')}>
+  <button type="button" class="reload secondary" class:running={progress === 'running' || reloading} onclick={onreload} disabled={reloading || !canReload || offline} title={canReload ? t('rail.reload.title') : t('rail.reload.denied')}>
     <span class="turn" aria-hidden="true">⟳</span>
     <span class="text">{reloading ? t('action.reloading') : t('hub.reload')}</span>
     <span class="xp" aria-hidden="true"></span>

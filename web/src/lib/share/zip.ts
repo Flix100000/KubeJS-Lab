@@ -86,13 +86,39 @@ export function makeZip(files: ZipFile[], now = new Date()): Uint8Array {
   return out;
 }
 
-async function inflate(data: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+/** A zip that unpacks to more than we are willing to hold (a "zip bomb" or simply too much). */
+export class ZipTooLargeError extends Error {
+  constructor() {
+    super('The zip unpacks to too much data');
+  }
+}
+
+/** Unpacks at most `budget` bytes; a few KiB of deflate can claim gigabytes, so it stops early. */
+async function inflate(data: Uint8Array, budget: number): Promise<Uint8Array> {
+  const reader = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > budget) {
+      await reader.cancel();
+      throw new ZipTooLargeError();
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
 }
 
 /** Every file of a zip (folders left out); throws on something that is not a zip we can read. */
-export async function readZip(bytes: Uint8Array, maxFiles = 2000): Promise<ZipFile[]> {
+export async function readZip(bytes: Uint8Array, maxFiles = 2000, maxBytes = 64 * 1024 * 1024): Promise<ZipFile[]> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   // The end record sits in the last 64 KiB; search backwards for its signature.
   let end = -1;
@@ -108,6 +134,8 @@ export async function readZip(bytes: Uint8Array, maxFiles = 2000): Promise<ZipFi
   let at = view.getUint32(end + 16, true);
   const decoder = new TextDecoder();
   const out: ZipFile[] = [];
+  // All files together, unpacked: what the page has to hold.
+  let total = 0;
   for (let n = 0; n < count; n++) {
     if (view.getUint32(at, true) !== 0x02014b50) throw new Error('Broken zip');
     const method = view.getUint16(at + 10, true);
@@ -122,9 +150,13 @@ export async function readZip(bytes: Uint8Array, maxFiles = 2000): Promise<ZipFi
     if (view.getUint32(local, true) !== 0x04034b50) throw new Error('Broken zip');
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
     const raw = bytes.subarray(start, start + compressed);
-    if (method === 0) out.push({ path, data: raw.slice() });
-    else if (method === 8) out.push({ path, data: await inflate(raw) });
+    let data: Uint8Array;
+    if (method === 0) data = raw.slice();
+    else if (method === 8) data = await inflate(raw, maxBytes - total);
     else throw new Error(`Unsupported zip method ${method}`);
+    total += data.length;
+    if (total > maxBytes) throw new ZipTooLargeError();
+    out.push({ path, data });
   }
   return out;
 }

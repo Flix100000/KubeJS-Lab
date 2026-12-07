@@ -13,8 +13,10 @@
     read: (path: string) => Promise<string>;
     onopen: (card: PackCard) => void;
     onstart: () => void;
+    /** Why the files could not be listed (no permission, error); then there is nothing to scan. */
+    unreadable?: string | null;
   }
-  let { paths, read, onopen, onstart }: Props = $props();
+  let { paths, read, onopen, onstart, unreadable = null }: Props = $props();
 
   let cards = $state<PackCard[]>([]);
   let scanning = $state(true);
@@ -70,7 +72,11 @@
     </div>
   </header>
 
-  {#if scanning}
+  {#if unreadable}
+    <div class="empty">
+      <p>{unreadable}</p>
+    </div>
+  {:else if scanning}
     <Loading text={t('pack.scanning')} />
   {:else if cards.length === 0}
     <div class="empty">

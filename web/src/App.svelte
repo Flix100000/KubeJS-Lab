@@ -2428,8 +2428,11 @@
       // The server names the missing permission node; an admin needs that name to grant it.
       const node = error.message.match(/^Missing permission (\S+)$/)?.[1];
       text = node ? t('error.missingPermission', { node }) : t('error.forbidden', { message: error.message });
-    }
-    else if (isOffline(error)) {
+    } else if (error instanceof ApiError && error.status === 413) {
+      text = t('error.tooLarge');
+    } else if (error instanceof ApiError && error.status === 400 && error.message.startsWith('Invalid name: ')) {
+      text = t('error.invalidName', { name: error.message.slice('Invalid name: '.length) });
+    } else if (isOffline(error)) {
       // No answer at all, or the game is shutting down: the banner says so and keeps trying.
       text = t('error.offline');
       connection = 'offline';
@@ -3015,6 +3018,7 @@
         read={async (path) => openFiles.get(path)?.model.getValue() ?? (await readFile(path)).content}
         onopen={(card) => void openPackCard(card)}
         onstart={openStart}
+        unreadable={filesFailed === null ? null : t(filesFailed === 'denied' ? 'files.denied' : 'files.failed')}
       />
     </section>
   {/if}

@@ -15,10 +15,21 @@ export const SHARE_FOLDERS = ['server_scripts', 'client_scripts', 'startup_scrip
 const TEXT = /\.(js|json|txt|md|mcmeta)$/i;
 const BINARY = /\.(png|ogg)$/i;
 
+/** A name every system can store: no Windows device (CON, com1.js …), no character Windows forbids, no trailing dot or space. */
+export function portableName(name: string): boolean {
+  return (
+    name !== '' &&
+    !/[.\s]$/.test(name) &&
+    !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(name) &&
+    // eslint-disable-next-line no-control-regex
+    !/[<>:"|?*\\\u0000-\u001f]/.test(name)
+  );
+}
+
 /** Whether the path is one a share may carry: a clean path under a shared folder, of a known type. */
 export function sharePathProblem(path: string): 'path' | 'type' | null {
   const parts = path.split('/');
-  if (path.startsWith('/') || path.includes('\\') || path.includes('\0') || parts.some((p) => p === '' || p === '.' || p === '..')) return 'path';
+  if (path.startsWith('/') || parts.some((p) => p === '.' || p === '..' || !portableName(p))) return 'path';
   if (!(SHARE_FOLDERS as readonly string[]).includes(parts[0]) || parts.length < 2) return 'path';
   if (TEXT.test(path)) return null;
   // Pictures and sounds only where the editor keeps them.

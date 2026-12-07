@@ -23,6 +23,15 @@ describe('sharePathProblem', () => {
     }
   });
 
+  it('refuses names that break on Windows', () => {
+    for (const path of ['server_scripts/CON.js', 'server_scripts/nul', 'server_scripts/com1.json', 'server_scripts/a:b.js', 'server_scripts/a?.js', 'server_scripts/x.js.', 'server_scripts/x.js ', 'server_scripts/a\0b.js', 'data/lpt1/x.json']) {
+      expect(sharePathProblem(path), path).toBe('path');
+    }
+    for (const path of ['server_scripts/console.js', 'server_scripts/com10.js', 'server_scripts/connect.js']) {
+      expect(sharePathProblem(path), path).toBeNull();
+    }
+  });
+
   it('refuses types it does not share, and pictures outside assets', () => {
     expect(sharePathProblem('server_scripts/tool.exe')).toBe('type');
     expect(sharePathProblem('data/x/picture.png')).toBe('type');

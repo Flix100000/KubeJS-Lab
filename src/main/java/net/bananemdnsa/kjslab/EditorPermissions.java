@@ -97,12 +97,24 @@ public final class EditorPermissions {
     public static Access of(ServerPlayer player) {
         Set<Area> write = EnumSet.noneOf(Area.class);
         FILES_WRITE.forEach((area, node) -> {
-            if (PermissionAPI.getPermission(player, node)) {
+            if (has(player, node)) {
                 write.add(area);
             }
         });
-        return new Access(PermissionAPI.getPermission(player, WIKI_VIEW), PermissionAPI.getPermission(player, FILES_READ),
-                write, PermissionAPI.getPermission(player, RELOAD), PermissionAPI.getPermission(player, FILES_READ_GAME));
+        return new Access(has(player, WIKI_VIEW), has(player, FILES_READ), write, has(player, RELOAD), has(player, FILES_READ_GAME));
+    }
+
+    /**
+     * While a player logs in, the game sends them its commands before a permission mod may have
+     * loaded their data (LuckPerms then throws, and the login failed). Until then the op level
+     * decides; {@link KjsLab} sends the commands again once the login is through.
+     */
+    private static boolean has(ServerPlayer player, PermissionNode<Boolean> node) {
+        try {
+            return PermissionAPI.getPermission(player, node);
+        } catch (RuntimeException e) {
+            return player.hasPermissions(DEFAULT_OP_LEVEL);
+        }
     }
 
     public static String writeNodeName(Area area) {

@@ -6,7 +6,7 @@
   import { readAsset, writeAsset } from '../api';
   import { t } from '../i18n.svelte';
   import { classify, isBinaryPath, SHARE_FOLDERS, sharePathProblem, type ShareEntry } from './share';
-  import { makeZip, readZip, type ZipFile } from './zip';
+  import { makeZip, readZip, ZipTooLargeError, type ZipFile } from './zip';
 
   interface Props {
     /** Every file under kubejs/. */
@@ -89,7 +89,11 @@
     busy = true;
     message = '';
     try {
-      if (file.size > 20 * 1024 * 1024) throw new Error(t('share.tooLarge'));
+      if (file.size > 20 * 1024 * 1024) {
+        message = t('share.tooLarge');
+        received = [];
+        return;
+      }
       const files = await readZip(new Uint8Array(await file.arrayBuffer()));
       // The bytes of the files that are already there, to tell the same from the different.
       const there = new Map<string, Uint8Array>();
@@ -104,7 +108,10 @@
       take = new Set(received.filter((r) => (r.entry.status === 'new' || r.entry.status === 'changed') && canWrite(r.file.path)).map((r) => r.file.path));
       zipName = file.name;
     } catch (error) {
-      message = t('share.notZip', { error: String(error instanceof Error ? error.message : error) });
+      message =
+        error instanceof ZipTooLargeError
+          ? t('share.unpackedTooLarge')
+          : t('share.notZip', { error: String(error instanceof Error ? error.message : error) });
       received = [];
     } finally {
       busy = false;
@@ -138,11 +145,13 @@
     }
   }
 
+  // A file the player may not write is left out, like a skipped one, so the numbers match the rows.
+  const writable = (r: (typeof received)[number]) => r.entry.status === 'same' || canWrite(r.file.path);
   const counts = $derived({
-    new: received.filter((r) => r.entry.status === 'new').length,
-    changed: received.filter((r) => r.entry.status === 'changed').length,
+    new: received.filter((r) => r.entry.status === 'new' && writable(r)).length,
+    changed: received.filter((r) => r.entry.status === 'changed' && writable(r)).length,
     same: received.filter((r) => r.entry.status === 'same').length,
-    skipped: received.filter((r) => r.entry.status === 'skipped').length,
+    skipped: received.filter((r) => r.entry.status === 'skipped' || !writable(r)).length,
   });
 </script>
 

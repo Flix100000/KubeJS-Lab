@@ -107,6 +107,24 @@ class KubeJsFilesTest {
     }
 
     @Test
+    void refusesNewNamesThatBreakOnWindows() throws IOException {
+        // Windows devices (with or without an extension), characters it forbids, a trailing dot or space.
+        for (String name : List.of("server_scripts/CON.js", "server_scripts/nul.json", "server_scripts/com1.js",
+                "server_scripts/LPT9.txt", "server_scripts/aux", "server_scripts/a:b.js", "server_scripts/a?.js",
+                "server_scripts/a*.js", "server_scripts/a|b.js", "server_scripts/a\"b.js", "server_scripts/a<b>.js",
+                "server_scripts/x.js.", "server_scripts/x.js ", "prn/x.js")) {
+            assertEquals(400, status(() -> files.write(name, new byte[0])), name);
+        }
+        assertEquals(400, status(() -> files.createFolder("server_scripts/con")));
+        files.write("server_scripts/a.js", new byte[0]);
+        assertEquals(400, status(() -> files.move("server_scripts/a.js", "server_scripts/NUL.js")));
+        // Names that only look similar are fine.
+        files.write("server_scripts/console.js", new byte[0]);
+        files.write("server_scripts/com10.js", new byte[0]);
+        files.write("server_scripts/connect.js", new byte[0]);
+    }
+
+    @Test
     void refusesFileTypesTheEditorCannotOpen() {
         assertEquals(415, status(() -> files.createFile("textures/stone.png")));
         assertEquals(415, status(() -> files.createFile("noextension")));
