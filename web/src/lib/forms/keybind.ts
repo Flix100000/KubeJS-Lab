@@ -30,6 +30,34 @@ export const KEYS: string[] = [
   'MOUSE_BUTTON_5',
 ];
 
+/** What Minecraft (and KubeJS, KubeJS Lab) already does with a key on its own, by default. */
+const TAKEN: Record<string, string> = {
+  KEY_W: 'move',
+  KEY_A: 'move',
+  KEY_S: 'move',
+  KEY_D: 'move',
+  KEY_E: 'inventory',
+  KEY_Q: 'drop',
+  KEY_F: 'swap',
+  KEY_T: 'chat',
+  KEY_TAB: 'players',
+  KEY_L: 'advancements',
+  KEY_P: 'social',
+  KEY_C: 'toolbar',
+  KEY_X: 'toolbar',
+  ...Object.fromEntries('123456789'.split('').map((c) => [`KEY_${c}`, 'hotbar'])),
+  KEY_F1: 'hud',
+  KEY_F2: 'screenshot',
+  KEY_F3: 'debug',
+  KEY_F5: 'perspective',
+  KEY_F11: 'fullscreen',
+  KEY_I: 'kjslab',
+  KEY_K: 'kubedex',
+};
+
+/** The default use of a key without a modifier, or null when the game leaves it free. */
+export const takenBy = (k: Pick<KeyBind, 'key' | 'modifier'>): string | null => (k.modifier ? null : (TAKEN[k.key] ?? null));
+
 export const MODIFIERS = ['', 'shift', 'control', 'alt'] as const;
 export const CONTEXTS = ['', 'inGame', 'gui'] as const;
 

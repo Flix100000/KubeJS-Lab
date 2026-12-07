@@ -15,15 +15,20 @@
     /** For a file deleted on disk: close it without saving. */
     onclosefile: () => void;
     onsave: () => void;
+    /** Others who have this file open in their editor: most likely who changed it. */
+    others?: string[];
   }
 
-  let { path, model, diskText, onkeep, onload, onclosefile, onsave }: Props = $props();
+  let { path, model, diskText, onkeep, onload, onclosefile, onsave, others = [] }: Props = $props();
+  const by = $derived(others.length ? 'By' : '');
 </script>
 
 <section class="diff-panel">
   <div class="diff-bar conflict">
     <span class="diff-title">
-      {diskText === null ? t('conflict.deleted', { path }) : t('conflict.changed', { path })}
+      {diskText === null
+        ? t(`conflict.deleted${by}` as 'conflict.deleted', { path, names: others.join(', ') })
+        : t(`conflict.changed${by}` as 'conflict.changed', { path, names: others.join(', ') })}
     </span>
     <span class="diff-hint">{t('conflict.hint')}</span>
     <button onclick={onkeep}>{t('conflict.keep')}</button>

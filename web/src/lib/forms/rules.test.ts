@@ -9,8 +9,20 @@ describe('rules on engine events', () => {
     const { code, missing } = writeRule(rule);
     expect(code.split('\n')[0]).toBe("NativeEvents.onEvent(Java.loadClass('net.neoforged.neoforge.event.entity.player.AttackEntityEvent'), event => {");
     expect(code).toContain('  const player = event.entity');
-    expect(code).toContain('  if (!player.isPlayer()) return');
+    expect(code).toContain('  if (!player.isPlayer() || !player.server) return');
     expect(missing).toBe(false);
+  });
+
+  it('still reads rules written before the client-side check', () => {
+    const old = [
+      "NativeEvents.onEvent(Java.loadClass('net.neoforged.neoforge.event.entity.player.AttackEntityEvent'), event => {",
+      '  const player = event.entity',
+      '  if (!player) return',
+      '  if (!player.isPlayer()) return',
+      "  player.tell('Hi')",
+      '})',
+    ].join('\n');
+    expect(ruleAt(old, 3)?.call.trigger).toBe('nativeEntity');
   });
 
   it('writes an engine event in the world without a player', () => {

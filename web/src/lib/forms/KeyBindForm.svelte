@@ -19,7 +19,7 @@
   import HelpButton from '../help/HelpButton.svelte';
   import HelpText from '../help/HelpText.svelte';
   import HelpToggle from '../help/HelpToggle.svelte';
-  import { CLIENT_KEYS, CONTEXTS, keyLabel, KEYS, MODIFIERS, newKeyBind, registerCode, STARTUP_KEYS, validKeyId } from './keybind';
+  import { CLIENT_KEYS, CONTEXTS, keyLabel, KEYS, MODIFIERS, newKeyBind, registerCode, STARTUP_KEYS, takenBy, validKeyId } from './keybind';
 
   interface Props {
     request: KeyBindFormRequest;
@@ -33,6 +33,7 @@
   const editing = start.key !== null;
   let k = $state<KeyBind>(start.key ? { ...start.key } : newKeyBind());
   const valid = $derived(validKeyId(k.id));
+  const taken = $derived(takenBy(k));
   const h = (key: string) => helpFor([`help.key.${key}`]);
 
   let saving = $state(false);
@@ -77,6 +78,8 @@
         </select>
       </span>
       <HelpText entry={h('key')} />
+      {#if taken}<p class="warn">{t('key.taken', { use: t(`key.taken.${taken}` as 'key.taken.move') })}</p>{/if}
+      <p class="hint">{t('key.mods')}</p>
     </div>
     <div class="field">
       <span class="label">{t('key.context')} <HelpButton entry={h('context')} /></span>

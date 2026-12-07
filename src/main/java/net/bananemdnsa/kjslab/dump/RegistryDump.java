@@ -218,12 +218,81 @@ public final class RegistryDump {
                 } catch (RuntimeException e) {
                     // Special recipes (map cloning, dyeing ...) have no fixed result or ingredients.
                 }
+                if (inputs.isEmpty()) {
+                    // Machine recipes of many mods (Mekanism ...) leave getIngredients() empty: read their JSON.
+                    jsonInputs(server, recipe, inputs, uses);
+                }
                 list.add(new RecipeId(holder.id().toString(), type == null ? null : type.toString(), output, count, inputs,
                         serializer == null ? null : serializer.toString(), List.copyOf(uses), width));
             }
             list.sort(Comparator.comparing(RecipeId::id));
             return new RecipeIds(list);
         }).get(30, TimeUnit.SECONDS);
+    }
+
+    /**
+     * The items a recipe takes, read from its JSON form: every {@code item}, {@code id} or
+     * {@code tag} that names an item (or item tag) outside the result. Chemicals, fluids and
+     * the like are no items and stay out.
+     */
+    private static void jsonInputs(MinecraftServer server, Recipe<?> recipe, List<String> inputs, java.util.Set<String> uses) {
+        JsonElement json;
+        try {
+            json = Recipe.CODEC.encodeStart(server.registryAccess().createSerializationContext(JsonOps.INSTANCE), recipe).result().orElse(null);
+        } catch (RuntimeException e) {
+            return;
+        }
+        if (json != null) {
+            collectInputs(json, inputs, uses);
+        }
+    }
+
+    static void collectInputs(JsonElement json, List<String> inputs, java.util.Set<String> uses) {
+        if (json.isJsonArray()) {
+            json.getAsJsonArray().forEach(element -> collectInputs(element, inputs, uses));
+            return;
+        }
+        if (!json.isJsonObject()) {
+            return;
+        }
+        com.google.gson.JsonObject object = json.getAsJsonObject();
+        String item = itemId(object.get("item"));
+        if (item == null) {
+            item = itemId(object.get("id"));
+        }
+        if (item != null) {
+            inputs.add(item);
+            uses.add(item);
+            return;
+        }
+        if (object.get("tag") instanceof com.google.gson.JsonPrimitive tag && tag.isString()) {
+            ResourceLocation id = ResourceLocation.tryParse(tag.getAsString());
+            if (id != null) {
+                List<String> members = new ArrayList<>();
+                BuiltInRegistries.ITEM.getTag(TagKey.create(Registries.ITEM, id))
+                        .ifPresent(set -> set.forEach(holder -> holder.unwrapKey().ifPresent(key -> members.add(key.location().toString()))));
+                if (!members.isEmpty()) {
+                    inputs.add(members.get(0));
+                    uses.addAll(members);
+                }
+            }
+            return;
+        }
+        for (var entry : object.entrySet()) {
+            String key = entry.getKey().toLowerCase(java.util.Locale.ROOT);
+            if (!key.startsWith("result") && !key.startsWith("output") && !key.equals("type")) {
+                collectInputs(entry.getValue(), inputs, uses);
+            }
+        }
+    }
+
+    /** The id if the value is a string naming an item that exists, else null. */
+    private static String itemId(JsonElement value) {
+        if (!(value instanceof com.google.gson.JsonPrimitive primitive) || !primitive.isString()) {
+            return null;
+        }
+        ResourceLocation id = ResourceLocation.tryParse(primitive.getAsString());
+        return id != null && !id.getPath().equals("air") && BuiltInRegistries.ITEM.containsKey(id) ? id.toString() : null;
     }
 
     private static List<StateProperty> states(Object value) {

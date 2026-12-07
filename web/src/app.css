@@ -526,6 +526,8 @@ img.px,
 
 .diff-bar {
   display: flex;
+  /* In a narrow editor the buttons go to a second line instead of out of sight. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 7px 14px;
@@ -535,11 +537,11 @@ img.px,
 
 .diff-title {
   font-weight: 600;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .diff-hint {
-  flex: 1;
+  flex: 1 1 200px;
   color: var(--text-muted);
   font-size: 13px;
   overflow: hidden;

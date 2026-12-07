@@ -21,9 +21,10 @@
   "kjslab.command.clientMissing": "Install the KubeJS Lab mod in your game as well: the editor runs there and talks to the server through your connection.",
   "kjslab.web.off": "The direct web port is off. Turn it on in config/kjslab-common.toml (dedicated servers only) and restart the server.",
   "kjslab.web.link": "KubeJS Lab on this server: %s (only for you, valid until the server stops or you ask again)",
+  "kjslab.key.noAccess": "You can't open KubeJS Lab on this server.",
   "kjslab.here.nothing": "Hold an item or look at a block or mob first.",
   "kjslab.here.opened": "KubeJS Lab is open in your browser: %s",
-  "key.kjslab.inspect": "Open in KubeJS Lab (what you hold, with Shift what you look at; over an item in a menu or JEI that item)",
+  "key.kjslab.inspect": "Open in KubeJS Lab",
   "key.categories.kjslab": "KubeJS Lab",
   "kjslab.permission.files.read.game": "Read game configs and logs",
   "kjslab.permission.files.read.game.description": "Read, but not change, the config files of all mods and the game logs."

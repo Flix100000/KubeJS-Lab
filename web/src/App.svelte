@@ -169,6 +169,8 @@
   const SYNTAX_CHECK_MS = 500;
 
   let entries = $state<FileEntry[]>([]);
+  /** Why the file list could not be read: no right to it, or any other failure. */
+  let filesFailed = $state<'denied' | 'failed' | null>(null);
   /** The files (no folders); one array per file list, so the main menu only rescans when it changes. */
   const filePaths = $derived(entries.filter((e) => !e.dir).map((e) => e.path));
   let current = $state<string | null>(null);
@@ -2422,7 +2424,11 @@
     if (error instanceof ApiError && error.status === 401) {
       text = t('error.unauthorized');
       connection = 'unauthorized';
-    } else if (error instanceof ApiError && error.status === 403) text = t('error.forbidden', { message: error.message });
+    } else if (error instanceof ApiError && error.status === 403) {
+      // The server names the missing permission node; an admin needs that name to grant it.
+      const node = error.message.match(/^Missing permission (\S+)$/)?.[1];
+      text = node ? t('error.missingPermission', { node }) : t('error.forbidden', { message: error.message });
+    }
     else if (isOffline(error)) {
       // No answer at all, or the game is shutting down: the banner says so and keeps trying.
       text = t('error.offline');
@@ -2476,7 +2482,10 @@
   async function refreshFiles() {
     try {
       entries = await listFiles();
+      filesFailed = null;
     } catch (error) {
+      entries = [];
+      filesFailed = error instanceof ApiError && error.status === 403 ? 'denied' : 'failed';
       showError(error);
     }
   }
@@ -2791,6 +2800,17 @@
     await reloadScripts(!full && quickReload(current) ? 'server-scripts' : undefined);
   }
 
+  /** After a form saved: like Save & reload in the code editor, only the scripts when that is enough. */
+  async function reloadAfterForm(paths: string[]) {
+    let quick = paths.length > 0;
+    for (const path of paths) {
+      if (!quick) break;
+      const text = openFiles.get(path)?.model.getValue() ?? (await readFile(path).catch(() => null))?.content;
+      quick = text != null && canReloadScriptsOnly(path, text);
+    }
+    await reloadScripts(quick ? 'server-scripts' : undefined);
+  }
+
   /** Only the scripts need to run again (the file does nothing but listen to live events). */
   function quickReload(path: string | null): boolean {
     const text = path ? openFiles.get(path)?.model.getValue() : undefined;
@@ -2847,9 +2867,13 @@
           if (who.read) {
             refreshFiles();
             loadProblems();
-          }
+          } else filesFailed = 'denied';
         })
-        .catch(showError);
+        .catch((error) => {
+          // Without any right on this server the file list is not empty, it is closed.
+          if (error instanceof ApiError && error.status === 403) filesFailed = 'denied';
+          showError(error);
+        });
     } else {
       status = { error: true, text: t('error.noToken') };
       connection = 'noToken';
@@ -2961,7 +2985,7 @@
           icon={pageTaskIcon}
           canReload={me?.reload === true}
           {reloading}
-          onreload={() => reloadScripts()}
+          onreload={() => void reloadAfterForm(formMode.done?.paths ?? [])}
           oneditor={() => {
             const path = formMode.done?.paths[0];
             endPageTask();
@@ -3096,7 +3120,9 @@
       <button class="icon" onclick={refreshFiles} title={t('action.refresh')} aria-label={t('action.refresh')}>⟳</button>
       <button class="icon" onclick={() => (trashOpen = true)} title={t('action.trash')} aria-label={t('action.trash')}>🗑</button>
     </div>
-    {#if entries.length === 0 && hasToken()}
+    {#if filesFailed}
+      <p class="empty">{t(filesFailed === 'denied' ? 'files.denied' : 'files.failed')}</p>
+    {:else if entries.length === 0 && hasToken()}
       <p class="empty">{t('files.empty')}</p>
     {:else}
       <FileTree nodes={tree} selected={current} {dirty} onopen={openFile} oncontext={openMenu} />
@@ -3181,6 +3207,7 @@
           onkeep={() => keepMine(path)}
           onload={() => loadDisk(path)}
           onclosefile={() => closeFile(path)}
+          others={others[path] ?? []}
           onsave={() => keepMine(path)}
         />
       {/key}

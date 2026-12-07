@@ -9,6 +9,7 @@ import net.bananemdnsa.kjslab.client.jei.JeiHover;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.Slot;
 import net.neoforged.fml.ModList;
@@ -42,17 +43,29 @@ public final class InspectKey {
             Minecraft minecraft = Minecraft.getInstance();
             if (hovered != null && minecraft.player != null && minecraft.player.connection != null) {
                 event.setCanceled(true);
-                minecraft.player.connection.sendCommand("kjslab inspect " + hovered);
+                send(minecraft, "kjslab inspect " + hovered);
             }
         });
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> {
             while (MAPPING.consumeClick()) {
                 Minecraft minecraft = Minecraft.getInstance();
                 if (minecraft.player != null && minecraft.player.connection != null) {
-                    minecraft.player.connection.sendCommand(Screen.hasShiftDown() ? "kjslab here look" : "kjslab here");
+                    send(minecraft, Screen.hasShiftDown() ? "kjslab here look" : "kjslab here");
                 }
             }
         });
+    }
+
+    /**
+     * The server only tells a player about the commands they may use: without {@code /kjslab}
+     * (no rights, or the mod is missing there) a short note beats the raw "unknown command".
+     */
+    private static void send(Minecraft minecraft, String command) {
+        if (minecraft.player.connection.getCommands().getRoot().getChild("kjslab") == null) {
+            minecraft.player.displayClientMessage(Component.translatable("kjslab.key.noAccess"), true);
+            return;
+        }
+        minecraft.player.connection.sendCommand(command);
     }
 
     private static boolean typing(Screen screen) {

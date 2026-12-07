@@ -143,9 +143,14 @@ export const TRIGGERS: Record<string, Trigger> = {
     player: 'event.entity',
     cancellable: false,
     native: true,
+    // In singleplayer the client's copy of the player fires the event too (no server there): the
+    // rule would run twice.
     prelude: {
-      write: () => ['if (!player.isPlayer()) return'],
-      read: (lines) => (lines[0] === 'if (!player.isPlayer()) return' ? { target: '', used: 1 } : null),
+      write: () => ['if (!player.isPlayer() || !player.server) return'],
+      read: (lines) =>
+        lines[0] === 'if (!player.isPlayer() || !player.server) return' || lines[0] === 'if (!player.isPlayer()) return'
+          ? { target: '', used: 1 }
+          : null,
     },
   },
   nativeLevel: {
