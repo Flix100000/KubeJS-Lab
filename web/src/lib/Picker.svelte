@@ -33,7 +33,7 @@
   import Loading from './ui/Loading.svelte';
   import { itemIcon } from './api';
   import { t } from './i18n.svelte';
-  import { matches as matchesQuery, parseQuery, type Searchable } from './pickerSearch';
+  import { matches as matchesQuery, parseQuery, relevance, type Searchable } from './pickerSearch';
   import { loadDataIds, loadRecipeIds, loadRegistries, loadRegistry, type RegistryInfo, type StateProperty } from './wiki/data';
 
   interface Props {
@@ -203,7 +203,13 @@
     const parsed = parseQuery(query);
     if (modFilter) parsed.mods.push(modFilter);
     if (parsed.mods.length === 0 && parsed.tags.length === 0 && parsed.words.length === 0) return rows;
-    return rows.filter((r) => matchesQuery(r, parsed, tagIndex));
+    const found = rows.filter((r) => matchesQuery(r, parsed, tagIndex));
+    if (parsed.words.length === 0) return found;
+    // Best fits first; a stable sort keeps the list's order among equals.
+    return found
+      .map((row, index) => ({ row, index, rank: relevance(row.id, row.name, parsed.words) }))
+      .sort((a, b) => a.rank - b.rank || a.index - b.index)
+      .map((entry) => entry.row);
   });
   /** How many rows are listed; grows with "show more", back to LIMIT on a new search. */
   let limit = $state(LIMIT);

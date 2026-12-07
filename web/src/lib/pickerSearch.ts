@@ -47,3 +47,20 @@ export function matches(row: Searchable, query: Query, tags: Map<string, Set<str
   }
   return query.words.every((word) => row.text.includes(word));
 }
+
+/**
+ * How well an id (and name) fits the plain words, lower is better: the id's own name equal to the
+ * search first (`diamond` → minecraft:diamond), then names that start with it, then the rest.
+ * Ties keep the list's own order.
+ */
+export function relevance(id: string, name: string | undefined, words: string[]): number {
+  if (words.length === 0) return 0;
+  const path = id.toLowerCase().slice(id.indexOf(':') + 1);
+  const label = (name ?? '').toLowerCase();
+  const whole = words.join(' ');
+  const joined = words.join('_');
+  if (path === joined || label === whole) return 0;
+  if (path.startsWith(joined) || label.startsWith(whole)) return 1;
+  if (path.split(/[_/]/).some((part) => part === words[0])) return 2;
+  return 3;
+}
