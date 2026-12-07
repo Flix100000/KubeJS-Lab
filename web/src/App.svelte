@@ -677,8 +677,11 @@
   const inTags = $derived(route.mode === 'tags' && wikiAllowed);
   const inObjects = $derived(route.mode === 'objects' && wikiAllowed);
   const inInspect = $derived(route.mode === 'inspect' && wikiAllowed);
-  /** A wiki, recipe or tag page for a player who may see none of them: a page that says so. */
-  const inDenied = $derived(me !== null && !wikiAllowed && ['wiki', 'recipes', 'tags', 'objects', 'inspect'].includes(route.mode));
+  /**
+   * A wiki, recipe or tag page for a player who may see none of them: a page that says so. Without
+   * any right at all the server refuses even /api/me, so `me` stays empty and the refusal tells.
+   */
+  const inDenied = $derived((me !== null ? !wikiAllowed : filesFailed === 'denied') && ['wiki', 'recipes', 'tags', 'objects', 'inspect'].includes(route.mode));
   const inStart = $derived(route.mode === 'start');
   const inBuild = $derived(route.mode === 'build');
   const inPack = $derived(route.mode === 'pack');
@@ -716,6 +719,7 @@
     if (inObjects) return [{ label: pageTitle('objects') }];
     if (inInspect) return [{ label: t('inspect.title') }];
     if (inWiki) return [{ label: pageTitle('wiki'), href: '#/wiki' }];
+    if (inDenied) return [{ label: route.mode === 'inspect' ? t('inspect.title') : pageTitle(route.mode as 'recipes' | 'tags' | 'objects' | 'wiki') }];
     // The open file's name, folder and state are in the tool row above it.
     return [{ label: pageTitle('editor') }];
   });
