@@ -115,7 +115,8 @@
     display: grid;
     place-items: start center;
     padding-top: 15vh;
-    z-index: 20;
+    /* A question always sits on top, also over the texture editor and the change preview. */
+    z-index: 50;
   }
   .dialog {
     width: min(420px, calc(100vw - 32px));

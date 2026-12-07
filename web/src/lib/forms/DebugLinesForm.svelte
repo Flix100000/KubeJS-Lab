@@ -72,6 +72,7 @@
     </div>
     <pre class="preview">{code}</pre>
     <EffectNote effect="assets" />
+    {#if missing}<p class="warn">{t('debug.missing')}</p>{/if}
 
   {#snippet footer()}
     <button type="button" class="secondary" onclick={cancel}>{t('dialog.cancel')}</button>

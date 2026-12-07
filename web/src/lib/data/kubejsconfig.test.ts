@@ -76,6 +76,13 @@ describe('KubeJS config', () => {
     expect(worthWriting('client', values, null)).toBe(false);
     values.window_title = 'My Pack';
     expect(worthWriting('client', values, null)).toBe(true);
-    expect(worthWriting('client', readConfig('client', null), {})).toBe(true);
+  });
+
+  it('writes an existing file only when a value changed', () => {
+    const before = { window_title: 'My Pack' };
+    const values = readConfig('client', before);
+    expect(worthWriting('client', values, before)).toBe(false);
+    values.window_title = 'Other';
+    expect(worthWriting('client', values, before)).toBe(true);
   });
 });

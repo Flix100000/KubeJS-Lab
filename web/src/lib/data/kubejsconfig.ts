@@ -95,8 +95,11 @@ export function writeConfig(file: ConfigFile, values: ConfigValues, before: Json
   return `${JSON.stringify(out, null, 2)}\n`;
 }
 
-/** Whether writing the file would change anything worth a file: it exists, or a value is not the default. */
+/**
+ * Whether writing the file would change anything: an existing file when a value differs from what
+ * it holds, a missing one when a value is not the default.
+ */
 export function worthWriting(file: ConfigFile, values: ConfigValues, before: Json | null): boolean {
-  if (before !== null) return true;
-  return CONFIG_FIELDS[file].some((f) => values[f.key] !== f.def);
+  const was = before === null ? null : readConfig(file, before);
+  return CONFIG_FIELDS[file].some((f) => values[f.key] !== (was ? was[f.key] : f.def));
 }

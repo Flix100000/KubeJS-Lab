@@ -315,7 +315,8 @@
           request: {
             call: found?.call ?? initial,
             receiver: receiver ?? 'event',
-            indent,
+            // A new recipe is indented line by line when placed; only one written over an old call needs it.
+            indent: found ? indent : '',
             confirm: confirmFor(model, replace, line, indent, shape),
             resolve: (result) => {
               recipeForm = null;

@@ -298,7 +298,7 @@
       </label>
       <label class="grow">
         <span class="head-label">{t('builder.form.id')} <HelpButton entry={helpFor(['help.builder.id'])} /></span>
-        <input bind:this={idInput} bind:value={id} placeholder={t('builder.form.idHint')} spellcheck="false" />
+        <input bind:this={idInput} bind:value={id} placeholder={t('builder.form.idHint', { kind: registryName(registry).split(/[:/]/).pop() ?? 'item' })} spellcheck="false" />
       </label>
     </div>
     <div class="head-help">

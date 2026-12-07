@@ -11,6 +11,7 @@
 </script>
 
 <script lang="ts">
+  import Dialog, { type DialogRequest } from '../Dialog.svelte';
   import Loading from '../ui/Loading.svelte';
   import { onMount } from 'svelte';
   import { createFile, readAsset, readFile, textureUrl, writeAsset, writeFile } from '../api';
@@ -223,8 +224,34 @@
   }
   const up = () => ((painting = false), (last = null));
 
-  function newPicture(width: number, height = width) {
-    if (dirty && !confirm(t('texture.discard'))) return;
+  /** The discard question is open: its own keys (Escape) must not reach the editor. */
+  let asking = false;
+  /** The app's own dialog, shown by the editor itself (it also opens inside forms). */
+  let question = $state<DialogRequest | null>(null);
+  async function mayDiscard(): Promise<boolean> {
+    if (!dirty) return true;
+    asking = true;
+    try {
+      return await new Promise<boolean>((resolve) => {
+        question = {
+          title: t('texture.discard'),
+          confirmLabel: t('texture.discardOk'),
+          cancelLabel: t('dialog.cancel'),
+          danger: true,
+          resolve: (result) => {
+            question = null;
+            resolve(result !== null);
+          },
+        };
+      });
+    } finally {
+      // The dialog's Escape is still on its way to the window; let it pass first.
+      setTimeout(() => (asking = false));
+    }
+  }
+
+  async function newPicture(width: number, height = width) {
+    if (!(await mayDiscard())) return;
     replace(blank(width, height));
   }
   function scaleTo(size: number) {
@@ -289,14 +316,14 @@
     if (old) await writeFile(path, text, old.hash);
     else await createFile(path, text);
   }
-  function cancel() {
-    if (dirty && !confirm(t('texture.discard'))) return;
+  async function cancel() {
+    if (!(await mayDiscard())) return;
     request.resolve(false);
   }
 
   // On the window: after the picker ("From the game …") closes, the focus is no longer inside.
   function keydown(e: KeyboardEvent) {
-    if (e.defaultPrevented) return; // a picker on top handled it
+    if (e.defaultPrevented || asking) return; // a picker or the discard question on top handled it
     if (e.key === 'Escape') return cancel();
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();
@@ -310,6 +337,7 @@
 </script>
 
 <svelte:window onkeydown={keydown} />
+{#if question}<Dialog request={question} />{/if}
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="backdrop" onmousedown={cancel}>
   <div class="texture-editor" role="dialog" aria-modal="true" aria-label={t('texture.title')} tabindex="-1" onmousedown={(e) => e.stopPropagation()}>
