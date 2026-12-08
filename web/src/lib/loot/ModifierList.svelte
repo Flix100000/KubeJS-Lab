@@ -4,7 +4,7 @@
   import { t } from '../i18n.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import ModifierCard from './ModifierCard.svelte';
-  import { create, shortName, specsOf, type ModifierKind } from './modifiers';
+  import { create, CONDITIONS, FUNCTIONS, shortName, type ModifierKind } from './modifiers';
   import type { Json } from './model';
 
   interface Props {
@@ -24,7 +24,7 @@
 
   const list = $derived<Json[]>(Array.isArray(node[field]) ? node[field] : []);
   const shown = $derived(list.map((item, i) => ({ item, i })).filter(({ item }) => !skip(item)));
-  const offered = $derived(specsOf(kind).filter((s) => !hide.includes(s.id)));
+  const offered = $derived((kind === 'function' ? FUNCTIONS : CONDITIONS).filter((s) => !hide.includes(s.id)));
 
   function add(id: string) {
     const spec = offered.find((s) => s.id === id);

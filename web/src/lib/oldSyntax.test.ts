@@ -38,19 +38,4 @@ describe('oldSyntaxIssues', () => {
   it('leaves current code alone', () => {
     expect(oldSyntaxIssues("ServerEvents.recipes(event => { event.shaped('minecraft:stick', ['A'], { A: 'minecraft:oak_planks' }); });")).toEqual([]);
   });
-
-  describe('on KubeJS 6', () => {
-    it('takes NBT and loot events as they are', () => {
-      expect(oldSyntaxIssues("Item.of('minecraft:stick', '{a:1}');\nLootEvents.modifyBlock('x', () => {});", true)).toEqual([]);
-    });
-
-    it('finds data components', () => {
-      const text = "event.shaped('2x minecraft:stick[custom_name=\"x\"]', ['A'], {});\nItem.of('minecraft:stick', 3, '[damage=1]');";
-      expect(oldSyntaxIssues(text, true).map((i) => i.kind)).toEqual(['components', 'components']);
-    });
-
-    it('still finds onEvent', () => {
-      expect(oldSyntaxIssues("onEvent('recipes', event => {});", true)[0].kind).toBe('onEvent');
-    });
-  });
 });

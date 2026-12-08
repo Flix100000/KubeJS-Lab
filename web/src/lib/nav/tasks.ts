@@ -1,6 +1,5 @@
 // Everything a player can start from the main menu, the "Build new" page and the Ctrl K search.
 import { hasKey, t } from '../i18n.svelte';
-import { hasFeature, type Feature } from '../target/features';
 
 /** One thing a player of the editor may want to do; the app knows how to start it. */
 export interface StartTask {
@@ -9,11 +8,8 @@ export interface StartTask {
   icon: string;
   /** A path in the area the task writes to, to grey it out without permission; null = reads only. */
   writes: string | null;
-  /** What the game must have for the task; tasks the target game lacks are not offered. */
-  needs?: Feature;
 }
 
-/** Every task, whether the target game can do it or not (to name and draw any task); `startGroups` lists the ones it can. */
 export const START_GROUPS: { id: string; tasks: StartTask[] }[] = [
   {
     id: 'objects',
@@ -40,18 +36,18 @@ export const START_GROUPS: { id: string; tasks: StartTask[] }[] = [
     id: 'reactions',
     tasks: [
       { id: 'rule', icon: 'minecraft:redstone', writes: 'server_scripts/x.js' },
-      { id: 'command', icon: 'minecraft:command_block', writes: 'server_scripts/x.js', needs: 'basicCommands' },
-      { id: 'keybind', icon: 'minecraft:lever', writes: 'startup_scripts/x.js', needs: 'keyBinds' },
+      { id: 'command', icon: 'minecraft:command_block', writes: 'server_scripts/x.js' },
+      { id: 'keybind', icon: 'minecraft:lever', writes: 'startup_scripts/x.js' },
     ],
   },
   {
     id: 'world',
     tasks: [
-      { id: 'ore', icon: 'minecraft:diamond_ore', writes: 'data/x.json', needs: 'biomeModifiers' },
+      { id: 'ore', icon: 'minecraft:diamond_ore', writes: 'data/x.json' },
       { id: 'biome', icon: 'minecraft:oak_sapling', writes: 'data/x.json' },
       { id: 'blockDrops', icon: 'minecraft:iron_pickaxe', writes: 'server_scripts/x.js' },
       { id: 'entityDrops', icon: 'minecraft:bone', writes: 'server_scripts/x.js' },
-      { id: 'lootmod', icon: 'minecraft:chest_minecart', writes: 'data/x.json', needs: 'lootModifiers' },
+      { id: 'lootmod', icon: 'minecraft:chest_minecart', writes: 'data/x.json' },
       { id: 'lootTable', icon: 'minecraft:chest', writes: 'data/x.json' },
       { id: 'spawn', icon: 'minecraft:zombie_head', writes: 'server_scripts/x.js' },
     ],
@@ -60,7 +56,7 @@ export const START_GROUPS: { id: string; tasks: StartTask[] }[] = [
     id: 'progress',
     tasks: [
       { id: 'advancement', icon: 'minecraft:knowledge_book', writes: 'data/x.json' },
-      { id: 'enchantment', icon: 'minecraft:enchanted_book', writes: 'data/x.json', needs: 'dataEnchantments' },
+      { id: 'enchantment', icon: 'minecraft:enchanted_book', writes: 'data/x.json' },
       { id: 'damage', icon: 'minecraft:cactus', writes: 'data/x.json' },
       { id: 'trim', icon: 'minecraft:coast_armor_trim_smithing_template', writes: 'data/x.json' },
     ],
@@ -73,7 +69,7 @@ export const START_GROUPS: { id: string; tasks: StartTask[] }[] = [
       { id: 'tooltip', icon: 'minecraft:writable_book', writes: 'client_scripts/x.js' },
       { id: 'viewer', icon: 'minecraft:spyglass', writes: 'client_scripts/x.js' },
       { id: 'translations', icon: 'minecraft:book', writes: null },
-      { id: 'kubejsConfig', icon: 'minecraft:comparator', writes: 'config/common.json', needs: 'kubejsJsonConfig' },
+      { id: 'kubejsConfig', icon: 'minecraft:comparator', writes: 'config/common.json' },
     ],
   },
   {
@@ -87,18 +83,6 @@ export const START_GROUPS: { id: string; tasks: StartTask[] }[] = [
     ],
   },
 ];
-
-/** Whether the target game can do the task. */
-export const taskAvailable = (task: StartTask) => !task.needs || hasFeature(task.needs);
-
-/** Whether the target game can do the task with this id; ids that are no task (a form's own choice) are. */
-export function isTaskAvailable(id: string): boolean {
-  const task = START_GROUPS.flatMap((g) => g.tasks).find((x) => x.id === id.split(':')[0]);
-  return !task || taskAvailable(task);
-}
-
-/** The tasks the target game can do, by group. Reactive: the target is known once the meta is loaded. */
-export const startGroups = () => START_GROUPS.map((g) => ({ ...g, tasks: g.tasks.filter(taskAvailable) })).filter((g) => g.tasks.length > 0);
 
 /** A task's name and one-line hint, translated. */
 /** Unknown ids (an old link, a stale "Continue" entry) come back as they are instead of failing. */
@@ -117,14 +101,14 @@ export const taskHint = (id: string) => {
  */
 export function canStartTask(id: string, canWrite: (path: string) => boolean): boolean {
   const base = id.split(':')[0];
-  const task = startGroups().flatMap((g) => g.tasks).find((x) => x.id === base);
+  const task = START_GROUPS.flatMap((g) => g.tasks).find((x) => x.id === base);
   return !!task && (task.writes === null || canWrite(task.writes));
 }
 
 /** Every task whose name, hint or extra search words contain all the words, in menu order. */
 export function searchTasks(query: string): StartTask[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return startGroups().flatMap((g) => g.tasks).filter((task) => {
+  return START_GROUPS.flatMap((g) => g.tasks).filter((task) => {
     const extra = `start.words.${task.id}`;
     const text = `${taskTitle(task.id)} ${taskHint(task.id)} ${hasKey(extra) ? t(extra) : ''}`.toLowerCase();
     return words.every((w) => text.includes(w));

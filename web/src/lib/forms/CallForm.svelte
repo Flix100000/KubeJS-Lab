@@ -24,7 +24,6 @@
   import { t } from '../i18n.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
-  import { eventName } from '../target/events';
   import TextPreview from '../recipes/TextPreview.svelte';
   import { plainText } from '../recipes/components';
   import { helpFor } from '../help.svelte';
@@ -34,7 +33,6 @@
   import HelpToggle from '../help/HelpToggle.svelte';
   import { quote } from './calls';
   import { COLORS, CONDITIONS, noConditions, TAG_ACTIONS, tagPickKind, writeTag, writeTooltip, type TooltipLine } from './model';
-  import { commonTag } from '../target/tags';
 
   interface Props {
     request: CallFormRequest;
@@ -61,7 +59,7 @@
   const written = $derived.by(() => {
     const inner = start.kind === 'tag' ? writeTag(tag) : writeTooltip(tooltip);
     if (!start.wrap) return inner;
-    const head = start.kind === 'tag' ? `ServerEvents.tags(${quote(registry)}, ${start.receiver} => {` : `${eventName('ItemEvents.modifyTooltips') ?? 'ItemEvents.modifyTooltips'}(${start.receiver} => {`;
+    const head = start.kind === 'tag' ? `ServerEvents.tags(${quote(registry)}, ${start.receiver} => {` : `ItemEvents.modifyTooltips(${start.receiver} => {`;
     return { code: `${head}\n  ${inner.code}\n})`, missing: inner.missing };
   });
 
@@ -115,7 +113,7 @@
         <div class="field">
           <span class="label">{t('form.tag.tag')} <HelpButton entry={helpFor(['help.tag.tag'])} /></span>
           <span class="row">
-            <input class="mono grow" bind:value={tag.tag} placeholder={commonTag('gems', 'ruby')} spellcheck="false" />
+            <input class="mono grow" bind:value={tag.tag} placeholder="c:gems/ruby" spellcheck="false" />
             <button type="button" class="pick" onclick={pickTag} title={t('blocks.id.pick')} aria-label={t('blocks.id.pick')}>⌕</button>
           </span>
           <HelpText entry={helpFor(['help.tag.tag'])} />

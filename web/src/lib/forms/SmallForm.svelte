@@ -24,7 +24,6 @@
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
   import { COMPOST_EVENT, newCompost, newReplace, RECIPES_EVENT, REPLACE_FILTERS, wrapEvent, writeCompost, writeReplace } from './small';
-  import { commonTag } from '../target/tags';
 
   interface Props {
     request: SmallFormRequest;
@@ -107,7 +106,7 @@
       </div>
       <div class="field">
         <span class="label">{t('small.replace.from')} <HelpButton entry={h('from')} /></span>
-        <IdInput bind:value={replace.from} kind="item" {pick} placeholder={replace.op === 'replaceInput' ? `minecraft:iron_ingot, #${commonTag('ingots', 'iron')}` : 'minecraft:iron_ingot'} />
+        <IdInput bind:value={replace.from} kind="item" {pick} placeholder={replace.op === 'replaceInput' ? 'minecraft:iron_ingot, #c:ingots/iron' : 'minecraft:iron_ingot'} />
         <HelpText entry={h('from')} />
       </div>
       <div class="field">

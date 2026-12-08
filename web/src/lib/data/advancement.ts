@@ -1,11 +1,5 @@
 // Advancements (`data/<ns>/advancement/**.json`) as a form: where it hangs in the tree, how it looks,
 // what the player has to do, and the reward. Criteria the form does not know keep their JSON.
-import { dataPath } from '../target/paths';
-import { isLegacy } from '../target';
-
-/** An item predicate's `items`: one id on 1.21, a list on 1.20; either reads back as the id. */
-const itemsJson = (id: string) => (isLegacy() ? [id] : id);
-const itemsId = (v: unknown): string | null => (typeof v === 'string' ? v : Array.isArray(v) && v.length === 1 && typeof v[0] === 'string' ? v[0] : null);
 
 type Json = Record<string, unknown>;
 const obj = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : {});
@@ -83,7 +77,7 @@ export function advancementIdOf(path: string): string | null {
 
 export function advancementPath(id: string): string {
   const [ns, name] = id.includes(':') ? id.split(':', 2) : ['kubejs', id];
-  return dataPath('advancement', `${ns}:${name}`);
+  return `data/${ns}/advancement/${name}.json`;
 }
 
 /** A text component as plain text, or null if it is more than that (translations, colours …). */
@@ -97,13 +91,13 @@ function criterionFrom(name: string, json: unknown): Criterion {
   switch (j.trigger) {
     case 'minecraft:inventory_changed': {
       const items = Array.isArray(c.items) ? c.items.map(obj) : [];
-      if (extra.length !== 1 || items.length !== 1 || Object.keys(items[0]).length !== 1 || itemsId(items[0].items) === null) return raw;
-      return { name, trigger: 'has_item', value: itemsId(items[0].items)! };
+      if (extra.length !== 1 || items.length !== 1 || Object.keys(items[0]).length !== 1 || typeof items[0].items !== 'string') return raw;
+      return { name, trigger: 'has_item', value: items[0].items };
     }
     case 'minecraft:consume_item': {
       const item = obj(c.item);
-      if (extra.length !== 1 || Object.keys(item).length !== 1 || itemsId(item.items) === null) return raw;
-      return { name, trigger: 'consume', value: itemsId(item.items)! };
+      if (extra.length !== 1 || Object.keys(item).length !== 1 || typeof item.items !== 'string') return raw;
+      return { name, trigger: 'consume', value: item.items };
     }
     case 'minecraft:recipe_crafted':
       return extra.length === 1 && typeof c.recipe_id === 'string' ? { name, trigger: 'craft', value: c.recipe_id } : raw;
@@ -142,9 +136,9 @@ function criterionJson(c: Criterion): Json {
   const v = c.value.trim();
   switch (c.trigger) {
     case 'has_item':
-      return { trigger: TRIGGERS.has_item.trigger, conditions: { items: [{ items: itemsJson(v) }] } };
+      return { trigger: TRIGGERS.has_item.trigger, conditions: { items: [{ items: v }] } };
     case 'consume':
-      return { trigger: TRIGGERS.consume.trigger, conditions: { item: { items: itemsJson(v) } } };
+      return { trigger: TRIGGERS.consume.trigger, conditions: { item: { items: v } } };
     case 'craft':
       return { trigger: TRIGGERS.craft.trigger, conditions: { recipe_id: v } };
     case 'recipe':
@@ -220,8 +214,7 @@ export function writeAdvancement(a: Advancement, before: Json | null, keep: { ti
   if (showDisplay) {
     const display: Json = {
       ...oldDisplay,
-      // `{"item": …}` on 1.20, `{"id": …}` on 1.21.
-      icon: { ...obj(oldDisplay.icon), [isLegacy() ? 'item' : 'id']: a.icon.trim() || 'minecraft:book' },
+      icon: { ...obj(oldDisplay.icon), id: a.icon.trim() || 'minecraft:book' },
       title: keep.title ? oldDisplay.title : a.title,
       description: keep.description ? oldDisplay.description : a.description,
       frame: a.frame,
@@ -229,7 +222,7 @@ export function writeAdvancement(a: Advancement, before: Json | null, keep: { ti
       announce_to_chat: a.announce,
       hidden: a.hidden,
     };
-    delete (display.icon as Json)[isLegacy() ? 'id' : 'item'];
+    delete (display.icon as Json).item;
     delete display.background;
     if (!a.parent.trim() && a.background.trim()) display.background = a.background.trim();
     out.display = display;

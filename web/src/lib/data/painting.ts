@@ -5,10 +5,6 @@
 //   assets/<ns>/textures/painting/<name>.png               the picture (texture editor)
 //   data/minecraft/tags/painting_variant/placeable.json    random paintings
 //   assets/<ns>/lang/en_us.json                            title and author
-//
-// Minecraft 1.20 has no painting variant files: a startup script registers the painting, with
-// its size in pixels (`startup_scripts/paintings.js`), which takes the variant file's place.
-import { isLegacy } from '../target';
 
 type Json = Record<string, unknown>;
 
@@ -27,10 +23,7 @@ export const PLACEABLE_PATH = 'data/minecraft/tags/painting_variant/placeable.js
 export const PIXELS_PER_BLOCK = 16;
 
 const split = (id: string) => (id.includes(':') ? id.split(':', 2) : ['kubejs', id]);
-/** The startup script with the 1.20 paintings. */
-export const PAINTING_SCRIPT = 'startup_scripts/paintings.js';
-/** Where the painting's size is: its variant file, or on 1.20 the startup script. */
-export const paintingPath = (id: string) => (isLegacy() ? PAINTING_SCRIPT : `data/${split(id)[0]}/painting_variant/${split(id)[1]}.json`);
+export const paintingPath = (id: string) => `data/${split(id)[0]}/painting_variant/${split(id)[1]}.json`;
 export const paintingTexture = (id: string) => `assets/${split(id)[0]}/textures/painting/${split(id)[1]}.png`;
 export const langPath = (namespace: string) => `assets/${namespace}/lang/en_us.json`;
 const langKey = (id: string, part: 'title' | 'author') => `painting.${split(id)[0]}.${split(id)[1]}.${part}`;
@@ -58,14 +51,7 @@ const tagId = (v: unknown) => (typeof v === 'string' ? v : v && typeof v === 'ob
 
 export function readPainting(id: string, variant: string | null, placeable: string | null, lang: string | null): Painting {
   const p = { ...newPainting(), id };
-  if (isLegacy()) {
-    const size = variant?.match(new RegExp(`\\.create\\(${escape(quote(id))}\\)\\.width\\((\\d+)\\)\\.height\\((\\d+)\\)`));
-    if (size) {
-      p.width = Math.round(Number(size[1]) / PIXELS_PER_BLOCK) || 1;
-      p.height = Math.round(Number(size[2]) / PIXELS_PER_BLOCK) || 1;
-    }
-  }
-  const json = isLegacy() ? null : parse(variant);
+  const json = parse(variant);
   if (typeof json?.width === 'number') p.width = json.width;
   if (typeof json?.height === 'number') p.height = json.height;
   p.placeable = values(parse(placeable)).some((v) => tagId(v) === id);
@@ -75,18 +61,6 @@ export function readPainting(id: string, variant: string | null, placeable: stri
   return p;
 }
 
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const quote = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
-
-/** The 1.20 startup script with the painting's line: replaced if it is there, else a new block at the end. */
-function withPainting(script: string | null, p: Painting): string {
-  const line = `event.create(${quote(p.id)}).width(${clampSize(p.width) * PIXELS_PER_BLOCK}).height(${clampSize(p.height) * PIXELS_PER_BLOCK})`;
-  const existing = new RegExp(`^([ \\t]*)event\\.create\\(${escape(quote(p.id))}\\).*$`, 'm');
-  if (script && existing.test(script)) return script.replace(existing, (_m, indent: string) => indent + line);
-  const block = `StartupEvents.registry('painting_variant', event => {\n  ${line}\n})\n`;
-  return script?.trim() ? `${script.replace(/\s*$/, '')}\n\n${block}` : block;
-}
-
 const clampSize = (n: number) => Math.max(1, Math.min(16, Math.round(Number(n)) || 1));
 const text = (j: unknown) => `${JSON.stringify(j, null, 2)}\n`;
 
@@ -94,7 +68,7 @@ const text = (j: unknown) => `${JSON.stringify(j, null, 2)}\n`;
 export function writePainting(p: Painting, before: { variant: string | null; placeable: string | null; lang: string | null }): { path: string; content: string }[] {
   const [ns] = split(p.id);
   const variant = { ...(parse(before.variant) ?? {}), asset_id: p.id, width: clampSize(p.width), height: clampSize(p.height) };
-  const files = [{ path: paintingPath(p.id), content: isLegacy() ? withPainting(before.variant, p) : text(variant) }];
+  const files = [{ path: paintingPath(p.id), content: text(variant) }];
 
   // The tag is shared with other packs: only this painting's entry changes, `replace` stays off.
   const tag = parse(before.placeable) ?? { replace: false, values: [] };

@@ -1,15 +1,11 @@
-// Hints for code written for another KubeJS: the `onEvent('recipes', …)` listener of KubeJS 5,
-// and on KubeJS 7 (Minecraft 1.21) NBT strings on items and loot events that moved to LootJS; on
-// KubeJS 6 (Minecraft 1.20) the reverse, data components (`'minecraft:stick[…]'`) that only 1.21
-// reads. Pure text matching; the caller checks the replacements against the events the game has.
-
-import { isLegacy } from './target';
+// Hints for KubeJS 6 (Minecraft 1.20) code that does not work in KubeJS 7 (Minecraft 1.21): the
+// old `onEvent('recipes', …)` listener, NBT strings on items, and loot events that moved to
+// LootJS. Pure text matching; the caller checks the replacements against the events the game has.
 
 export type OldSyntaxIssue =
   | { kind: 'onEvent'; start: number; end: number; oldName: string; replacement: string | null; call: string | null }
   | { kind: 'nbt'; start: number; end: number }
-  | { kind: 'lootEvents'; start: number; end: number }
-  | { kind: 'components'; start: number; end: number };
+  | { kind: 'lootEvents'; start: number; end: number };
 
 /**
  * Old event names and what they became. `ServerEvents.tags` takes the registry as its first
@@ -38,7 +34,7 @@ const EVENTS: Record<string, { call: string; args?: string }> = {
   'tags.entity_types': { call: 'ServerEvents.tags', args: "'entity_type'" },
 };
 
-export function oldSyntaxIssues(text: string, legacy = isLegacy()): OldSyntaxIssue[] {
+export function oldSyntaxIssues(text: string): OldSyntaxIssue[] {
   const out: OldSyntaxIssue[] = [];
 
   for (const m of text.matchAll(/\bonEvent\s*\(\s*(['"])([^'"\n]+)\1\s*,\s*/g)) {
@@ -51,13 +47,6 @@ export function oldSyntaxIssues(text: string, legacy = isLegacy()): OldSyntaxIss
       replacement: known ? `${known.call}(${known.args ? `${known.args}, ` : ''}` : null,
       call: known?.call.split('.').slice(0, 2).join('.') ?? null,
     });
-  }
-
-  // Items with data components on KubeJS 6: '2x minecraft:stick[…]', Item.of('id', '[…]').
-  if (legacy) {
-    const components = [/(['"])(?:\d+x\s+)?[a-z0-9_.-]+:[a-z0-9_/.-]+\[/g, /\bItem\.of\(\s*(['"])[^'"\n]+\1\s*,\s*(?:\d+\s*,\s*)?(['"])\[/g];
-    for (const re of components) for (const m of text.matchAll(re)) out.push({ kind: 'components', start: m.index!, end: m.index! + m[0].length });
-    return out.sort((a, b) => a.start - b.start);
   }
 
   // NBT strings: Item.of('id', '{…}'), Item.of('id', 3, '{…}'), .nbt(…), .withNBT(…), nbt: {…}.

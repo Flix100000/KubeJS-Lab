@@ -27,7 +27,6 @@ export function needsRestart(path: string): boolean {
   const parts = path.toLowerCase().split('/');
   if (parts[0] === 'startup_scripts') return true;
   if (parts[0] !== 'data' || parts.length < 4) return false;
-  // data/<namespace>/<registry>/… and the loader's own data/<namespace>/neoforge/biome_modifier/…
-  // (forge/biome_modifier on Forge)
-  return RESTART_DATA.has(parts[2]) || ((parts[2] === 'neoforge' || parts[2] === 'forge') && parts[3] === 'biome_modifier');
+  // data/<namespace>/<registry>/… and NeoForge's own data/<namespace>/neoforge/biome_modifier/…
+  return RESTART_DATA.has(parts[2]) || (parts[2] === 'neoforge' && parts[3] === 'biome_modifier');
 }

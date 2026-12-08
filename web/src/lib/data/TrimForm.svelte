@@ -23,7 +23,7 @@
   import HelpToggle from '../help/HelpToggle.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
-  import { newTrim, palettePath, shades, TRIM_ATLAS_PATH, trimTagPath, trimPath, validTrimId, writeTrim } from './trim';
+  import { newTrim, palettePath, shades, TRIM_ATLAS_PATH, TRIM_TAG_PATH, trimPath, validTrimId, writeTrim } from './trim';
 
   interface Props {
     request: TrimFormRequest;
@@ -59,7 +59,7 @@
     saving = true;
     saveError = '';
     try {
-      const before = { material: await start.readText(trimPath(trim.id)), tag: await start.readText(trimTagPath()), atlas: await start.readText(TRIM_ATLAS_PATH) };
+      const before = { material: await start.readText(trimPath(trim.id)), tag: await start.readText(TRIM_TAG_PATH), atlas: await start.readText(TRIM_ATLAS_PATH) };
       if (!(await start.save(writeTrim(trim, before)))) return;
       const png = await palettePng();
       if (png) await writeAsset(palettePath(trim.id), png);

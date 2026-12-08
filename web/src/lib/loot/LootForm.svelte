@@ -26,7 +26,7 @@
   import HelpButton from '../help/HelpButton.svelte';
   import HelpText from '../help/HelpText.svelte';
   import HelpToggle from '../help/HelpToggle.svelte';
-  import { chanceOf, conditionShortcut, formatTable, hasCondition, missingNames, newEntry, newPool, setChance, SHORTCUT_CONDITIONS, tableTypes, toggleCondition, typeOf } from './model';
+  import { chanceOf, conditionShortcut, formatTable, hasCondition, missingNames, newEntry, newPool, setChance, SHORTCUT_CONDITIONS, TABLE_TYPES, toggleCondition, typeOf } from './model';
 
   interface Props {
     request: LootFormRequest;
@@ -113,8 +113,8 @@
           <label>
             <span class="with-help">{t('loot.type')} <HelpButton entry={helpFor(['help.loot.type'])} /></span>
             <select value={type} onchange={(e) => (table.type = (e.currentTarget as HTMLSelectElement).value)}>
-              {#each tableTypes() as option (option)}<option value={option}>{option.split(':')[1]}</option>{/each}
-              {#if type && !tableTypes().includes(type)}<option value={type}>{type}</option>{/if}
+              {#each TABLE_TYPES as option (option)}<option value={option}>{option.split(':')[1]}</option>{/each}
+              {#if type && !TABLE_TYPES.includes(type)}<option value={type}>{type}</option>{/if}
             </select>
           </label>
           <label class="grow">

@@ -2,7 +2,7 @@
   import FormShell from '../ui/FormShell.svelte';
   // The data of one item stack: enchantments, name, lore, attributes … written as the component
   // list after its id (`minecraft:diamond_sword[enchantments=...]`). Components the form does not
-  // know stay as written. On Minecraft 1.20 the same form writes the item's NBT (`{display:{…}}`).
+  // know stay as written.
   import { t } from '../i18n.svelte';
   import { helpFor } from '../help.svelte';
   import HelpButton from '../help/HelpButton.svelte';
@@ -12,8 +12,6 @@
   import IdInput from './IdInput.svelte';
   import TextPreview from './TextPreview.svelte';
   import { TEXT_COLORS } from '../loot/modifiers';
-  import { hasFeature } from '../target/features';
-  import { NBT_SLOTS, readNbt, writeNbt } from './nbt';
   import { OPERATIONS, plainText, RARITIES, readComponents, SLOTS, writeComponents, type StackComponents, type StyledText } from './components';
 
   interface Props {
@@ -26,13 +24,11 @@
 
   let { id, components, pick, onsave, oncancel }: Props = $props();
 
-  // NBT on Minecraft 1.20, a component list on 1.21.
-  const nbt = !hasFeature('dataComponents');
   // Mounted fresh each time: the start value is read once on purpose.
   // svelte-ignore state_referenced_locally
   const start = (() => {
     try {
-      const model = nbt ? readNbt(components) : readComponents(components);
+      const model = readComponents(components);
       // Empty names have fields to type into; writing leaves them out again.
       model.customName ??= plainText();
       model.itemName ??= plainText();
@@ -45,7 +41,7 @@
   // svelte-ignore state_referenced_locally
   let rawText = $state(components);
 
-  const written = $derived(model ? (nbt ? writeNbt(model) : writeComponents(model)) : rawText.trim());
+  const written = $derived(model ? writeComponents(model) : rawText.trim());
   const displayId = $derived(id.replace(/^minecraft:/, ''));
   const RARITY_COLOR: Record<string, string> = { common: 'white', uncommon: 'yellow', rare: 'aqua', epic: 'light_purple' };
   const preview = $derived.by(() => {
@@ -112,13 +108,11 @@
             {@render styled(model.customName!)}
             <HelpText entry={h('customName')} />
           </div>
-          {#if !nbt}
           <div class="field">
             <span class="label">{t('item.itemName')} <HelpButton entry={h('itemName')} /></span>
             {@render styled(model.itemName!)}
             <HelpText entry={h('itemName')} />
           </div>
-          {/if}
 
           <div class="field top">
             <span class="label">{t('item.lore')} <HelpButton entry={h('lore')} /></span>
@@ -135,7 +129,6 @@
             <span class="label">{t('item.flags')} <HelpButton entry={h('flags')} /></span>
             <span class="row">
               <label class="check"><input type="checkbox" bind:checked={model.unbreakable} />{t('item.unbreakable')}</label>
-              {#if !nbt}
               <label class="check">
                 {t('item.glint')}
                 <select value={model.glint === null ? '' : String(model.glint)} onchange={(e) => { const v = (e.currentTarget as HTMLSelectElement).value; if (model) model.glint = v === '' ? null : v === 'true'; }}>
@@ -151,7 +144,6 @@
                   {#each RARITIES as r (r)}<option value={r}>{r}</option>{/each}
                 </select>
               </label>
-              {/if}
             </span>
             <HelpText entry={h('flags')} />
           </div>
@@ -176,7 +168,7 @@
                     {#each OPERATIONS as op (op)}<option value={op}>{t(`item.op.${op}` as 'item.op.add_value')}</option>{/each}
                   </select>
                   <select bind:value={a.slot} aria-label={t('item.slot')}>
-                    {#each nbt ? NBT_SLOTS : SLOTS as slot (slot)}<option value={slot}>{t(`item.slot.${slot}` as 'item.slot.any')}</option>{/each}
+                    {#each SLOTS as slot (slot)}<option value={slot}>{t(`item.slot.${slot}` as 'item.slot.any')}</option>{/each}
                   </select>
                   <button type="button" class="quiet small" onclick={() => model?.attributes.splice(i, 1)} aria-label={t('recipe.form.remove')}>×</button>
                 </span>
@@ -189,19 +181,19 @@
           {#if model.other.length}
             <div class="field top">
               <span class="label">{t('item.other')}</span>
-              <code class="other">{model.other.map((c) => (c.raw ? `${c.key}${nbt ? ':' : '='}${c.raw}` : c.key)).join('\n')}</code>
+              <code class="other">{model.other.map((c) => (c.raw ? `${c.key}=${c.raw}` : c.key)).join('\n')}</code>
             </div>
           {/if}
         </div>
     {:else}
-      <p class="warn">{t(nbt ? 'item.nbtUnreadable' : 'item.unreadable')}</p>
+      <p class="warn">{t('item.unreadable')}</p>
       <textarea bind:value={rawText} rows="4" spellcheck="false"></textarea>
     {/if}
 
 
   {#snippet side()}
     {#if model}<TextPreview lines={preview} />{/if}
-    <pre class="preview">{id}{nbt && written ? ' ' : ''}{written}</pre>
+    <pre class="preview">{id}{written}</pre>
   {/snippet}
 
   {#snippet footer()}

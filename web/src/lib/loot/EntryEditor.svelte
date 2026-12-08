@@ -15,7 +15,6 @@
   import { helpFor } from '../help.svelte';
   import HelpButton from '../help/HelpButton.svelte';
   import HelpText from '../help/HelpText.svelte';
-  import { commonTag } from '../target/tags';
   import {
     chanceOf,
     COMPOSITE,
@@ -91,7 +90,7 @@
         bind:value={() => entry[idKey] ?? '', (v) => (entry[idKey] = type === 'minecraft:tag' ? v.replace(/^#/, '') : v)}
         kind={idKind}
         {pick}
-        placeholder={type === 'minecraft:tag' ? commonTag('gems') : 'minecraft:diamond'}
+        placeholder={type === 'minecraft:tag' ? 'c:gems' : 'minecraft:diamond'}
       />
     {:else if hasId}
       <span class="muted">{t('loot.entry.inline')}</span>

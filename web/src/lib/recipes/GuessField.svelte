@@ -5,7 +5,7 @@
   import GuessField from './GuessField.svelte';
   import IdInput from './IdInput.svelte';
   import { registryOfName } from '../registryHints';
-  import { emptyFor, fieldsFor, ingredientJson, ingredientText, pickKindFor, stackKey, type Shape } from './guess';
+  import { emptyFor, fieldsFor, ingredientJson, ingredientText, pickKindFor, type Shape } from './guess';
 
   interface Props {
     shape: Shape;
@@ -57,9 +57,8 @@
   <IdInput bind:value={() => ingredientText(value), (text) => (value = ingredientJson(text))} kind={pickKindFor(name)} {pick} placeholder={t('recipe.form.ingredientHint')} />
 {:else if (shape.kind === 'stack' || shape.kind === 'fluid') && obj}
   {@const amountKey = shape.kind === 'fluid' ? 'amount' : 'count'}
-  {@const idKey = shape.kind === 'fluid' ? 'id' : stackKey(obj)}
   <span class="row">
-    <IdInput bind:value={() => String(obj[idKey] ?? ''), (id) => (obj[idKey] = id)} kind={shape.kind === 'fluid' ? 'fluid' : pickKindFor(name)} {pick} />
+    <IdInput bind:value={() => String(obj.id ?? ''), (id) => (obj.id = id)} kind={shape.kind === 'fluid' ? 'fluid' : pickKindFor(name)} {pick} />
     {#if shape.kind === 'fluid' || shape.count || obj.count !== undefined}
     <input
       class="count"

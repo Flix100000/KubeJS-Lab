@@ -2,7 +2,6 @@
 // that type the game already has: what each value looks like (an item, a tag, a number) and
 // which keys only some of them have (optional ones). The form edits the recipe JSON in place,
 // so anything it does not understand stays as it was.
-import { resultKey } from '../target/syntax';
 
 type Json = unknown;
 type JsonObject = Record<string, Json>;
@@ -41,15 +40,8 @@ function isIngredient(v: Json): boolean {
   const keys = Object.keys(v);
   return keys.length === 1 && (typeof v.item === 'string' || typeof v.tag === 'string');
 }
-// 1.21 writes stacks as `{id, count, components}`, 1.20 as `{item, count, nbt}`; a bare `{item}` is an ingredient.
 const isStack = (v: Json) =>
-  isObject(v) &&
-  (v.count === undefined || typeof v.count === 'number') &&
-  ((typeof v.id === 'string' && only(v, ['id', 'count', 'components'])) ||
-    (typeof v.item === 'string' && only(v, ['item', 'count', 'nbt']) && Object.keys(v).length > 1));
-
-/** The key that holds a stack's item id: `id` (1.21) or `item` (1.20). */
-export const stackKey = (v: Json): 'id' | 'item' => (isObject(v) && v.id === undefined && typeof v.item === 'string' ? 'item' : 'id');
+  isObject(v) && typeof v.id === 'string' && only(v, ['id', 'count', 'components']) && (v.count === undefined || typeof v.count === 'number');
 const isFluid = (v: Json) => isObject(v) && typeof v.id === 'string' && typeof v.amount === 'number' && only(v, ['id', 'amount', 'components']);
 
 /** The shape all the given values share; `raw` when they do not share one. */
@@ -125,7 +117,7 @@ export function emptyFor(shape: Shape): Json {
     case 'ingredient':
       return { item: '' };
     case 'stack':
-      return shape.count ? { [resultKey()]: '', count: 1 } : { [resultKey()]: '' };
+      return shape.count ? { id: '', count: 1 } : { id: '' };
     case 'fluid':
       return { id: '', amount: 1000 };
     case 'number':
@@ -153,7 +145,7 @@ export function emptyIds(fields: Field[], value: JsonObject): string[] {
   const out: string[] = [];
   const walk = (shape: Shape, v: Json, path: string) => {
     if (shape.kind === 'ingredient' && !ingredientText(v).replace('#', '').trim()) out.push(path);
-    else if ((shape.kind === 'stack' || shape.kind === 'fluid') && isObject(v) && !String(v.id ?? v.item ?? '').trim()) out.push(path);
+    else if ((shape.kind === 'stack' || shape.kind === 'fluid') && isObject(v) && !String(v.id ?? '').trim()) out.push(path);
     else if (shape.kind === 'list' && Array.isArray(v)) v.forEach((item, i) => walk(shape.of, item, `${path}[${i}]`));
     else if (shape.kind === 'object' && isObject(v)) for (const f of shape.fields) if (v[f.name] !== undefined) walk(f.shape, v[f.name], `${path}.${f.name}`);
   };

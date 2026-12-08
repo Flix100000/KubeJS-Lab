@@ -8,8 +8,6 @@
 // The trim shows on worn armour. The armour item's own icon keeps its look: that would need a
 // model override for every armour item.
 
-import { dataPath } from '../target/paths';
-
 type Json = Record<string, unknown>;
 
 export interface TrimMaterial {
@@ -22,8 +20,7 @@ export interface TrimMaterial {
   color: string;
 }
 
-/** The item tag of trim materials (`tags/items` on 1.20). */
-export const trimTagPath = () => dataPath('tags/item', 'minecraft:trim_materials');
+export const TRIM_TAG_PATH = 'data/minecraft/tags/item/trim_materials.json';
 export const TRIM_ATLAS_PATH = 'assets/minecraft/atlases/armor_trims.json';
 /** The vanilla trim patterns the new material colours. */
 const PATTERNS = ['coast', 'sentry', 'dune', 'wild', 'ward', 'eye', 'vex', 'tide', 'snout', 'rib', 'spire', 'wayfinder', 'shaper', 'silence', 'raiser', 'host', 'flow', 'bolt'];
@@ -108,7 +105,7 @@ export function writeTrim(t: TrimMaterial, before: { material: string | null; ta
 
   return [
     { path: trimPath(t.id), content: text(material) },
-    { path: trimTagPath(), content: text({ ...tag, values }) },
+    { path: TRIM_TAG_PATH, content: text({ ...tag, values }) },
     { path: TRIM_ATLAS_PATH, content: text({ ...atlas, sources }) },
   ];
 }

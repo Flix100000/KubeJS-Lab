@@ -9,7 +9,7 @@
   import JsonField from './JsonField.svelte';
   import ModifierField from './ModifierField.svelte';
   import ModifierList from './ModifierList.svelte';
-  import { create, missingFields, specsOf, shortName, specOf, typeKey, type ModifierKind } from './modifiers';
+  import { create, CONDITIONS, FUNCTIONS, missingFields, shortName, specOf, typeKey, type ModifierKind } from './modifiers';
   import { typeOf, type Json } from './model';
 
   interface Props {
@@ -21,7 +21,7 @@
 
   let { node = $bindable(), kind, pick, onremove }: Props = $props();
 
-  const specs = $derived(specsOf(kind));
+  const specs = $derived(kind === 'function' ? FUNCTIONS : CONDITIONS);
   const type = $derived(typeOf(node, typeKey(kind)));
   const spec = $derived(specOf(kind, node));
   const missing = $derived(spec ? missingFields(spec, node) : []);

@@ -8,8 +8,6 @@ import { parse, type AnyNode, type Expression, type Node } from 'acorn';
 import type { RecipeKey, RecipeType } from '../wiki/data';
 import { registryOfName, registryOfType } from '../registryHints';
 import { splitStack } from './components';
-import { stackString } from '../target/syntax';
-import { isLegacy } from '../target';
 import { insertsInside } from '../forms/bodyLine';
 
 // ------------------------------------------------------------ widgets
@@ -30,34 +28,7 @@ type Definition = string | { type?: string; component?: Definition; min?: number
 
 /** The widget for a recipe key, from its component definition and Java type. */
 export function widgetFor(key: RecipeKey & { definition?: Definition }, enums: Set<string>): Widget {
-  return widgetOf(key.definition ?? (isLegacy() ? legacyDefinition(key.component) : key.component), key.type, enums);
-}
-
-/** KubeJS 6 output names of the components that KubeJS 7 calls differently. */
-const LEGACY_NAMES: Record<string, string> = {
-  input_item: 'ingredient',
-  output_item: 'item_stack',
-  input_fluid: 'fluid_ingredient',
-  output_fluid: 'fluid_stack',
-  char: 'character',
-  tag_key: 'tag',
-};
-
-/**
- * A KubeJS 6 component as it names itself (`input_item[]`, `input_item_pattern_key`,
- * `{input_fluid|input_item}`, `registry_element{minecraft:block}`) in the shape KubeJS 7 schemas
- * give: lists and pattern keys as objects, the rest as the KubeJS 7 name.
- */
-export function legacyDefinition(component: string): Definition {
-  const c = component.trim();
-  if (c.endsWith('[]')) return { type: 'list', component: legacyDefinition(c.slice(0, -2)) };
-  if (c.endsWith('_pattern_key')) return { type: 'pattern', component: legacyDefinition(c.slice(0, -'_pattern_key'.length)) };
-  // Either of two: the first is what the form offers; the other still reads as code.
-  const or = c.match(/^\{(.+)\|(.+)\}$/);
-  if (or) return legacyDefinition(or[1]);
-  const registry = c.match(/^registry_element\{(.+)\}$/);
-  if (registry) return `registry_element{${registry[1]}}`;
-  return LEGACY_NAMES[c] ?? c;
+  return widgetOf(key.definition ?? key.component, key.type, enums);
 }
 
 function widgetOf(def: Definition | undefined, javaType: string | undefined, enums: Set<string>): Widget {
@@ -85,9 +56,6 @@ function widgetOf(def: Definition | undefined, javaType: string | undefined, enu
   if (bounded) return { kind: 'number', integer: bounded[2] === 'int' || bounded[2] === 'long', min: bounded[1] === 'positive' && (bounded[2] === 'int' || bounded[2] === 'long') ? 1 : 0 };
   if (c === 'float' || c === 'double') return { kind: 'number', integer: false };
   if (c === 'string' || c === 'non_blank_string' || c === 'character') return { kind: 'text' };
-  // KubeJS 6 names the registry right in the component: `registry_element{minecraft:block}`.
-  const named = c.match(/^registry_element\{(.+)\}$/);
-  if (named) return { kind: 'ingredient', pick: 'other', registry: named[1] };
   // An id of something with a registry of its own: the picker of that registry, not a bare box.
   const registry = registryOfType(javaType ?? '') ?? (c === 'id' || c.endsWith('resource_key') || c === 'registry_element' ? registryOfName(c) : null);
   if (registry) return { kind: 'ingredient', pick: 'other', registry };
@@ -161,7 +129,7 @@ export const quote = (text: string) => `'${text.replace(/\\/g, '\\\\').replace(/
 export function valueCode(value: Value): string {
   switch (value.kind) {
     case 'item':
-      return quote(stackString(value.id.trim(), value.count, value.components));
+      return quote(`${value.count > 1 ? `${value.count}x ` : ''}${value.id.trim()}${value.components}`);
     case 'ingredient':
       return quote(value.id.trim());
     case 'bool':
@@ -213,10 +181,10 @@ export function readValue(node: Node | null, widget: Widget, source: string): Va
         n.arguments.length >= 1 &&
         n.arguments.length <= 3
       ) {
-        // Item.of('minecraft:stick', 4, '[custom_name=...]'): the components (or NBT on 1.20) as a string.
+        // Item.of('minecraft:stick', 4, '[custom_name=...]'): the components as a string.
         const [id, count, extra] = n.arguments;
         const countValue = count ? (count.type === 'Literal' && typeof count.value === 'number' ? count.value : null) : 1;
-        const extraValue = extra ? (extra.type === 'Literal' && typeof extra.value === 'string' && /^[[{]/.test(extra.value.trim()) ? extra.value.trim() : null) : '';
+        const extraValue = extra ? (extra.type === 'Literal' && typeof extra.value === 'string' && extra.value.trim().startsWith('[') ? extra.value.trim() : null) : '';
         if (id.type === 'Literal' && typeof id.value === 'string' && countValue !== null && extraValue !== null && !id.value.match(/^\d+x /)) {
           const split = splitStack(id.value);
           if (!split.components || !extraValue) return { kind: 'item', id: split.id, count: countValue, components: split.components || extraValue };

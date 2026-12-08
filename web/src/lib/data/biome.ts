@@ -1,29 +1,18 @@
-// "Change biomes": one NeoForge (or Forge) biome modifier file that adds or removes mob spawns, or removes
+// "Change biomes": one NeoForge biome modifier file that adds or removes mob spawns, or removes
 // world features (e.g. a vanilla ore), in a set of biomes.
 //
-//   data/<ns>/neoforge/biome_modifier/<name>.json   (forge/biome_modifier on Forge)
+//   data/<ns>/neoforge/biome_modifier/<name>.json
 //
 // Adding features is the ore form's job. Keys the form does not know are kept when editing.
-//
-// Fabric on 1.20 has no biome modifier files: there the change is a startup script of KubeJS's
-// own WorldgenEvents (startup_scripts/biomes/<name>.js), written anew each time.
-
-import { biomeModifierFolder, BIOME_MODIFIER_PATTERN, loaderNamespace } from '../target/paths';
-import { biomeTag } from '../target/tags';
-import { getTarget, isLegacy } from '../target';
-
-/** Whether biome changes are written as a WorldgenEvents script (Fabric on 1.20). */
-export const biomeScript = () => isLegacy() && getTarget().loader === 'fabric';
 
 type Json = Record<string, unknown>;
 
 export type BiomeChangeKind = 'addSpawns' | 'removeSpawns' | 'removeFeatures';
 export const BIOME_CHANGE_KINDS: BiomeChangeKind[] = ['addSpawns', 'removeSpawns', 'removeFeatures'];
-/** The modifier type of each kind, without the loader's namespace. */
 const TYPES: Record<BiomeChangeKind, string> = {
-  addSpawns: 'add_spawns',
-  removeSpawns: 'remove_spawns',
-  removeFeatures: 'remove_features',
+  addSpawns: 'neoforge:add_spawns',
+  removeSpawns: 'neoforge:remove_spawns',
+  removeFeatures: 'neoforge:remove_features',
 };
 
 /** Biome tags people reach for most; anything else can be typed or picked. */
@@ -37,10 +26,10 @@ export const BIOME_TAGS = [
   '#minecraft:is_badlands',
   '#minecraft:is_jungle',
   '#minecraft:is_taiga',
+  '#c:is_desert',
+  '#c:is_plains',
+  '#c:is_snowy',
 ];
-
-/** The biome tags of the form's list, with the target's common tags. */
-export const biomeTags = () => [...BIOME_TAGS, ...['is_desert', 'is_plains', 'is_snowy'].map((name) => `#${biomeTag(name)}`)];
 
 /** The steps of world generation a feature can belong to; empty = all of them. */
 export const STEPS = [
@@ -89,19 +78,18 @@ export const newBiomeChange = (kind: BiomeChangeKind = 'addSpawns'): BiomeChange
 
 export function biomeChangePath(id: string): string {
   const [ns, name] = id.includes(':') ? id.split(':', 2) : ['kubejs', id];
-  if (biomeScript()) return `startup_scripts/biomes/${ns === 'kubejs' ? '' : `${ns}_`}${name}.js`;
-  return `data/${ns}/${biomeModifierFolder()}/${name}.json`;
+  return `data/${ns}/neoforge/biome_modifier/${name}.json`;
 }
 
 export function biomeChangeIdOf(path: string): string | null {
-  const m = path.match(new RegExp(`^data/([^/]+)/${BIOME_MODIFIER_PATTERN}/(.+)\\.json$`));
+  const m = path.match(/^data\/([^/]+)\/neoforge\/biome_modifier\/(.+)\.json$/);
   return m ? `${m[1]}:${m[2]}` : null;
 }
 
 /** The kind a modifier file has, or null for any other (e.g. an ore's add_features). */
 export function biomeChangeKind(json: Json | null): BiomeChangeKind | null {
   const type = json?.type;
-  return BIOME_CHANGE_KINDS.find((k) => type === `neoforge:${TYPES[k]}` || type === `forge:${TYPES[k]}`) ?? null;
+  return BIOME_CHANGE_KINDS.find((k) => TYPES[k] === type) ?? null;
 }
 
 const obj = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : {});
@@ -169,50 +157,11 @@ export function biomeChangeMissing(change: BiomeChange): string[] {
   return missing;
 }
 
-const quote = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
-/** A holder set as KubeJS's BiomeFilter reads it: one text, or a list. */
-const filterCode = (set: string | string[]) => (Array.isArray(set) ? `[${set.map(quote).join(', ')}]` : quote(set));
-
-/** The change as a KubeJS 6 WorldgenEvents startup script. */
-export function biomeChangeScript(change: BiomeChange): string {
-  const biomes = filterCode(holderSet(change.biomes) ?? []);
-  const lines = [`// ${change.id}: made with KubeJS Lab's biome form`];
-  if (change.kind === 'addSpawns') {
-    lines.push('WorldgenEvents.add(event => {');
-    for (const s of change.spawns.filter((x) => x.entity.trim())) {
-      const min = Math.max(1, Math.round(n(s.min)) || 1);
-      lines.push(
-        '  event.addSpawn(spawn => {',
-        `    spawn.biomes = ${biomes}`,
-        `    spawn.entity = ${quote(s.entity.trim())}`,
-        // The mob's own category (monster, creature …), as a data file would take it.
-        '    spawn._category = spawn._entity.getCategory()',
-        `    spawn.weight = ${Math.max(1, Math.round(n(s.weight)) || 1)}`,
-        `    spawn.minCount = ${min}`,
-        `    spawn.maxCount = ${Math.max(min, Math.round(n(s.max)) || min)}`,
-        '  })',
-      );
-    }
-  } else {
-    const ids = holderSet(change.ids.join(',')) ?? [];
-    lines.push('WorldgenEvents.remove(event => {');
-    if (change.kind === 'removeSpawns') {
-      lines.push('  event.removeSpawns(spawns => {', `    spawns.biomes = ${biomes}`, `    spawns.mobs = ${filterCode(ids)}`, '  })');
-    } else {
-      const list = `[${(Array.isArray(ids) ? ids : [ids]).map(quote).join(', ')}]`;
-      for (const step of change.step ? [change.step] : STEPS) lines.push(`  event.removeFeatureById(${biomes}, ${quote(step)}, ${list})`);
-    }
-  }
-  lines.push('})');
-  return `${lines.join('\n')}\n`;
-}
-
 export function writeBiomeChange(change: BiomeChange, before: Json | null): string {
-  if (biomeScript()) return biomeChangeScript(change);
   // Fields of the other kinds go when the kind changes; unknown extra keys stay.
   const keep = { ...(before ?? {}) };
   for (const key of ['spawners', 'entity_types', 'features', 'steps']) delete keep[key];
-  const json: Json = { ...keep, type: `${loaderNamespace()}:${TYPES[change.kind]}`, biomes: holderSet(change.biomes) };
+  const json: Json = { ...keep, type: TYPES[change.kind], biomes: holderSet(change.biomes) };
   if (change.kind === 'addSpawns') {
     json.spawners = change.spawns
       .filter((s) => s.entity.trim())

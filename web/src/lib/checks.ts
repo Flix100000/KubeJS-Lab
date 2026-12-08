@@ -8,7 +8,6 @@ import { t } from './i18n.svelte';
 import { classFilterDenied } from './api';
 import { headerIssues } from './scriptHeaders';
 import { oldSyntaxIssues } from './oldSyntax';
-import { builtinTagNamespaces } from './target/tags';
 
 /** A change that makes a finding go away: replaces the text from `start` to `end`. */
 export interface Fix {
@@ -73,7 +72,7 @@ function loadKnown(): Promise<Known> {
     for (const list of [dataIds.lootTables, dataIds.advancements, dataIds.predicates, dataIds.itemModifiers]) for (const id of list ?? []) ids.add(id);
     const recipeTypes = new Set<string>();
     for (const ns of recipes) for (const type of ns.types) recipeTypes.add(type.id);
-    const mods = new Set([...builtinTagNamespaces(), ...meta.mods.map((m) => m.id)]);
+    const mods = new Set(['minecraft', 'c', 'neoforge', ...meta.mods.map((m) => m.id)]);
     return { events, groups: groupNames, ids, tags, common: [...new Set(common)], mods, recipeTypes };
   })().catch((error) => {
     known = null;
@@ -173,7 +172,7 @@ export async function checkAgainstGame(text: string, scriptType: ScriptType | nu
     else out.push({ ...base, message: t('check.headerMisspelled', { name: header.name, suggestion: issue.suggestion }) });
   }
 
-  // Code for another KubeJS.
+  // KubeJS 6 code.
   for (const issue of oldSyntaxIssues(text)) {
     if (issue.kind === 'onEvent') {
       const exists = issue.call && issue.replacement && k.events.has(issue.call);
@@ -185,8 +184,6 @@ export async function checkAgainstGame(text: string, scriptType: ScriptType | nu
       });
     } else if (issue.kind === 'nbt') {
       out.push({ start: issue.start, end: issue.end, message: t('check.nbt') });
-    } else if (issue.kind === 'components') {
-      out.push({ start: issue.start, end: issue.end, message: t('check.components') });
     } else if (!k.groups.has('LootEvents')) {
       out.push({ start: issue.start, end: issue.end, message: t('check.lootEvents') });
     }

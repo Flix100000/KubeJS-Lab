@@ -2,7 +2,6 @@
   // The wiki's front door: what can be done in this pack. The search leads, then the goals, then
   // the mods that bring something to scripts.
   import { t } from '../../i18n.svelte';
-  import { loaderName, targetOf } from '../../target';
   import { itemIcon } from '../../icons';
   import type { Meta } from '../data';
   import { GOALS, goalText, goalTitle } from '../goals';
@@ -29,7 +28,7 @@
 <div class="wiki-page home">
   <h1>{t('wiki.home.title')}</h1>
   {#if meta}
-    <p class="subtitle">Minecraft {meta.minecraft} · {loaderName(targetOf(meta))} {meta.loaderVersion ?? meta.neoforge} · KubeJS {meta.kubejs}</p>
+    <p class="subtitle">Minecraft {meta.minecraft} · NeoForge {meta.neoforge} · KubeJS {meta.kubejs}</p>
   {/if}
 
   <!-- svelte-ignore a11y_autofocus -->

@@ -1,10 +1,9 @@
 // Loot functions and conditions as form fields. Each known type (Minecraft 1.21.1, read from its
-// codecs, with the 1.20.1 variants below) lists its fields as paths into the JSON object; the editor reads and writes those paths
+// codecs) lists its fields as paths into the JSON object; the editor reads and writes those paths
 // in place, so keys the form does not know stay as they are. Unknown types are edited as JSON.
 
 import type { PickKind } from '../Picker.svelte';
 import { typeOf, type Json } from './model';
-import { getTarget, isLegacy } from '../target';
 
 export type ModifierKind = 'function' | 'condition';
 
@@ -168,73 +167,12 @@ export const CONDITIONS: ModifierSpec[] = [
   cond('reference', [{ kind: 'plain', placeholder: 'mypack:my_predicate', path: ['name'], label: 'reference', required: true }], () => ({ name: '' })),
 ];
 
-// ------------------------------------------------------------ Minecraft 1.20
-
-/** Minecraft 1.20's own variants: where a 1.21 type is missing or named or shaped differently. */
-const LEGACY_FUNCTIONS: Record<string, ModifierSpec | null> = {
-  'minecraft:enchanted_count_increase': fn('looting_enchant', [
-    { kind: 'provider', path: ['count'], label: 'countPerLevel', required: true },
-    { kind: 'number', integer: true, min: 0, path: ['limit'], label: 'limit' },
-  ], () => ({ count: { type: 'minecraft:uniform', min: 0, max: 1 } })),
-  'minecraft:enchant_randomly': fn('enchant_randomly', [{ kind: 'ids', ...ENCHANTMENT, path: ['enchantments'], label: 'enchantmentOptions' }]),
-  'minecraft:enchant_with_levels': fn('enchant_with_levels', [
-    { kind: 'provider', path: ['levels'], label: 'levels', required: true },
-    { kind: 'bool', path: ['treasure'], label: 'treasure' },
-  ], () => ({ levels: 30 })),
-  'minecraft:set_name': fn('set_name', [{ kind: 'text', path: ['name'], label: 'name' }], () => ({ name: '' })),
-  'minecraft:set_lore': fn('set_lore', [
-    { kind: 'texts', path: ['lore'], label: 'lore', required: true },
-    { kind: 'bool', path: ['replace'], label: 'replaceLore' },
-  ], () => ({ lore: [''] })),
-  'minecraft:set_components': fn('set_nbt', [{ kind: 'plain', placeholder: '{Damage:5}', path: ['tag'], label: 'nbtTag', required: true }], () => ({ tag: '{}' })),
-  'minecraft:set_item': null,
-  'minecraft:set_custom_model_data': null,
-};
-
-const LEGACY_CONDITIONS: Record<string, ModifierSpec | null> = {
-  'minecraft:random_chance': cond('random_chance', [{ kind: 'number', min: 0, max: 1, step: 0.05, path: ['chance'], label: 'chance', required: true }], () => ({ chance: 0.5 })),
-  'minecraft:random_chance_with_enchanted_bonus': cond('random_chance_with_looting', [
-    { kind: 'number', min: 0, max: 1, step: 0.01, path: ['chance'], label: 'chance', required: true },
-    { kind: 'number', min: 0, step: 0.01, path: ['looting_multiplier'], label: 'lootingMultiplier', required: true },
-  ], () => ({ chance: 0.025, looting_multiplier: 0.01 })),
-  'minecraft:match_tool': cond('match_tool', [
-    { kind: 'ids', pick: 'item', path: ['predicate', 'items'], label: 'toolItems' },
-    { kind: 'id', ...ENCHANTMENT, path: ['predicate', 'enchantments', 0, 'enchantment'], label: 'toolEnchantment' },
-    { kind: 'number', integer: true, min: 1, path: ['predicate', 'enchantments', 0, 'levels', 'min'], label: 'minLevel' },
-  ], () => ({ predicate: {} })),
-  'minecraft:location_check': cond('location_check', [
-    { kind: 'id', pick: 'other', registry: 'minecraft:worldgen/biome', path: ['predicate', 'biome'], label: 'biome' },
-    { kind: 'id', pick: 'other', registry: 'minecraft:dimension', path: ['predicate', 'dimension'], label: 'dimension' },
-  ], () => ({ predicate: {} })),
-  'neoforge:can_item_perform_ability': null,
-};
-
-/** Forge 1.20's "can the tool do this" condition. */
-const FORGE_TOOL_ACTION: ModifierSpec = {
-  id: 'forge:can_tool_perform_action',
-  kind: 'condition',
-  fields: [{ kind: 'select', options: ['shears_dig', 'axe_dig', 'pickaxe_dig', 'shovel_dig', 'hoe_dig', 'sword_dig', 'shears_harvest', 'axe_strip', 'till'], path: ['action'], label: 'ability', required: true }],
-  init: () => ({ action: 'shears_dig' }),
-};
-
-const swapped = (list: ModifierSpec[], legacy: Record<string, ModifierSpec | null>) =>
-  list.flatMap((spec) => (spec.id in legacy ? (legacy[spec.id] ? [legacy[spec.id]!] : []) : [spec]));
-const LEGACY_FUNCTION_LIST = swapped(FUNCTIONS, LEGACY_FUNCTIONS);
-const LEGACY_CONDITION_LIST = swapped(CONDITIONS, LEGACY_CONDITIONS);
-
-/** The loot functions or conditions of the target game. */
-export function specsOf(kind: ModifierKind): ModifierSpec[] {
-  if (!isLegacy()) return kind === 'function' ? FUNCTIONS : CONDITIONS;
-  if (kind === 'function') return LEGACY_FUNCTION_LIST;
-  return getTarget().loader === 'forge' ? [...LEGACY_CONDITION_LIST.slice(0, -1), FORGE_TOOL_ACTION, ...LEGACY_CONDITION_LIST.slice(-1)] : LEGACY_CONDITION_LIST;
-}
-
 /** The key that names the type: `function` or `condition`. */
 export const typeKey = (kind: ModifierKind) => kind;
 
 export function specOf(kind: ModifierKind, node: Json): ModifierSpec | null {
   const id = typeOf(node, typeKey(kind));
-  return specsOf(kind).find((s) => s.id === id) ?? null;
+  return (kind === 'function' ? FUNCTIONS : CONDITIONS).find((s) => s.id === id) ?? null;
 }
 
 /** A new function or condition of a type, with what it needs to be valid. */
