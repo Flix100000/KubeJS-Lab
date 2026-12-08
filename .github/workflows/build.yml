@@ -17,10 +17,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up Java 21
+      # Gradle runs on 21 (the last one listed becomes JAVA_HOME); the mod compiles and
+      # its tests run on the Java 17 toolchain that Minecraft 1.20.1 needs.
+      - name: Set up Java 17 and 21
         uses: actions/setup-java@v6
         with:
-          java-version: '21'
+          java-version: |
+            17
+            21
           distribution: 'temurin'
           cache: 'gradle'
 
@@ -60,6 +64,6 @@ jobs:
         with:
           name: ${{ steps.artifact.outputs.name }}
           path: |
-            build/libs/*.jar
-            !build/libs/*-sources.jar
+            forge/build/libs/*-forge.jar
+            fabric/build/libs/*-fabric.jar
           if-no-files-found: error
