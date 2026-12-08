@@ -41,7 +41,7 @@
   const biomePreset = $derived(BIOME_TAGS.includes(change.biomes) ? change.biomes : 'other');
   const missing = $derived(biomeChangeMissing(change));
   const h = (key: string) => helpFor([`help.biome.${key}`]);
-  const tagLabel = (tag: string) => t(`biome.tag.${tag.replace(/^#[a-z]+:is_/, '')}` as 'biome.tag.overworld');
+  const tagLabel = (tag: string) => t(`biome.tag.${tag.replace(/^#[a-z]+:(is_)?/, '')}` as 'biome.tag.overworld');
 
   /** Adds a biome from the picker to the list (a tag replaces it: tags cannot be mixed). */
   async function pickBiome() {
