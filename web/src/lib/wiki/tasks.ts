@@ -21,6 +21,7 @@ export const EVENT_FORMS: Record<string, string> = {
   'ItemEvents.modification': 'modifyItem',
   'BlockEvents.modification': 'modifyItem',
   'ItemEvents.toolTierRegistry': 'tier',
+  'ItemEvents.armorTierRegistry': 'armorTier',
   'StartupEvents.registry': 'item',
   'StartupEvents.modifyCreativeTab': 'creative',
   'ServerEvents.blockLootTables': 'blockDrops',

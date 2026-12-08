@@ -11,7 +11,6 @@ const OWN_ENTRY: string[] = Object.values(DEBUG_EVENTS);
 
 /** Events no form writes yet, with the ROADMAP-1.20.1.md milestone that adds one. */
 const PENDING: Record<string, string> = {
-  'ItemEvents.armorTierRegistry': '6.2',
   'ServerEvents.chestLootTables': '6.3',
   'ServerEvents.fishingLootTables': '6.3',
   'ServerEvents.giftLootTables': '6.3',

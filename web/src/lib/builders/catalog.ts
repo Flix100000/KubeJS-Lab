@@ -23,11 +23,12 @@ export interface BuilderCatalog {
 
 /**
  * Types that are not enums but take a name from a fixed list, as KubeJS reads them: tool tiers by
- * the name of Minecraft's `Tiers` (others come from `toolTierRegistry`), armour materials by id.
+ * the name of Minecraft's `Tiers` (others come from `toolTierRegistry`), armor materials by the
+ * name of `ArmorMaterials` (others come from `armorTierRegistry`).
  */
 const PSEUDO_ENUMS: [string, string[]][] = [
   ['net.minecraft.world.item.Tier', ['wood', 'stone', 'iron', 'gold', 'diamond', 'netherite']],
-  ['net.minecraft.core.Holder<net.minecraft.world.item.ArmorMaterial>', ['leather', 'chainmail', 'iron', 'gold', 'diamond', 'turtle', 'netherite', 'armadillo']],
+  ['net.minecraft.world.item.ArmorMaterial', ['leather', 'chainmail', 'iron', 'gold', 'diamond', 'turtle', 'netherite']],
 ];
 
 let loading: Promise<BuilderCatalog> | null = null;

@@ -105,6 +105,8 @@
   import { advancementIdOf, advancementPath, readAdvancement } from './lib/data/advancement';
   import { damageTypeIdOf, damageTypePath, readDamageType } from './lib/data/damageType';
   import { readTier, TIER_EVENT, tiersIn, VANILLA_TIERS } from './lib/forms/tier';
+  import { ARMOR_TIER_EVENT, armorTiersIn, readArmorTier, VANILLA_ARMOR } from './lib/forms/armorTier';
+  import ArmorTierForm, { type ArmorTierFormRequest } from './lib/forms/ArmorTierForm.svelte';
   import DebugLinesForm, { type DebugLinesFormRequest } from './lib/forms/DebugLinesForm.svelte';
   import { DEBUG_EVENTS, readDebugLines } from './lib/forms/debugLines';
   import { COMPOST_EVENT, readCompost, readReplace } from './lib/forms/small';
@@ -734,7 +736,7 @@
   const openForms = () =>
     [
       recipeForm, smallFormRequest, ruleFormRequest, spawnFormRequest, dropsFormRequest, creativeForm, viewerForm, callForm,
-      builderForm, modifyForm, tierFormRequest, debugLinesForm, oreForm, advancementForm,
+      builderForm, modifyForm, tierFormRequest, armorTierFormRequest, debugLinesForm, oreForm, advancementForm,
       damageTypeForm, biomeForm, paintingForm, soundForm, trimForm, lootForm,
     ].filter((f) => f !== null);
   const anyFormOpen = $derived(openForms().length > 0);
@@ -1382,6 +1384,37 @@
     placeCode(model, replace, line, indent, code);
   }
 
+  let armorTierFormRequest = $state<ArmorTierFormRequest | null>(null);
+
+  /** An armor material in a startup script: the one at the cursor, or a new one. */
+  async function armorTierFormAtCursor(spot: { event: EventSpot | null; call: CallSpot | null }) {
+    if (!editor) return;
+    const model = editor.getModel();
+    const position = editor.getPosition();
+    if (!model || !position) return;
+    const receiver = spot.event?.receiver ?? 'event';
+    const read = spot.call ? readArmorTier(spot.call, receiver, model.getValue()) : null;
+    if (spot.call && !read) status = { error: false, text: t('form.notReadable') };
+    const line = read && spot.call ? model.getPositionAt(spot.call.start).lineNumber : position.lineNumber;
+    const indent = read ? model.getLineContent(line).match(/^\s*/)![0] : indentAt(model, line);
+    const replace = read && spot.call ? { start: spot.call.start, end: spot.call.end } : null;
+    const code = await new Promise<string | null>((resolve) => {
+      armorTierFormRequest = {
+        call: read,
+        receiver,
+        indent,
+        wrap: !spot.event,
+        confirm: confirmFor(model, replace, line, indent),
+        resolve: (result) => {
+          armorTierFormRequest = null;
+          resolve(result);
+        },
+      };
+    });
+    if (code === null || model.isDisposed()) return;
+    placeCode(model, replace, line, indent, code);
+  }
+
   let debugLinesForm = $state<DebugLinesFormRequest | null>(null);
 
   /** A script's text: the open model if there is one, else the file, else nothing. */
@@ -1436,6 +1469,21 @@
         for (const name of tiersIn(text)) names.add(name);
       } catch {
         // An unreadable file adds no tiers.
+      }
+    }
+    return [...names];
+  }
+
+  /** Armor materials: Minecraft's and those the startup scripts define. */
+  async function knownArmorTiers(): Promise<string[]> {
+    const names = new Set(VANILLA_ARMOR);
+    for (const entry of entries) {
+      if (entry.dir || !/^startup_scripts\/.+\.js$/.test(entry.path)) continue;
+      try {
+        const text = openFiles.get(entry.path)?.model.getValue() ?? (await readFile(entry.path)).content;
+        for (const name of armorTiersIn(text)) names.add(name);
+      } catch {
+        // An unreadable file adds no materials.
       }
     }
     return [...names];
@@ -1570,9 +1618,12 @@
     if (modifyAt(model.getValue(), offset).event) return modifyFormAtCursor(null);
     const tierSpot = spotAt(model.getValue(), offset, [TIER_EVENT]);
     if (tierSpot.event) return tierFormAtCursor(tierSpot);
+    const armorSpot = spotAt(model.getValue(), offset, [ARMOR_TIER_EVENT]);
+    if (armorSpot.event) return armorTierFormAtCursor(armorSpot);
     try {
       const catalog = await loadBuilderCatalog();
       catalog.enums.set('net.minecraft.world.item.Tier', await knownTiers());
+      catalog.enums.set('net.minecraft.world.item.ArmorMaterial', await knownArmorTiers());
       const source = model.getValue();
       const spot = builderAt(source, offset);
       if (!spot.event && !spot.found && !preset) {
@@ -1589,12 +1640,14 @@
             { value: 'block', label: t('form.choose.modifyBlock') },
             { value: 'creative', label: t('form.choose.creative') },
             { value: 'tier', label: t('form.choose.tier') },
+            { value: 'armorTier', label: t('form.choose.armorTier') },
           ].filter((c) => isTaskAvailable(c.value)),
           onchoice: (value) => (chosen = value),
         });
         if (confirmed === null) return;
         if (chosen === 'creative') return creativeFormAtCursor({ event: null, call: null });
         if (chosen === 'tier') return tierFormAtCursor({ event: null, call: null });
+        if (chosen === 'armorTier') return armorTierFormAtCursor({ event: null, call: null });
         if (chosen !== 'builder') return modifyFormAtCursor(chosen as ModifyKind);
       }
       const call = spot.found ? await readBuilderCall(catalog, spot.found.expression, source, spot.found.registry) : null;
@@ -1680,6 +1733,7 @@
     block: 'startup_scripts/blocks.js',
     modifyItem: 'startup_scripts/item_changes.js',
     tier: 'startup_scripts/tool_tiers.js',
+    armorTier: 'startup_scripts/armor_tiers.js',
     creative: 'startup_scripts/creative_tabs.js',
     effect: 'startup_scripts/effects.js',
     potion: 'startup_scripts/potions.js',
@@ -1763,6 +1817,8 @@
         }
         case 'tier':
           return await tierFormAtCursor({ event: null, call: null });
+        case 'armorTier':
+          return await armorTierFormAtCursor({ event: null, call: null });
         case 'creative':
           return await creativeFormAtCursor({ event: null, call: null });
         case 'recipe': {
@@ -3276,6 +3332,9 @@
 {/if}
 {#if tierFormRequest}
   <TierForm request={tierFormRequest} pick={pickFor} />
+{/if}
+{#if armorTierFormRequest}
+  <ArmorTierForm request={armorTierFormRequest} pick={pickFor} />
 {/if}
 {#if oreForm}
   <OreForm request={oreForm} pick={pickFor} />

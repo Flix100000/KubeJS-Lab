@@ -22,6 +22,7 @@ export const START_GROUPS: { id: string; tasks: StartTask[] }[] = [
       { id: 'block', icon: 'minecraft:emerald_block', writes: 'startup_scripts/x.js' },
       { id: 'modifyItem', icon: 'minecraft:anvil', writes: 'startup_scripts/x.js' },
       { id: 'tier', icon: 'minecraft:diamond_pickaxe', writes: 'startup_scripts/x.js' },
+      { id: 'armorTier', icon: 'minecraft:diamond_chestplate', writes: 'startup_scripts/x.js' },
       { id: 'creative', icon: 'minecraft:chest', writes: 'startup_scripts/x.js' },
       { id: 'effect', icon: 'minecraft:experience_bottle', writes: 'startup_scripts/x.js' },
       { id: 'potion', icon: 'minecraft:potion', writes: 'startup_scripts/x.js' },
