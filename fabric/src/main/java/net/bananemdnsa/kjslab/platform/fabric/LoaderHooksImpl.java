@@ -7,7 +7,11 @@ import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
+import com.google.gson.JsonElement;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.loot.LootDataType;
+import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.net.URISyntaxException;
@@ -81,6 +85,14 @@ public final class LoaderHooksImpl {
         } catch (URISyntaxException | RuntimeException e) {
             return null;
         }
+    }
+
+    public static LootTable parseLootTable(ResourceLocation id, JsonElement json) {
+        LootTable table = LootDataType.TABLE.parser().fromJson(json, LootTable.class);
+        if (table == null) {
+            throw new IllegalArgumentException("it is empty");
+        }
+        return table;
     }
 
     public static String loaderVersion() {

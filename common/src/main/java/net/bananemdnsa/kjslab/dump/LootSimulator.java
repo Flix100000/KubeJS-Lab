@@ -29,6 +29,7 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParam;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSet;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
+import net.bananemdnsa.kjslab.KjsLab;
 import net.bananemdnsa.kjslab.platform.LoaderHooks;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.storage.loot.LootDataType;
@@ -218,15 +219,8 @@ public final class LootSimulator {
                 throw new Invalid(tooMany);
             }
             try {
-                LootTable parsed = LootDataType.TABLE.parser().fromJson(json, LootTable.class);
-                if (parsed == null) {
-                    throw new Invalid("The table cannot be read: it is empty");
-                }
-                return parsed;
+                return LoaderHooks.parseLootTable(new ResourceLocation(KjsLab.MOD_ID, "simulated"), json);
             } catch (RuntimeException e) {
-                if (e instanceof Invalid) {
-                    throw e;
-                }
                 throw new Invalid("The table cannot be read: " + e.getMessage());
             }
         }

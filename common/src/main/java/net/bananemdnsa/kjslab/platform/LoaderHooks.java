@@ -1,7 +1,10 @@
 package net.bananemdnsa.kjslab.platform;
 
 import dev.architectury.injectables.annotations.ExpectPlatform;
+import com.google.gson.JsonElement;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.List;
@@ -54,6 +57,15 @@ public final class LoaderHooks {
      */
     @ExpectPlatform
     public static String modOf(Class<?> type) {
+        throw new AssertionError();
+    }
+
+    /**
+     * Reads a loot table from data pack JSON. Throws with the reason if it is not one. Forge
+     * reads tables only inside its own loot context, so each loader does it its way.
+     */
+    @ExpectPlatform
+    public static LootTable parseLootTable(ResourceLocation id, JsonElement json) {
         throw new AssertionError();
     }
 

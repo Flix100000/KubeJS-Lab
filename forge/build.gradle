@@ -9,6 +9,14 @@ architectury {
 
 loom {
     accessWidenerPath = project(':common').loom.accessWidenerPath
+    runs {
+        client {
+            // runClient -PdevWorld=<name>: opens (or creates) that world and runs /kjslab, for tests.
+            if (project.hasProperty('devWorld')) {
+                property 'kjslab.devWorld', project.property('devWorld').toString()
+            }
+        }
+    }
     forge {
         // The access widener becomes Forge's access transformer in the jar.
         convertAccessWideners = true

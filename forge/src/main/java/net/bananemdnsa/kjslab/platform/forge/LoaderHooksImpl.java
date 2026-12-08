@@ -2,7 +2,12 @@ package net.bananemdnsa.kjslab.platform.forge;
 
 import net.bananemdnsa.kjslab.EditorPermissions;
 import net.bananemdnsa.kjslab.KjsLab;
+import com.google.gson.JsonElement;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.storage.loot.LootDataType;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraftforge.common.ForgeHooks;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.common.MinecraftForge;
@@ -77,6 +82,14 @@ public final class LoaderHooksImpl {
         }
         Module module = type.getModule();
         return module.isNamed() ? modules.get(module.getName()) : null;
+    }
+
+    public static LootTable parseLootTable(ResourceLocation id, JsonElement json) {
+        LootTable table = ForgeHooks.loadLootTable(LootDataType.TABLE.parser(), id, json, true);
+        if (table == null) {
+            throw new IllegalArgumentException("it is empty");
+        }
+        return table;
     }
 
     public static String loaderVersion() {

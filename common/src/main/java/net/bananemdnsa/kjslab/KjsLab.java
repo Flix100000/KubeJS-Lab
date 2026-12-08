@@ -8,6 +8,7 @@ import dev.architectury.event.events.common.LifecycleEvent;
 import dev.architectury.event.events.common.PlayerEvent;
 import dev.architectury.platform.Platform;
 import net.bananemdnsa.kjslab.client.ClientEditor;
+import net.bananemdnsa.kjslab.client.DevWorld;
 import net.bananemdnsa.kjslab.client.InspectKey;
 import net.bananemdnsa.kjslab.command.EditorCommand;
 import net.bananemdnsa.kjslab.net.EditorNetwork;
@@ -80,6 +81,7 @@ public final class KjsLab {
     /** Game client only, after {@link #init()}. */
     public static void initClient() {
         ClientEditor.init();
+        DevWorld.init();
         InspectKey.init();
     }
 }

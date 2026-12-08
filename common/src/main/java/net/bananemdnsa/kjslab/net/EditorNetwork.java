@@ -59,7 +59,9 @@ public final class EditorNetwork {
 
     /** Whether this player's game has KubeJS Lab and can show the editor. */
     public static boolean canOpen(ServerPlayer player) {
-        return NetworkManager.canPlayerReceive(player, OPEN_EDITOR);
+        // Architectury 9 on Forge has the client report its C2S ids instead of the ones it can
+        // receive, so a game with this mod shows up as knowing REQUEST. Fabric reports correctly.
+        return NetworkManager.canPlayerReceive(player, OPEN_EDITOR) || NetworkManager.canPlayerReceive(player, REQUEST);
     }
 
     public static void openEditor(ServerPlayer player, String route) {
