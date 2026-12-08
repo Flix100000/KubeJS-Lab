@@ -13,8 +13,6 @@ export type Feature =
   | 'biomeModifiers'
   /** Global loot modifiers (NeoForge, Forge). */
   | 'lootModifiers'
-  /** `BlockEvents.drops` and `EntityEvents.drops` (KubeJS 7). */
-  | 'dropEvents'
   /** Key bindings from scripts (KubeJS 7). */
   | 'keyBinds'
   /** `ServerEvents.basicCommand` (KubeJS 7). */
@@ -34,7 +32,6 @@ export function hasFeature(feature: Feature, t: Target = getTarget()): boolean {
     case 'dataEnchantments':
     case 'dataPaintings':
     case 'jukeboxSongs':
-    case 'dropEvents':
     case 'keyBinds':
     case 'basicCommands':
     case 'dataComponents':
