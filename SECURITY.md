@@ -5,6 +5,7 @@
 | Version                  | Supported |
 | ------------------------ | --------- |
 | Latest release (1.21.1)  | Yes       |
+| Latest release (1.20.1)  | Yes       |
 | Older releases           | No        |
 
 ## What counts as a security issue

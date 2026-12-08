@@ -58,6 +58,8 @@ open the matching form.
 | --------- | --------------- | ----------------- | ---- |
 | 1.21.1    | NeoForge 21.1.x | KubeJS 7 (2101.7) | 21   |
 
+This is the 1.21.1 version. For Minecraft 1.20.1 on Forge or Fabric see [Versions](#versions).
+
 Any current browser works. The editor runs offline and only talks to your game.
 
 ## Getting started
@@ -107,6 +109,21 @@ can hand out each part separately:
 | `kjslab.files.read.game`     | Reading the game's configs and logs     |
 
 Each change made through the editor is written to an audit log in the `kjslab/` folder of the game directory.
+
+## Versions
+
+Each Minecraft version has its own branch and its own release. They are built separately, so a fix may reach one
+version before the other.
+
+| Minecraft | Loaders        | KubeJS | Branch   | File                          |
+| --------- | -------------- | ------ | -------- | ----------------------------- |
+| 1.21.1    | NeoForge       | 7      | `1.21.1` | `kjslab-<version>-1.21.1.jar` |
+| 1.20.1    | Forge, Fabric  | 6      | `1.20.1` | `kjslab-<version>-1.20.1-forge.jar`, `…-fabric.jar` |
+
+Some features depend on what the game version can do. On 1.20.1 there are no forms for enchantments, global
+loot modifiers, key bindings, custom commands or KubeJS' JSON settings, because Minecraft 1.20 or KubeJS 6 has no
+place for them. See the [1.20.1 README](https://github.com/Flix100000/KubeJS-Lab/tree/1.20.1#readme) for its
+requirements.
 
 ## Bugs and ideas
 

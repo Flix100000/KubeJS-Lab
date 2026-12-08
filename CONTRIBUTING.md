@@ -39,6 +39,10 @@ cd KubeJS-Lab
 ./gradlew build
 ```
 
+This branch (`1.21.1`, the default) is the Minecraft 1.21.1 version for NeoForge. The 1.20.1 version for Forge and
+Fabric lives on the `1.20.1` branch, with its own code and setup. A change meant for several versions goes to each
+branch on its own.
+
 Use the Gradle wrapper (`./gradlew`, `gradlew.bat` on Windows) instead of a locally installed Gradle so everyone
 builds with the same version.
 
