@@ -24,6 +24,7 @@
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
   import { MINES_LIKE, newTier, VANILLA_TIERS, wrapTier, writeTier, type TierProp } from './tier';
+  import { commonTag } from '../target/tags';
 
   interface Props {
     request: TierFormRequest;
@@ -102,7 +103,7 @@
     {/each}
     <div class="field">
       <span class="label">{t('tier.prop.repairIngredient')} <HelpButton entry={h('repairIngredient')} /></span>
-      <IdInput bind:value={tier.values.repairIngredient} kind="item" {pick} placeholder="#c:gems/ruby" />
+      <IdInput bind:value={tier.values.repairIngredient} kind="item" {pick} placeholder={`#${commonTag('gems', 'ruby')}`} />
       <HelpText entry={h('repairIngredient')} />
     </div>
     <div class="field">
