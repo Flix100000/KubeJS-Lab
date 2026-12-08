@@ -45,7 +45,7 @@ export const START_GROUPS: { id: string; tasks: StartTask[] }[] = [
   {
     id: 'world',
     tasks: [
-      { id: 'ore', icon: 'minecraft:diamond_ore', writes: 'data/x.json', needs: 'biomeModifiers' },
+      { id: 'ore', icon: 'minecraft:diamond_ore', writes: 'data/x.json' },
       { id: 'biome', icon: 'minecraft:oak_sapling', writes: 'data/x.json' },
       { id: 'blockDrops', icon: 'minecraft:iron_pickaxe', writes: 'server_scripts/x.js' },
       { id: 'entityDrops', icon: 'minecraft:bone', writes: 'server_scripts/x.js' },

@@ -23,7 +23,7 @@
   import HelpToggle from '../help/HelpToggle.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
-  import { BIOME_PRESETS, newOre, oreMissing, orePaths, REPLACES, writeOre } from './ore';
+  import { BIOME_PRESETS, newOre, oreMissing, orePaths, oreScript, REPLACES, writeOre, writeOreScript } from './ore';
 
   interface Props {
     request: OreFormRequest;
@@ -41,6 +41,11 @@
   const biomePreset = $derived(BIOME_PRESETS.includes(ore.biomes) ? ore.biomes : 'other');
 
   const missing = $derived(oreMissing(ore));
+  /** The files a save writes: on Fabric a startup script in place of the biome modifier. */
+  const oreFiles = (id: string) => {
+    const paths = orePaths(id);
+    return [paths.configured, paths.placed, oreScript() ? paths.script : paths.modifier];
+  };
   const h = (key: string) => helpFor([`help.ore.${key}`]);
 
   let saving = $state(false);
@@ -50,11 +55,12 @@
     try {
       const paths = orePaths(ore.id);
       const text = writeOre(ore, start.files);
-      const done = await start.save([
+      const files = [
         { path: paths.configured, content: text.configured },
         { path: paths.placed, content: text.placed },
-        { path: paths.modifier, content: text.modifier },
-      ]);
+        oreScript() ? { path: paths.script, content: writeOreScript(ore) } : { path: paths.modifier, content: text.modifier },
+      ];
+      const done = await start.save(files);
       if (done) start.close();
     } finally {
       saving = false;
@@ -167,8 +173,8 @@
       <HelpText entry={h('biomes')} />
     </div>
 
-    <p class="hint">{t('ore.files', { files: Object.values(orePaths(ore.id)).join(', ') })}</p>
-    <EffectNote effect="dataRestart" />
+    <p class="hint">{t('ore.files', { files: oreFiles(ore.id).join(', ') })}</p>
+    <EffectNote effect={oreScript() ? 'restart' : 'dataRestart'} />
     <p class="hint">{t('ore.newChunks')}</p>
     {#if missing.length}<p class="warn">{t('ore.missing')}</p>{/if}
 

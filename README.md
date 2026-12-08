@@ -124,7 +124,8 @@ version before the other.
 Some features depend on what the game version can do. On 1.20.1 there are no forms for enchantments, global
 loot modifiers, key bindings, custom commands or KubeJS' JSON settings, because Minecraft 1.20 or KubeJS 6 has no
 place for them. Biome changes are written as Forge biome modifiers on Forge and as KubeJS `WorldgenEvents`
-scripts on Fabric, and adding ores needs Forge. The recipe viewer form needs JEI (Forge) or REI.
+scripts on Fabric. On Fabric an ore's biomes go into a small startup script that uses Fabric API, because
+KubeJS 6 switched its own `addOre` off on 1.20. The recipe viewer form needs JEI (Forge) or REI.
 
 ## Bugs and ideas
 

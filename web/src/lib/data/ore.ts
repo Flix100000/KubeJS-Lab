@@ -5,8 +5,12 @@
 //   data/<ns>/forge/biome_modifier/<name>.json          in which biomes (Forge only)
 //
 // Keys the form does not know are kept when an existing ore is edited.
+//
+// Fabric has no biome modifiers, and KubeJS 6's `addOre` is switched off on 1.20: there the
+// biome part is a startup script (startup_scripts/ores/<name>.js) that hands the placed feature
+// to Fabric API. The form reads that script back from its own lines.
 
-import { holderSet, holderText } from './biome';
+import { biomeScript, holderSet, holderText } from './biome';
 import { BIOME_MODIFIER_FOLDER } from '../target/paths';
 
 type Json = Record<string, unknown>;
@@ -48,7 +52,12 @@ export interface OreFiles {
   configured: Json | null;
   placed: Json | null;
   modifier: Json | null;
+  /** The startup script on Fabric. */
+  script?: string | null;
 }
+
+/** Whether ores are written as a WorldgenEvents script (Fabric). */
+export const oreScript = biomeScript;
 
 export const newOre = (): Ore => ({
   id: 'kubejs:',
@@ -68,14 +77,18 @@ export const newOre = (): Ore => ({
   step: 'underground_ores',
 });
 
-export function orePaths(id: string): { configured: string; placed: string; modifier: string } {
+export function orePaths(id: string): { configured: string; placed: string; modifier: string; script: string } {
   const [ns, name] = id.includes(':') ? id.split(':', 2) : ['kubejs', id];
   return {
     configured: `data/${ns}/worldgen/configured_feature/${name}.json`,
     placed: `data/${ns}/worldgen/placed_feature/${name}.json`,
     modifier: `data/${ns}/${BIOME_MODIFIER_FOLDER}/${name}.json`,
+    script: `startup_scripts/ores/${ns === 'kubejs' ? '' : `${ns}_`}${name.replace(/\//g, '_')}.js`,
   };
 }
+
+/** Whether a path is where the ore form puts its scripts. */
+export const isOreScriptPath = (path: string) => /^startup_scripts\/ores\/[^/]+\.js$/.test(path);
 
 /** The ore id a path belongs to, if it is one of the three ore files. */
 export function oreIdOf(path: string): string | null {
@@ -167,6 +180,9 @@ export function readOre(id: string, files: OreFiles): Ore {
   const modifier = files.modifier;
   if (modifier && holderText(modifier.biomes)) ore.biomes = holderText(modifier.biomes);
   if (modifier && typeof modifier.step === 'string') ore.step = modifier.step;
+  const script = files.script ? readOreScript(files.script) : null;
+  if (script?.biomes) ore.biomes = script.biomes;
+  if (script) ore.step = script.step;
   return ore;
 }
 
@@ -219,4 +235,59 @@ export function writeOre(ore: Ore, before: OreFiles): { configured: string; plac
   };
   const text = (j: unknown) => `${JSON.stringify(j, null, 2)}\n`;
   return { configured: text(configured), placed: text(placed), modifier: text(modifier) };
+}
+
+const quote = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+
+/**
+ * The biome part of the ore on Fabric: a startup script that adds the placed feature to the
+ * biomes through Fabric API. KubeJS 6's own `WorldgenEvents.add` / `addOre` only logs "not
+ * supported in 1.20", so the script calls Fabric API directly. The vein and its placement stay
+ * the two data files.
+ */
+export function writeOreScript(ore: Ore): string {
+  const set = holderSet(ore.biomes) ?? [];
+  const list = Array.isArray(set) ? set : [set];
+  const selector =
+    list.length === 1 && list[0].startsWith('#')
+      ? `$BiomeSelectors.tag($TagKey.create($Registries.BIOME, ${quote(list[0].slice(1))}))`
+      : `$BiomeSelectors.includeByKey(${list.map((id) => `$ResourceKey.create($Registries.BIOME, ${quote(id)})`).join(', ')})`;
+  const lines = [
+    `// ${ore.id}: made with KubeJS Lab's ore form. Adds the ore's placed feature to its biomes`,
+    '// through Fabric API; the vein and its placement are the data files of the same name.',
+    '(() => {',
+    "  const $BiomeModifications = Java.loadClass('net.fabricmc.fabric.api.biome.v1.BiomeModifications')",
+    "  const $BiomeSelectors = Java.loadClass('net.fabricmc.fabric.api.biome.v1.BiomeSelectors')",
+    "  const $Registries = Java.loadClass('net.minecraft.core.registries.Registries')",
+    "  const $ResourceKey = Java.loadClass('net.minecraft.resources.ResourceKey')",
+    "  const $TagKey = Java.loadClass('net.minecraft.tags.TagKey')",
+    '  $BiomeModifications.addFeature(',
+    `    ${selector},`,
+    `    ${quote(ore.step || 'underground_ores')},`,
+    `    $ResourceKey.create($Registries.PLACED_FEATURE, ${quote(ore.id)})`,
+    '  )',
+    '})()',
+  ];
+  return `${lines.join('\n')}\n`;
+}
+
+const STRING = String.raw`'((?:[^'\\]|\\.)*)'`;
+const unquote = (s: string) => s.replace(/\\(.)/g, '$1');
+
+/** What the ore script says: the ore id, its biomes and step; null if it is no ore script. */
+export function readOreScript(text: string): { id: string; biomes: string; step: string } | null {
+  const add = text.indexOf('BiomeModifications.addFeature(');
+  if (add < 0) return null;
+  const call = text.slice(add);
+  const id = call.match(new RegExp(String.raw`PLACED_FEATURE\s*,\s*${STRING}`));
+  if (!id) return null;
+  const tag = call.match(new RegExp(String.raw`BiomeSelectors\.tag\([^)]*?BIOME\s*,\s*${STRING}`));
+  const keys = [...(call.match(/BiomeSelectors\.includeByKey\(([\s\S]*?)\),\s*\n/)?.[1] ?? '').matchAll(new RegExp(String.raw`BIOME\s*,\s*${STRING}`, 'g'))].map((m) => unquote(m[1]));
+  // The second argument, on its own line after the biome selector.
+  const step = call.match(new RegExp(String.raw`addFeature\(\s*\n.*,\s*\n\s*${STRING}\s*,`));
+  return {
+    id: unquote(id[1]),
+    biomes: tag ? `#${unquote(tag[1])}` : keys.join(', '),
+    step: step ? unquote(step[1]) : 'underground_ores',
+  };
 }

@@ -93,7 +93,7 @@
   import OreForm, { type OreFormRequest } from './lib/data/OreForm.svelte';
   import AdvancementForm, { type AdvancementFormRequest } from './lib/data/AdvancementForm.svelte';
   import DamageTypeForm, { type DamageTypeFormRequest } from './lib/data/DamageTypeForm.svelte';
-  import { oreIdOf, orePaths, readOre } from './lib/data/ore';
+  import { isOreScriptPath, oreIdOf, orePaths, oreScript, readOre, readOreScript } from './lib/data/ore';
   import BiomeForm, { type BiomeFormRequest } from './lib/data/BiomeForm.svelte';
   import PaintingForm, { type PaintingFormRequest } from './lib/data/PaintingForm.svelte';
   import SoundForm, { type SoundFormRequest } from './lib/data/SoundForm.svelte';
@@ -1516,9 +1516,11 @@
 
   async function openOreForm(id: string | null) {
     const paths = id ? orePaths(id) : null;
+    // Fabric: the biomes are in a startup script in place of the biome modifier.
+    const script = paths && oreScript() && entries.some((e) => e.path === paths.script) ? (await readFile(paths.script)).content : null;
     const files = paths
-      ? { configured: await readJson(paths.configured), placed: await readJson(paths.placed), modifier: await readJson(paths.modifier) }
-      : { configured: null, placed: null, modifier: null };
+      ? { configured: await readJson(paths.configured), placed: await readJson(paths.placed), modifier: oreScript() ? null : await readJson(paths.modifier), script }
+      : { configured: null, placed: null, modifier: null, script: null };
     oreForm = { ore: id ? readOre(id, files) : null, files, save: writeFilesTogether, close: () => (oreForm = null) };
   }
 
@@ -1867,6 +1869,10 @@
 
   async function formAtCursor() {
     if (!editor || formKind === null || showBlocks) return;
+    if (formKind === 'builder' && current && isOreScriptPath(current)) {
+      const ore = readOreScript(editor.getModel()?.getValue() ?? '');
+      if (ore) return openOreForm(ore.id);
+    }
     if (formKind === 'builder') return builderFormAtCursor();
     if (formKind === 'loot') return lootFormForFile();
     if (formKind === 'data') return dataFormForFile();

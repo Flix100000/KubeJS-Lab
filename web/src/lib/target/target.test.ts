@@ -91,10 +91,6 @@ describe('events', () => {
 });
 
 describe('features', () => {
-  it('has biome modifiers on Forge only', () => {
-    expect(hasFeature('biomeModifiers', FORGE)).toBe(true);
-    expect(hasFeature('biomeModifiers', FABRIC)).toBe(false);
-  });
   it('has a recipe viewer only with its mod', () => {
     setMods(['kubejs', 'jei']);
     expect(hasFeature('recipeViewer', FORGE)).toBe(true);

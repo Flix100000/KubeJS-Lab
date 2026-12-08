@@ -15,16 +15,12 @@ export function legacyViewerOf(t: Target = getTarget()): 'JEIEvents' | 'REIEvent
 }
 
 export type Feature =
-  /** Biome modifiers: add features or spawns to biomes with a data file (Forge only). */
-  | 'biomeModifiers'
   /** Recipe viewer events: JEI's or REI's (see legacyViewerOf). */
-  | 'recipeViewer';
+  'recipeViewer';
 
 export function hasFeature(feature: Feature, t: Target = getTarget()): boolean {
   switch (feature) {
     case 'recipeViewer':
       return legacyViewerOf(t) !== null;
-    case 'biomeModifiers':
-      return t.loader !== 'fabric';
   }
 }
