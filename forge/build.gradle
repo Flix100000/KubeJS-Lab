@@ -15,6 +15,16 @@ loom {
             if (project.hasProperty('devWorld')) {
                 property 'kjslab.devWorld', project.property('devWorld').toString()
             }
+            // runClient -PdevServer=<address>: joins that server and runs /kjslab and /kjslab web.
+            if (project.hasProperty('devServer')) {
+                property 'kjslab.devServer', project.property('devServer').toString()
+                // The dev server's ops.json names this player.
+                programArgs '--username', 'Dev'
+            }
+        }
+        server {
+            // Own folder, so a dev server and a dev client can run side by side.
+            runDir 'run-server'
         }
     }
     forge {
