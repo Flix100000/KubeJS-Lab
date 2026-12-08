@@ -5,7 +5,7 @@
 import { getMods, getTarget, type Target } from './index';
 
 /** KubeJS 6's own events, by group (from KubeJS 2001.6.5). */
-const KUBEJS6: Record<string, string[]> = {
+export const KUBEJS6: Record<string, string[]> = {
   BlockEvents: ['broken', 'detectorChanged', 'detectorPowered', 'detectorUnpowered', 'farmlandTrampled', 'leftClicked', 'modification', 'placed', 'rightClicked'],
   ClientEvents: ['atlasSpriteRegistry', 'highPriorityAssets', 'init', 'lang', 'leftDebugInfo', 'loggedIn', 'loggedOut', 'paintScreen', 'painterUpdated', 'rightDebugInfo', 'tick'],
   EntityEvents: ['checkSpawn', 'death', 'hurt', 'spawned'],

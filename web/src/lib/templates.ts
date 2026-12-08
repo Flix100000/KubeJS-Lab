@@ -20,7 +20,6 @@ const BY_TYPE: Record<'startup' | 'server' | 'client', { key: TemplateKey; event
     { key: 'blocks', event: 'StartupEvents.registry', content: "StartupEvents.registry('block', event => {\n  event.create('example_block')\n})\n" },
   ],
   client: [
-    { key: 'tooltips', event: 'ItemEvents.modifyTooltips', content: 'ItemEvents.modifyTooltips(event => {\n  \n})\n' },
     { key: 'tooltips', event: 'ItemEvents.tooltip', content: 'ItemEvents.tooltip(event => {\n  \n})\n' },
   ],
 };

@@ -33,8 +33,7 @@ type SnippetId =
   | 'tags'
   | 'registerItem'
   | 'registerBlock'
-  | 'tooltip'
-  | 'tooltipOld';
+  | 'tooltip';
 
 const TEMPLATES: Template[] = [
   { id: 'recipes', label: 'ServerEvents.recipes', type: 'server', event: 'ServerEvents.recipes',
@@ -61,9 +60,7 @@ const TEMPLATES: Template[] = [
     body: "StartupEvents.registry('item', event => {\n\tevent.create('${1:example_item}')$0\n})" },
   { id: 'registerBlock', label: "StartupEvents.registry('block')", type: 'startup', event: 'StartupEvents.registry',
     body: "StartupEvents.registry('block', event => {\n\tevent.create('${1:example_block}')$0\n})" },
-  { id: 'tooltip', label: 'ItemEvents.modifyTooltips', type: 'client', event: 'ItemEvents.modifyTooltips',
-    body: "ItemEvents.modifyTooltips(event => {\n\tevent.add('${1:minecraft:stick}', '${2:A helpful line}')\n})" },
-  { id: 'tooltipOld', label: 'ItemEvents.tooltip', type: 'client', event: 'ItemEvents.tooltip',
+  { id: 'tooltip', label: 'ItemEvents.tooltip', type: 'client', event: 'ItemEvents.tooltip',
     body: "ItemEvents.tooltip(event => {\n\tevent.add('${1:minecraft:stick}', '${2:A helpful line}')\n})" },
 ];
 

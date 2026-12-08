@@ -38,17 +38,18 @@ const REFS: Record<string, WikiRef[]> = {
     { kind: 'event', id: 'ServerEvents.commandRegistry' },
   ],
   world: [
-    { kind: 'event', id: 'BlockEvents.drops' },
-    { kind: 'event', id: 'EntityEvents.drops' },
+    { kind: 'event', id: 'ServerEvents.blockLootTables' },
+    { kind: 'event', id: 'ServerEvents.entityLootTables' },
+    { kind: 'group', id: 'WorldgenEvents' },
     { kind: 'registry', id: 'minecraft:worldgen/biome' },
   ],
   progress: [
-    { kind: 'registry', id: 'minecraft:enchantment' },
     { kind: 'registry', id: 'minecraft:damage_type' },
   ],
   looks: [
-    { kind: 'event', id: 'ItemEvents.modifyTooltips' },
-    { kind: 'group', id: 'RecipeViewerEvents' },
+    { kind: 'event', id: 'ItemEvents.tooltip' },
+    { kind: 'group', id: 'JEIEvents' },
+    { kind: 'group', id: 'REIEvents' },
   ],
 };
 

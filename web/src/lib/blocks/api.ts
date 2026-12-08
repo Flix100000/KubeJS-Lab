@@ -341,7 +341,6 @@ function signature(state: CallState, overload: Overload): string {
 /** Event methods the tag and tooltip forms can show. */
 const FORM_METHODS: Record<string, string[]> = {
   'ServerEvents.tags': ['add', 'remove', 'removeAll', 'removeAllTagsFrom'],
-  'ItemEvents.modifyTooltips': ['add'],
   'ItemEvents.tooltip': ['add'],
   'ItemEvents.modification': ['modify'],
   'BlockEvents.modification': ['modify'],

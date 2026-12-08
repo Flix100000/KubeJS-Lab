@@ -121,8 +121,15 @@ function scanServer(path: string, text: string): PackCard[] {
       continue;
     }
     const target = firstId([(node as { expression: { arguments: AnyNode[] } }).expression.arguments[0]]) ?? '';
-    if (name === 'BlockEvents.drops' || name === 'EntityEvents.drops') {
-      out.push({ section: 'drops', kind: name === 'BlockEvents.drops' ? 'blockDrops' : 'entityDrops', title: target, icon: name === 'BlockEvents.drops' && target ? target : undefined, path, line });
+    if (name === 'ServerEvents.blockLootTables' || name === 'ServerEvents.entityLootTables') {
+      // The target is the first id inside: `event.modifyBlock('minecraft:stone', …)`.
+      const block = name === 'ServerEvents.blockLootTables';
+      for (const s of callbackBody(node)) {
+        if (s.type !== 'ExpressionStatement') continue;
+        const root = rootCall(s.expression as AnyNode);
+        const id = root ? firstId((root.call as { arguments: unknown }).arguments) ?? '' : '';
+        out.push({ section: 'drops', kind: block ? 'blockDrops' : 'entityDrops', title: id, icon: block && id ? id : undefined, path, line: lineAt(text, s.start) });
+      }
     } else if (name === 'EntityEvents.checkSpawn' || name === 'EntityEvents.spawned') {
       out.push({ section: 'drops', kind: name === 'EntityEvents.checkSpawn' ? 'spawnBlock' : 'spawnEquip', title: target, path, line });
     } else if (name === 'ServerEvents.compostableRecipes') {
