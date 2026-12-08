@@ -1,0 +1,38 @@
+architectury {
+    common rootProject.enabled_platforms.split(',')
+}
+
+// Java files that do not build on 1.20.1 / KubeJS 6 yet: left out of the compile until the
+// milestone that ports them (see ROADMAP-1.20.1.md). One path per line, relative to the source root.
+def pending = { String name ->
+    file(name).readLines().collect { it.trim() }.findAll { it && !it.startsWith('#') }
+}
+sourceSets {
+    main.java.exclude pending('port-pending.txt')
+    test.java.exclude pending('port-pending-tests.txt')
+}
+
+dependencies {
+    // Only for @Environment and the like; the common code must not use Fabric API.
+    modImplementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
+    modImplementation "dev.architectury:architectury:${rootProject.architectury_api_version}"
+
+    modCompileOnly "dev.latvian.mods:kubejs:${rootProject.kubejs_version}"
+    modCompileOnly "dev.latvian.mods:rhino:${rootProject.rhino_version}"
+    // The JEI API only to compile the optional bridge (hovering an item in JEI); players need not have JEI.
+    modCompileOnly "mezz.jei:jei-${rootProject.minecraft_version}-common-api:${rootProject.jei_version}"
+
+    // KubeJS' JavaScript engine, for the syntax check tests. Plain Java, no Minecraft needed.
+    testImplementation "dev.latvian.mods:rhino:${rootProject.rhino_version}"
+    testImplementation 'com.google.code.gson:gson:2.10.1'
+}
+
+tasks.named('processResources', ProcessResources) {
+    from(rootProject.tasks.named('buildWeb')) {
+        into 'kjslab_web'
+    }
+}
+
+tasks.named('jar', Jar) {
+    from(rootProject.file('LICENSE.txt'))
+}

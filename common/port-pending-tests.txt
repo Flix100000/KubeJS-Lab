@@ -1,0 +1,7 @@
+# Not compiled yet on 1.20.1 / KubeJS 6 (see common/build.gradle). Each port milestone takes its
+# files out of here once they build again. Paths relative to the source root.
+net/bananemdnsa/kjslab/dump/TypingsTest.java
+net/bananemdnsa/kjslab/web/EditorHttpServerTest.java
+net/bananemdnsa/kjslab/web/JarTexturesTest.java
+net/bananemdnsa/kjslab/web/ScriptCheckTest.java
+net/bananemdnsa/kjslab/web/ScriptProblemsTest.java

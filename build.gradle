@@ -1,123 +1,21 @@
 plugins {
-    id 'java-library'
-    id 'net.neoforged.moddev' version '2.0.140'
-    id 'idea'
+    id 'dev.architectury.loom' version '1.17-SNAPSHOT' apply false
+    id 'architectury-plugin' version '3.5-SNAPSHOT'
+    id 'com.gradleup.shadow' version '9.2.2' apply false
 }
 
-tasks.named('wrapper', Wrapper).configure {
-    distributionType = Wrapper.DistributionType.BIN
+architectury {
+    minecraft = project.minecraft_version
 }
 
-version = mod_version
-group = mod_group_id
-
-repositories {
-    maven {
-        // KubeJS pulls animated-gif-lib-for-java at runtime and it lives nowhere but JitPack.
-        // Scoped to that one group so nothing else starts resolving from here by accident.
-        name = "JitPack"
-        url "https://jitpack.io"
-        content {
-            includeGroup "com.github.rtyley"
-        }
-    }
-    maven {
-        name = "KubeJS"
-        url "https://maven.latvian.dev/releases"
-        content {
-            includeGroup "dev.latvian.mods"
-            includeGroup "dev.latvian.apps"
-        }
-    }
-    maven {
-        // JEI, so recipes made in the editor can be looked up in the dev client.
-        name = "BlameJared"
-        url "https://maven.blamejared.com"
-        content {
-            includeGroup "mezz.jei"
-            includeGroup "net.mezzdev.config"
-        }
-    }
-}
-
-base {
-    archivesName = mod_id
-}
-
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
-
-neoForge {
-    version = project.neo_version
-
-    parchment {
-        mappingsVersion = project.parchment_mappings_version
-        minecraftVersion = project.parchment_minecraft_version
-    }
-
-    runs {
-        client {
-            client()
-            // ./gradlew runClient -PquickPlay="New World" opens that world right away (for tests).
-            if (project.hasProperty('quickPlay')) {
-                programArguments.addAll('--quickPlaySingleplayer', project.property('quickPlay').toString())
-            }
-        }
-
-        server {
-            server()
-            programArgument '--nogui'
-            // Its own directory, so a server and a client can run side by side.
-            gameDirectory = project.file('run-server')
-        }
-
-        configureEach {
-            logLevel = org.slf4j.event.Level.INFO
-        }
-    }
-
-    mods {
-        "${mod_id}" {
-            sourceSet(sourceSets.main)
-        }
-    }
-}
-
-// localRuntime: in the dev client, but never on the compile classpath.
-configurations {
-    runtimeClasspath.extendsFrom localRuntime
-}
-
-dependencies {
-    // Not referenced from code yet: the prototype only edits files under kubejs/.
-    // On the compile classpath already, since the dump will read KubeJS' registries.
-    compileOnly "dev.latvian.mods:kubejs-neoforge:${kubejs_version}"
-    localRuntime "dev.latvian.mods:kubejs-neoforge:${kubejs_version}"
-    // Dev client only: JEI shows every recipe, also the ones the vanilla recipe book keeps locked.
-    localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
-    // The JEI API only to compile the optional bridge (hovering an item in JEI); players need not have JEI.
-    compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
-
-    // KubeJS' JavaScript engine, for the syntax check tests. Plain Java, no Minecraft needed.
-    testImplementation "dev.latvian.mods:rhino:${rhino_version}"
-    // The game ships slf4j; plain tests need it for classes that log (no binding: output dropped).
-    testImplementation 'org.slf4j:slf4j-api:2.0.9'
-    testImplementation 'com.google.code.gson:gson:2.10.1'
-
-    testImplementation platform('org.junit:junit-bom:5.10.2')
-    testImplementation 'org.junit.jupiter:junit-jupiter'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-}
-
-tasks.named('test', Test) {
-    useJUnitPlatform()
-    testLogging {
-        events "passed", "skipped", "failed"
-    }
+allprojects {
+    group = mod_group_id
+    version = mod_version
 }
 
 // ---- Web UI ----
 
-// The Svelte app in web/ is built with npm and shipped inside the jar under kjslab_web/.
+// The Svelte app in web/ is built with npm once and shipped inside both jars under kjslab_web/.
 def npm = System.getProperty('os.name').toLowerCase().contains('windows') ? 'npm.cmd' : 'npm'
 
 var npmInstall = tasks.register('npmInstall', Exec) {
@@ -127,7 +25,7 @@ var npmInstall = tasks.register('npmInstall', Exec) {
     outputs.dir 'web/node_modules'
 }
 
-var buildWeb = tasks.register('buildWeb', Exec) {
+tasks.register('buildWeb', Exec) {
     dependsOn npmInstall
     workingDir 'web'
     commandLine npm, 'run', 'build'
@@ -136,47 +34,68 @@ var buildWeb = tasks.register('buildWeb', Exec) {
     outputs.dir 'web/dist'
 }
 
-tasks.named('processResources', ProcessResources) {
-    from(buildWeb) {
-        into 'kjslab_web'
+subprojects {
+    apply plugin: 'dev.architectury.loom'
+    apply plugin: 'architectury-plugin'
+
+    base {
+        archivesName = rootProject.mod_id
     }
-}
 
-// Fills the ${} placeholders in src/main/templates. A property missing here fails the build.
-var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
-    var replaceProperties = [
-            minecraft_version      : minecraft_version,
-            minecraft_version_range: minecraft_version_range,
-            neo_version            : neo_version,
-            neo_version_range      : neo_version_range,
-            loader_version_range   : loader_version_range,
-            kubejs_version_range   : kubejs_version_range,
-            mod_id                 : mod_id,
-            mod_name               : mod_name,
-            mod_license            : mod_license,
-            mod_version            : mod_version,
-            mod_authors            : mod_authors,
-            mod_description        : mod_description,
-    ]
-    inputs.properties replaceProperties
-    expand replaceProperties
-    from "src/main/templates"
-    into "build/generated/sources/modMetadata"
-}
-sourceSets.main.resources.srcDir generateModMetadata
-neoForge.ideSyncTask generateModMetadata
+    repositories {
+        maven {
+            name = "ParchmentMC"
+            url = "https://maven.parchmentmc.org"
+        }
+        maven {
+            name = "KubeJS"
+            url = "https://maven.latvian.dev/releases"
+            content {
+                includeGroup "dev.latvian.mods"
+                includeGroup "dev.latvian.apps"
+            }
+        }
+        maven {
+            name = "Architectury"
+            url = "https://maven.architectury.dev"
+        }
+        maven {
+            // JEI, so recipes made in the editor can be looked up in the dev client.
+            name = "BlameJared"
+            url = "https://maven.blamejared.com"
+            content {
+                includeGroup "mezz.jei"
+                includeGroup "net.mezzdev.config"
+            }
+        }
+    }
 
-tasks.withType(JavaCompile).configureEach {
-    options.encoding = 'UTF-8'
-}
+    dependencies {
+        minecraft "net.minecraft:minecraft:${rootProject.minecraft_version}"
+        mappings loom.layered {
+            officialMojangMappings()
+            parchment("org.parchmentmc.data:parchment-${rootProject.minecraft_version}:${rootProject.parchment_version}@zip")
+        }
 
-tasks.named('jar', Jar) {
-    from('LICENSE.txt')
-}
+        testImplementation platform('org.junit:junit-bom:5.10.2')
+        testImplementation 'org.junit.jupiter:junit-jupiter'
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    }
 
-idea {
-    module {
-        downloadSources = true
-        downloadJavadoc = true
+    java {
+        toolchain.languageVersion = JavaLanguageVersion.of(17)
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release = 17
+        options.compilerArgs << '-Xmaxerrs' << '5000'
+    }
+
+    tasks.named('test', Test) {
+        useJUnitPlatform()
+        testLogging {
+            events "passed", "skipped", "failed"
+        }
     }
 }

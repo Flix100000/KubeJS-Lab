@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "${mod_description}",
+  "authors": ["${mod_authors}"],
+  "contact": {
+    "sources": "https://github.com/Flix100000/KubeJS-Lab",
+    "issues": "https://github.com/Flix100000/KubeJS-Lab/issues"
+  },
+  "license": "${mod_license}",
+  "icon": "kjslab_logo.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["net.bananemdnsa.kjslab.fabric.KjsLabFabric"]
+  },
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "minecraft": "~1.20.1",
+    "java": ">=17",
+    "fabric-api": "*",
+    "architectury": ">=${architectury_version}",
+    "kubejs": ">=2001.6"
+  }
+}
