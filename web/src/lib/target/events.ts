@@ -1,7 +1,7 @@
 // Event names. The editor's forms write KubeJS 7 names; on KubeJS 6 some have another name, some
 // another group and some do not exist. Events of other mods pass through unchanged: the checks
 // compare them with the events the game reports.
-import { getTarget, isLegacy, type Target } from './index';
+import { getMods, getTarget, isLegacy, type Target } from './index';
 
 /** KubeJS 6's own events, by group (from KubeJS 2001.6.5). */
 const KUBEJS6: Record<string, string[]> = {
@@ -32,14 +32,16 @@ const RENAMED: Record<string, string> = {
 const GONE_GROUPS = new Set(['KeyBindEvents', 'LootEvents', 'RecipeViewerEvents']);
 
 /** `ItemEvents.modifyTooltips` → the event the target calls it; null when the target has none. */
-export function eventName(name: string, t: Target = getTarget()): string | null {
-  if (!isLegacy(t)) return name;
-  if (name in RENAMED) return RENAMED[name];
+export function eventName(seven: string, t: Target = getTarget()): string | null {
+  if (!isLegacy(t)) return seven;
+  const name = RENAMED[seven] ?? seven;
   const dot = name.indexOf('.');
   const group = name.slice(0, dot);
   if (GONE_GROUPS.has(group)) return null;
   const own = KUBEJS6[group];
   if (!own) return name;
+  // KubeJS 6 has stage events only on Forge, and only with the GameStages mod installed.
+  if (group === 'GameStageEvents' && (t.loader !== 'forge' || !(getMods()?.has('gamestages') ?? true))) return null;
   return own.includes(name.slice(dot + 1)) ? name : null;
 }
 

@@ -1,7 +1,7 @@
 // The shapes of the dump parts the server sends, and helpers to show them.
 
 import { getDump } from '../api';
-import { setTarget, targetOf, type Target } from '../target';
+import { setMods, setTarget, targetOf, type Target } from '../target';
 
 export type ScriptType = 'startup' | 'server' | 'client';
 
@@ -176,6 +176,7 @@ function load<T>(part: string): Promise<T> {
 export const loadMeta = () =>
   load<Meta>('meta').then((meta) => {
     setTarget(targetOf(meta));
+    setMods(meta.mods?.map((m) => m.id) ?? null);
     return meta;
   });
 export const loadEvents = () => load<{ groups: EventGroup[] }>('events').then((d) => d.groups);

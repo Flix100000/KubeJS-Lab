@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEFAULT_TARGET, getTarget, isLegacy, setTarget, targetOf, type Target } from './index';
+import { DEFAULT_TARGET, setMods, getTarget, isLegacy, setTarget, targetOf, type Target } from './index';
 import { canonicalFolder, dataFolder, dataIdOf, dataPath } from './paths';
 import { biomeTag, commonTag } from './tags';
 import { resultId, resultJson, splitStack, stackString } from './syntax';
@@ -76,7 +76,13 @@ describe('events', () => {
   it('maps to KubeJS 6 names', () => {
     expect(eventName('ItemEvents.modifyTooltips', FORGE)).toBe('ItemEvents.tooltip');
     expect(eventName('EntityEvents.beforeHurt', FORGE)).toBe('EntityEvents.hurt');
-    expect(eventName('PlayerEvents.stageAdded', FABRIC)).toBe('GameStageEvents.stageAdded');
+    // Stage events: Forge with the GameStages mod only.
+    expect(eventName('PlayerEvents.stageAdded', FABRIC)).toBeNull();
+    setMods(['kubejs', 'gamestages']);
+    expect(eventName('PlayerEvents.stageAdded', FORGE)).toBe('GameStageEvents.stageAdded');
+    setMods(['kubejs']);
+    expect(eventName('PlayerEvents.stageAdded', FORGE)).toBeNull();
+    setMods(null);
     expect(eventName('ServerEvents.recipes', FORGE)).toBe('ServerEvents.recipes');
   });
   it('knows what KubeJS 6 lacks', () => {

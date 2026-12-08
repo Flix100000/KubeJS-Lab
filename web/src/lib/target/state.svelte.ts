@@ -32,6 +32,14 @@ export function setTarget(target: Target) {
   current = target;
 }
 
+let mods = $state<Set<string> | null>(null);
+
+/** The mods the game reports, set with the target; null before the meta is there. */
+export const getMods = (): Set<string> | null => mods;
+export function setMods(ids: string[] | null) {
+  mods = ids ? new Set(ids) : null;
+}
+
 /** KubeJS 6 on Minecraft 1.20: the older names, syntax and folders. */
 export const isLegacy = (t: Target = current) => t.kubejs === 6;
 
