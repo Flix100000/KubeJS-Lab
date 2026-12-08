@@ -71,7 +71,7 @@ export const START_GROUPS: { id: string; tasks: StartTask[] }[] = [
       { id: 'painting', icon: 'minecraft:painting', writes: 'data/x.json' },
       { id: 'sound', icon: 'minecraft:music_disc_cat', writes: 'data/x.json' },
       { id: 'tooltip', icon: 'minecraft:writable_book', writes: 'client_scripts/x.js' },
-      { id: 'viewer', icon: 'minecraft:spyglass', writes: 'client_scripts/x.js' },
+      { id: 'viewer', icon: 'minecraft:spyglass', writes: 'client_scripts/x.js', needs: 'recipeViewer' },
       { id: 'translations', icon: 'minecraft:book', writes: null },
       { id: 'kubejsConfig', icon: 'minecraft:comparator', writes: 'config/common.json', needs: 'kubejsJsonConfig' },
     ],

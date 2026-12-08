@@ -2,11 +2,13 @@
 // information pages, groups, and removing categories or recipes from the viewer only.
 //
 // KubeJS 6 (Minecraft 1.20) has no common group: each viewer has its own events. The form writes
-// JEI's (`JEIEvents`) on Forge and REI's (`REIEvents`) on Fabric, for the actions they have.
+// JEI's (`JEIEvents`, Forge only) or REI's (`REIEvents`), whichever mod the game has, for the
+// actions they have; without either the task is hidden.
 
 import type { Node } from 'acorn';
 import { quote, stringOf, stringsOf, type CallSpot } from './calls';
-import { getTarget, isLegacy } from '../target';
+import { isLegacy } from '../target';
+import { legacyViewerOf } from '../target/features';
 
 export const VIEWER_ACTIONS = [
   'removeEntries',
@@ -23,7 +25,7 @@ export const VIEWER_EVENT = (action: ViewerAction) => `RecipeViewerEvents.${acti
 export const VIEWER_EVENTS = VIEWER_ACTIONS.map(VIEWER_EVENT);
 
 /** The viewer whose events KubeJS 6 scripts use: REI on Fabric, JEI on Forge. */
-export const legacyViewer = () => (getTarget().loader === 'fabric' ? 'REIEvents' : 'JEIEvents');
+export const legacyViewer = () => legacyViewerOf() ?? 'JEIEvents';
 
 /**
  * The actions the target can write. KubeJS 6 cannot take single recipes out of a viewer, hides

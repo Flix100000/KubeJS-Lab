@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { parse, type AnyNode } from 'acorn';
-import { DEFAULT_TARGET, setTarget } from '../target';
-import { newViewerCall, viewerActions, wrapViewer, writeViewer } from './viewer';
+import { DEFAULT_TARGET, setMods, setTarget } from '../target';
+import { hasFeature } from '../target/features';
+import { legacyViewer, newViewerCall, viewerActions, wrapViewer, writeViewer } from './viewer';
 import { newTier, readTier, writeTier } from './tier';
 import { newCreativeCall, readCreative, writeCreative } from './creative';
 import type { CallSpot } from './calls';
 import { dropsAt, newDropsCall, writeDrops } from './drops';
+import { newRule, ruleAt, writeRule } from './rules';
 
 const FORGE = { minecraft: '1.20.1', kubejs: 6 as const, loader: 'forge' as const };
 const FABRIC = { minecraft: '1.20.1', kubejs: 6 as const, loader: 'fabric' as const };
@@ -42,6 +44,22 @@ describe('recipe viewer form on 1.20', () => {
       "event.addItem('minecraft:stick', 'Stick', ['Made from planks.'])",
     );
     expect(writeViewer({ ...newViewerCall('groupEntries', 'event'), ids: ['#c:gems'], groupId: 'kubejs:gems', title: 'Gems' }).code).toBe("event.groupItems('kubejs:gems', 'Gems', '#c:gems')");
+  });
+
+  it('follow the viewer mod the game has', () => {
+    setTarget(FABRIC);
+    setMods(['kubejs', 'jei']);
+    // KubeJS 6 has JEI events on Forge only.
+    expect(hasFeature('recipeViewer')).toBe(false);
+    setMods(['kubejs', 'roughlyenoughitems']);
+    expect(hasFeature('recipeViewer')).toBe(true);
+    setTarget(FORGE);
+    expect(legacyViewer()).toBe('REIEvents');
+    setMods(['kubejs', 'jei', 'roughlyenoughitems']);
+    expect(legacyViewer()).toBe('JEIEvents');
+    setMods(['kubejs']);
+    expect(hasFeature('recipeViewer')).toBe(false);
+    setMods(null);
   });
 
   it('keeps every action on 1.21', () => {
@@ -94,6 +112,18 @@ describe('drops on 1.20', () => {
     expect(code).toContain('event.modifyEntity(\'minecraft:zombie\', table => {');
     expect(code).toContain('pool.killedByPlayer()');
     expect(dropsAt(code, 5)!.call.playerOnly).toBe(true);
+  });
+});
+
+describe('explosion rules', () => {
+  it('check the world in a line, not as a filter', () => {
+    const code = writeRule({ ...newRule('explosionBefore'), target: 'minecraft:the_nether' }).code;
+    expect(code.split('\n').slice(0, 3)).toEqual([
+      'LevelEvents.beforeExplosion(event => {',
+      '  const server = event.level.server',
+      "  if (String(event.level.dimension) !== 'minecraft:the_nether') return",
+    ]);
+    expect(ruleAt(code, 5)?.call).toMatchObject({ trigger: 'explosionBefore', target: 'minecraft:the_nether', extra: [] });
   });
 });
 

@@ -46,6 +46,17 @@ const unescape = (s: string) => s.replace(/\\(.)/g, '$1');
 const ticksOf = (seconds: string | number) => Math.max(1, Math.round(Number(String(seconds).replace(',', '.')) * 20) || 0);
 const secondsOf = (ticks: number) => String(Math.round((ticks / 20) * 100) / 100);
 
+/** The explosion's world as a check line, `if (String(event.level.dimension) !== '…') return`. */
+function dimensionCheck(): NonNullable<Trigger['prelude']> {
+  return {
+    write: (target) => (target.trim() ? [`if (String(event.level.dimension) !== ${quote(target.trim())}) return`] : []),
+    read: (lines) => {
+      const m = lines[0]?.match(new RegExp(`^if \\(String\\(event\\.level\\.dimension\\) !== ${STR}\\) return$`));
+      return m ? { target: unescape(m[1]), used: 1 } : { target: '', used: 0 };
+    },
+  };
+}
+
 export const TRIGGERS: Record<string, Trigger> = {
   loggedIn: { event: 'PlayerEvents.loggedIn', target: null, player: 'event.player', cancellable: false },
   loggedOut: { event: 'PlayerEvents.loggedOut', target: null, player: 'event.player', cancellable: false },
@@ -134,8 +145,9 @@ export const TRIGGERS: Record<string, Trigger> = {
   farmlandTrampled: { event: 'BlockEvents.farmlandTrampled', target: 'block', player: 'event.player', cancellable: true },
   // Any command a player types; the console has no player and is never stopped.
   commandUsed: { event: 'ServerEvents.command', target: 'command', player: 'event.parseResults.context.source.player', cancellable: true },
-  explosionBefore: { event: 'LevelEvents.beforeExplosion', target: 'dimension', player: '', server: 'event.level.server', cancellable: true },
-  explosionAfter: { event: 'LevelEvents.afterExplosion', target: 'dimension', player: '', server: 'event.level.server', cancellable: false },
+  // KubeJS 6 takes no dimension filter on explosions: the world is checked in the first line.
+  explosionBefore: { event: 'LevelEvents.beforeExplosion', target: 'dimension', player: '', server: 'event.level.server', cancellable: true, prelude: dimensionCheck() },
+  explosionAfter: { event: 'LevelEvents.afterExplosion', target: 'dimension', player: '', server: 'event.level.server', cancellable: false, prelude: dimensionCheck() },
   serverLoaded: { event: 'ServerEvents.loaded', target: null, player: '', server: 'event.server', cancellable: false },
   // Any event of the game engine (NeoForge), by its class. The first one speaks of the player the
   // event is about (`event.entity`, which must be a player); the second of the world it happens in.
