@@ -29,9 +29,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.client.ClientHooks;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -57,6 +55,8 @@ final class IconRenderer implements EditorHttpServer.IconSource {
      */
     private static final int ENTITY_CANVAS = ENTITY_SIZE * 2;
     private static final byte[] NONE = new byte[0];
+    /** Far plane of the game's own GUI projection in 1.20.1 (it draws at z 10000 - far). */
+    private static final float GUI_FAR_PLANE = 21000;
 
     private final Map<String, CompletableFuture<byte[]>> cache = new ConcurrentHashMap<>();
     private final Map<Integer, TextureTarget> targets = new ConcurrentHashMap<>();
@@ -83,7 +83,7 @@ final class IconRenderer implements EditorHttpServer.IconSource {
             Block block = found.get();
             // Water and lava draw nothing as a block model; their bucket says what they are.
             if (block instanceof LiquidBlock liquid) {
-                return renderItem(new ItemStack(liquid.fluid.getBucket()));
+                return renderItem(new ItemStack(liquid.defaultBlockState().getFluidState().getType().getBucket()));
             }
             // Most blocks have an item that looks right (wall torch → torch, potatoes → potato).
             Item item = block.asItem();
@@ -237,16 +237,17 @@ final class IconRenderer implements EditorHttpServer.IconSource {
         TextureTarget target = targets.computeIfAbsent(size, s -> new TextureTarget(s, s, true, Minecraft.ON_OSX));
         Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
         VertexSorting sorting = RenderSystem.getVertexSorting();
-        Matrix4fStack modelView = RenderSystem.getModelViewStack();
+        PoseStack modelView = RenderSystem.getModelViewStack();
         try {
             target.setClearColor(0, 0, 0, 0);
             target.clear(Minecraft.ON_OSX);
             target.bindWrite(true);
             // The same set-up the game uses for its GUI, scaled so one 16-pixel slot fills the buffer.
-            float far = ClientHooks.getGuiFarPlane();
+            float far = GUI_FAR_PLANE;
             RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0, 16, 16, 0, 1000, far), VertexSorting.ORTHOGRAPHIC_Z);
-            modelView.pushMatrix();
-            modelView.translation(0, 0, 10000 - far);
+            modelView.pushPose();
+            modelView.setIdentity();
+            modelView.translate(0, 0, 10000 - far);
             RenderSystem.applyModelViewMatrix();
             Lighting.setupFor3DItems();
 
@@ -271,7 +272,7 @@ final class IconRenderer implements EditorHttpServer.IconSource {
                 return null;
             }
         } finally {
-            modelView.popMatrix();
+            modelView.popPose();
             RenderSystem.applyModelViewMatrix();
             RenderSystem.setProjectionMatrix(projection, sorting);
             minecraft.getMainRenderTarget().bindWrite(true);
@@ -319,7 +320,7 @@ final class IconRenderer implements EditorHttpServer.IconSource {
     /** The flat item (or block) texture from the loaded resource packs, or nothing. */
     private static byte[] texture(ResourceLocation id) {
         for (String folder : new String[] {"item", "block"}) {
-            ResourceLocation file = ResourceLocation.fromNamespaceAndPath(id.getNamespace(),
+            ResourceLocation file = new ResourceLocation(id.getNamespace(),
                     "textures/" + folder + "/" + id.getPath() + ".png");
             Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(file);
             if (resource.isPresent()) {

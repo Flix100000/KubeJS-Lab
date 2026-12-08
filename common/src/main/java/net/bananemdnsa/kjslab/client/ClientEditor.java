@@ -8,8 +8,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.common.NeoForge;
+import dev.architectury.event.events.client.ClientPlayerEvent;
+import dev.architectury.platform.Platform;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -29,10 +29,10 @@ public final class ClientEditor {
     private ClientEditor() {
     }
 
-    /** Called from the mod's constructor in a game client. */
+    /** Called once at mod start in a game client. */
     public static void init() {
         // The link only makes sense for the server it was asked on; a new server needs a new one.
-        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> stop());
+        ClientPlayerEvent.CLIENT_PLAYER_QUIT.register(player -> stop());
     }
 
     /**
@@ -71,7 +71,7 @@ public final class ClientEditor {
             minecraft.gui.getChat().addMessage(Component.translatable("kjslab.here.opened", again));
             return;
         }
-        if (!net.neoforged.fml.loading.FMLEnvironment.production) {
+        if (Platform.isDevelopmentEnvironment()) {
             // Dev client only: lets automated tests reach the editor without clicking the chat link.
             KjsLab.LOGGER.info("Editor link (dev only): {}", url);
         }

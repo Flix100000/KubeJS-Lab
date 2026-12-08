@@ -2,14 +2,8 @@ architectury {
     common rootProject.enabled_platforms.split(',')
 }
 
-// Java files that do not build on 1.20.1 / KubeJS 6 yet: left out of the compile until the
-// milestone that ports them (see ROADMAP-1.20.1.md). One path per line, relative to the source root.
-def pending = { String name ->
-    file(name).readLines().collect { it.trim() }.findAll { it && !it.startsWith('#') }
-}
-sourceSets {
-    main.java.exclude pending('port-pending.txt')
-    test.java.exclude pending('port-pending-tests.txt')
+loom {
+    accessWidenerPath = file('src/main/resources/kjslab.accesswidener')
 }
 
 dependencies {

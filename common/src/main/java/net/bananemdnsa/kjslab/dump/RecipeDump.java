@@ -1,32 +1,30 @@
 package net.bananemdnsa.kjslab.dump;
 
 import com.google.gson.JsonElement;
-import com.mojang.serialization.JsonOps;
-import dev.latvian.mods.kubejs.core.ReloadableServerResourcesKJS;
+import dev.latvian.mods.kubejs.KubeJSPlugin;
 import dev.latvian.mods.kubejs.recipe.RecipeKey;
 import dev.latvian.mods.kubejs.recipe.component.RecipeComponent;
 import dev.latvian.mods.kubejs.recipe.schema.RecipeConstructor;
 import dev.latvian.mods.kubejs.recipe.schema.RecipeNamespace;
 import dev.latvian.mods.kubejs.recipe.schema.RecipeSchema;
-import dev.latvian.mods.kubejs.recipe.schema.RecipeSchemaRegistry;
-import dev.latvian.mods.kubejs.recipe.schema.RecipeSchemaStorage;
 import dev.latvian.mods.kubejs.recipe.schema.RecipeSchemaType;
-import dev.latvian.mods.kubejs.plugin.KubeJSPlugin;
-import dev.latvian.mods.kubejs.plugin.KubeJSPlugins;
+import dev.latvian.mods.kubejs.recipe.schema.RegisterRecipeSchemasEvent;
+import dev.latvian.mods.kubejs.script.ScriptManager;
 import dev.latvian.mods.kubejs.script.ScriptType;
-import dev.latvian.mods.kubejs.script.TypeDescriptionRegistry;
-import dev.latvian.mods.kubejs.server.ServerScriptManager;
-import dev.latvian.mods.rhino.ContextFactory;
-import dev.latvian.mods.rhino.type.TypeInfo;
+import dev.latvian.mods.kubejs.typings.desc.DescriptionContext;
+import dev.latvian.mods.kubejs.util.KubeJSPlugins;
 import dev.latvian.mods.rhino.util.wrap.TypeWrapper;
+import dev.latvian.mods.rhino.util.wrap.TypeWrappers;
 import net.bananemdnsa.kjslab.KjsLab;
 import net.minecraft.server.MinecraftServer;
 
-import java.lang.ref.WeakReference;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -92,20 +90,16 @@ public final class RecipeDump {
     }
 
     public static Recipes recipes(MinecraftServer server) throws Exception {
-        // The schema storage is replaced on every reload, which runs on the server thread.
-        return server.submit(() -> recipesNow(server)).get(30, TimeUnit.SECONDS);
+        return server.submit(RecipeDump::recipesNow).get(30, TimeUnit.SECONDS);
     }
 
-    private static Recipes recipesNow(MinecraftServer server) {
-        ServerScriptManager manager = ((ReloadableServerResourcesKJS) server.getServerResources().managers())
-                .kjs$getServerScriptManager();
-        RecipeSchemaStorage storage = manager.recipeSchemaStorage;
-        Map<String, String> owners = schemaOwners(manager);
+    private static Recipes recipesNow() {
+        Map<String, String> owners = schemaOwners();
         List<Namespace> namespaces = new ArrayList<>();
-        for (RecipeNamespace namespace : storage.namespaces.values()) {
+        for (RecipeNamespace namespace : List.copyOf(RecipeNamespace.getAll().values())) {
             List<RecipeType> types = new ArrayList<>();
             for (RecipeSchemaType type : namespace.values()) {
-                RecipeType found = type(storage, type);
+                RecipeType found = type(type);
                 String owner = owners.get(found.id());
                 types.add(owner == null || found.addon() != null ? found : new RecipeType(found.id(), found.parent(), found.hidden(),
                         found.keys(), found.constructors(), found.functions(), owner));
@@ -119,25 +113,25 @@ public final class RecipeDump {
 
     /**
      * Which addon registers which recipe type: every addon plugin registers its schemas once more,
-     * into an empty storage of its own, and what lands there is its. Schemas built only from
+     * into empty namespaces of its own, and what lands there is its. Schemas built only from
      * KubeJS' own components cannot be told apart otherwise.
      */
-    private static Map<String, String> schemaOwners(ServerScriptManager manager) {
+    private static Map<String, String> schemaOwners() {
         Map<String, String> owners = new LinkedHashMap<>();
         for (KubeJSPlugin plugin : KubeJSPlugins.getAll()) {
             String mod = ModOrigin.of(plugin.getClass());
             if (mod == null || ModOrigin.BASE.contains(mod)) {
                 continue;
             }
-            RecipeSchemaStorage own = new RecipeSchemaStorage(manager);
+            Map<String, RecipeNamespace> own = new HashMap<>();
             try {
-                plugin.registerRecipeSchemas(new RecipeSchemaRegistry(own));
+                plugin.registerRecipeSchemas(new RegisterRecipeSchemasEvent(own, new HashMap<>()));
             } catch (Throwable e) {
-                // Some plugins build on types of others that the empty storage lacks; what was
+                // Some plugins build on types of others that the empty namespaces lack; what was
                 // registered before that still counts.
                 KjsLab.LOGGER.debug("Could not replay the recipe schemas of {}", mod, e);
             }
-            for (RecipeNamespace namespace : own.namespaces.values()) {
+            for (RecipeNamespace namespace : own.values()) {
                 for (String path : namespace.keySet()) {
                     owners.putIfAbsent(namespace.name + ":" + path, mod);
                 }
@@ -146,47 +140,42 @@ public final class RecipeDump {
         return owners;
     }
 
-    private static RecipeType type(RecipeSchemaStorage storage, RecipeSchemaType type) {
+    private static RecipeType type(RecipeSchemaType type) {
         RecipeSchema schema = type.schema;
         List<Key> keys = new ArrayList<>();
         for (RecipeKey<?> key : schema.keys) {
-            keys.add(key(storage, type, key));
+            keys.add(key(type, key));
         }
         List<List<String>> constructors = new ArrayList<>();
-        for (RecipeConstructor constructor : schema.constructors().values()) {
-            constructors.add(constructor.keys.stream().map(key -> key.name).toList());
+        try {
+            for (RecipeConstructor constructor : schema.constructors().values()) {
+                List<String> names = new ArrayList<>();
+                for (RecipeKey<?> key : constructor.keys()) {
+                    names.add(key.name);
+                }
+                constructors.add(names);
+            }
+        } catch (RuntimeException e) {
+            // A schema whose keys KubeJS cannot order; scripts can still build it from JSON.
         }
         constructors.sort(Comparator.comparingInt(List::size));
-        List<String> functions = new ArrayList<>(schema.functions.keySet());
-        functions.sort(null);
+        // KubeJS 6 has no builder methods of its own per schema: each key is set by its names.
         return new RecipeType(type.id.toString(), type.parent == null ? null : type.parent.id.toString(),
-                schema.isHidden(), keys, constructors, functions, addonOf(schema));
+                false, keys, constructors, List.of(), addonOf(schema));
     }
 
     /** The addon behind a schema: the mod of its recipe class, else of one of its components. */
     private static String addonOf(RecipeSchema schema) {
         List<Class<?>> classes = new ArrayList<>();
-        try {
-            if (schema.recipeFactory != null && schema.recipeFactory.recipeType() != null) {
-                classes.add(schema.recipeFactory.recipeType().asClass());
-            }
-        } catch (RuntimeException e) {
-            // No recipe class to tell by; the components still may.
-        }
+        classes.add(schema.recipeType);
         for (RecipeKey<?> key : schema.keys) {
             classes.add(key.component.getClass());
         }
         return ModOrigin.addonOf(classes);
     }
 
-    private static <T> Key key(RecipeSchemaStorage storage, RecipeSchemaType type, RecipeKey<T> key) {
+    private static <T> Key key(RecipeSchemaType type, RecipeKey<T> key) {
         RecipeComponent<T> component = key.component;
-        JsonElement definition = null;
-        try {
-            definition = storage.recipeComponentCodec.encodeStart(JsonOps.INSTANCE, component).result().orElse(null);
-        } catch (RuntimeException e) {
-            // Some addon components cannot be written as JSON; the name still says what they are.
-        }
         String defaultValue = null;
         if (key.optional != null && !key.optional.isDefault()) {
             try {
@@ -196,64 +185,69 @@ public final class RecipeDump {
                 // Defaults that need a recipe to work out stay unknown.
             }
         }
-        return new Key(List.copyOf(key.names), component.toString(), definition,
-                key.typeInfo == null ? null : key.typeInfo.toString(), key.role.getSerializedName(),
-                key.optional(), defaultValue, key.excluded, functionNames(key));
-    }
-
-    private static List<String> functionNames(RecipeKey<?> key) {
+        String description = null;
         try {
-            return List.copyOf(key.getValidFunctionNames());
-        } catch (RuntimeException e) {
-            return List.of();
+            description = component.constructorDescription(DescriptionContext.DISPLAY).build();
+        } catch (RuntimeException | LinkageError e) {
+            // Some addon components cannot describe themselves; the name still says what they are.
         }
+        List<String> names = new ArrayList<>();
+        names.add(key.preferred != null ? key.preferred : key.name);
+        for (String name : key.names) {
+            if (!names.contains(name)) {
+                names.add(name);
+            }
+        }
+        // KubeJS 6 writes components only as text; there is no JSON definition to give.
+        return new Key(List.copyOf(names), component.toString(), null, description,
+                component.role().name().toLowerCase(Locale.ROOT), key.optional(), defaultValue, key.excluded,
+                key.noBuilders ? List.of() : List.copyOf(names));
     }
 
     public static Wrappers wrappers() {
         // Server scripts see the most wrappers.
-        ContextFactory factory = factory(ScriptType.SERVER);
-        if (factory == null) {
-            factory = factory(ScriptType.STARTUP);
-        }
-        // Plugins describe the accepted forms for type generators; the same hook serves here.
-        Map<Class<?>, TypeInfo> descriptions = new LinkedHashMap<>();
-        TypeDescriptionRegistry recorder = new TypeDescriptionRegistry() {
-            @Override
-            public ScriptType scriptType() {
-                return ScriptType.SERVER;
-            }
-
-            @Override
-            public void register(Class<?> target, TypeInfo description) {
-                descriptions.put(target, description);
-            }
-        };
-        for (KubeJSPlugin plugin : KubeJSPlugins.getAll()) {
-            try {
-                plugin.registerTypeDescriptions(recorder);
-            } catch (RuntimeException | LinkageError e) {
-                // One addon's broken descriptions should not hide everybody else's.
-            }
+        TypeWrappers typeWrappers = typeWrappers(ScriptType.SERVER);
+        if (typeWrappers == null) {
+            typeWrappers = typeWrappers(ScriptType.STARTUP);
         }
         Map<String, Wrapper> wrappers = new LinkedHashMap<>();
-        if (factory != null) {
-            for (TypeWrapper<?> wrapper : List.copyOf(factory.getTypeWrappers().wrappers.values())) {
-                Class<?> target = wrapper.target();
-                TypeInfo description = descriptions.get(target);
-                wrappers.put(target.getName(), new Wrapper(target.getName(), ValueKinds.of(target.getName()),
-                        description == null ? null : description.toString()));
-            }
+        for (TypeWrapper<?> wrapper : wrapperList(typeWrappers)) {
+            Class<?> target = wrapper.target;
+            wrappers.put(target.getName(), new Wrapper(target.getName(), ValueKinds.of(target.getName()), null));
         }
-        descriptions.forEach((target, description) ->
-                wrappers.putIfAbsent(target.getName(), new Wrapper(target.getName(), ValueKinds.of(target.getName()),
-                        description.toString())));
         List<Wrapper> list = new ArrayList<>(wrappers.values());
         list.sort(Comparator.comparing(Wrapper::type));
         return new Wrappers(list);
     }
 
-    private static ContextFactory factory(ScriptType type) {
-        WeakReference<ContextFactory> reference = type.console.contextFactory;
-        return reference == null ? null : reference.get();
+    private static TypeWrappers typeWrappers(ScriptType type) {
+        try {
+            ScriptManager manager = type.manager.get();
+            return manager == null || manager.context == null ? null : manager.context.getTypeWrappers();
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
+
+    /** Rhino 6 keeps its wrappers private; read them all the same, or give none. */
+    private static List<TypeWrapper<?>> wrapperList(TypeWrappers typeWrappers) {
+        if (typeWrappers == null) {
+            return List.of();
+        }
+        try {
+            Field field = TypeWrappers.class.getDeclaredField("wrappers");
+            field.setAccessible(true);
+            Map<?, ?> map = (Map<?, ?>) field.get(typeWrappers);
+            List<TypeWrapper<?>> out = new ArrayList<>();
+            for (Object value : List.copyOf(map.values())) {
+                if (value instanceof TypeWrapper<?> wrapper) {
+                    out.add(wrapper);
+                }
+            }
+            return out;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            KjsLab.LOGGER.warn("Could not read the script type wrappers", e);
+            return List.of();
+        }
     }
 }

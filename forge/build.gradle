@@ -7,6 +7,15 @@ architectury {
     forge()
 }
 
+loom {
+    accessWidenerPath = project(':common').loom.accessWidenerPath
+    forge {
+        // The access widener becomes Forge's access transformer in the jar.
+        convertAccessWideners = true
+        extraAccessWideners.add loom.accessWidenerPath.get().asFile.name
+    }
+}
+
 configurations {
     common {
         canBeResolved = true

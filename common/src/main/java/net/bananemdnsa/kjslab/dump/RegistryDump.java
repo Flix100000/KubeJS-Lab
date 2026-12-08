@@ -2,8 +2,8 @@ package net.bananemdnsa.kjslab.dump;
 
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
-import com.mojang.serialization.JsonOps;
-import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.advancements.Advancement;
+import net.minecraft.world.level.storage.loot.LootDataType;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
@@ -22,7 +22,6 @@ import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
@@ -95,14 +94,11 @@ public final class RegistryDump {
      */
     public static String lootTable(MinecraftServer server, ResourceLocation id) throws Exception {
         return server.submit(() -> {
-            var reloadable = server.reloadableRegistries();
-            if (!reloadable.getKeys(Registries.LOOT_TABLE).contains(id)) {
+            if (!server.getLootData().getKeys(LootDataType.TABLE).contains(id)) {
                 return null;
             }
-            LootTable table = reloadable.getLootTable(ResourceKey.create(Registries.LOOT_TABLE, id));
-            JsonElement json = LootTable.DIRECT_CODEC
-                    .encodeStart(server.registryAccess().createSerializationContext(JsonOps.INSTANCE), table)
-                    .getOrThrow(message -> new IllegalStateException("Cannot write loot table " + id + ": " + message));
+            LootTable table = server.getLootData().getLootTable(id);
+            JsonElement json = LootDataType.TABLE.parser().toJsonTree(table);
             return new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(json);
         }).get(30, TimeUnit.SECONDS);
     }
@@ -113,27 +109,33 @@ public final class RegistryDump {
      */
     public static String recipe(MinecraftServer server, ResourceLocation id) throws Exception {
         return server.submit(() -> {
-            RecipeHolder<?> holder = server.getRecipeManager().byKey(id).orElse(null);
-            if (holder == null) {
+            Recipe<?> recipe = server.getRecipeManager().byKey(id).orElse(null);
+            if (recipe == null) {
                 return null;
             }
-            JsonElement json = Recipe.CODEC
-                    .encodeStart(server.registryAccess().createSerializationContext(JsonOps.INSTANCE), holder.value())
-                    .getOrThrow(message -> new IllegalStateException("Cannot write recipe " + id + ": " + message));
+            JsonElement json = recipeJson(server, id);
+            if (json == null) {
+                // 1.20.1 recipes cannot be written back as JSON; one a mod or script made in code
+                // has no file to read. Its type at least says what it is.
+                com.google.gson.JsonObject type = new com.google.gson.JsonObject();
+                ResourceLocation serializer = BuiltInRegistries.RECIPE_SERIALIZER.getKey(recipe.getSerializer());
+                type.addProperty("type", serializer == null ? "" : serializer.toString());
+                json = type;
+            }
             return new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(json);
         }).get(30, TimeUnit.SECONDS);
     }
 
     public static DataIds dataIds(MinecraftServer server) throws Exception {
         return server.submit(() -> {
-            var reloadable = server.reloadableRegistries();
+            var loot = server.getLootData();
             List<String> advancements = new ArrayList<>();
-            for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
-                advancements.add(holder.id().toString());
+            for (Advancement advancement : server.getAdvancements().getAllAdvancements()) {
+                advancements.add(advancement.getId().toString());
             }
             advancements.sort(null);
-            return new DataIds(sorted(reloadable.getKeys(Registries.LOOT_TABLE)),
-                    sorted(reloadable.getKeys(Registries.PREDICATE)), sorted(reloadable.getKeys(Registries.ITEM_MODIFIER)),
+            return new DataIds(sorted(loot.getKeys(LootDataType.TABLE)),
+                    sorted(loot.getKeys(LootDataType.PREDICATE)), sorted(loot.getKeys(LootDataType.MODIFIER)),
                     advancements);
         }).get(30, TimeUnit.SECONDS);
     }
@@ -193,8 +195,7 @@ public final class RegistryDump {
     public static RecipeIds recipeIds(MinecraftServer server) throws Exception {
         return server.submit(() -> {
             List<RecipeId> list = new ArrayList<>();
-            for (RecipeHolder<?> holder : server.getRecipeManager().getRecipes()) {
-                Recipe<?> recipe = holder.value();
+            for (Recipe<?> recipe : server.getRecipeManager().getRecipes()) {
                 ResourceLocation type = server.registryAccess().registryOrThrow(Registries.RECIPE_TYPE).getKey(recipe.getType());
                 String output = null;
                 int count = 0;
@@ -222,7 +223,7 @@ public final class RegistryDump {
                     // Machine recipes of many mods (Mekanism ...) leave getIngredients() empty: read their JSON.
                     jsonInputs(server, recipe, inputs, uses);
                 }
-                list.add(new RecipeId(holder.id().toString(), type == null ? null : type.toString(), output, count, inputs,
+                list.add(new RecipeId(recipe.getId().toString(), type == null ? null : type.toString(), output, count, inputs,
                         serializer == null ? null : serializer.toString(), List.copyOf(uses), width));
             }
             list.sort(Comparator.comparing(RecipeId::id));
@@ -238,12 +239,30 @@ public final class RegistryDump {
     private static void jsonInputs(MinecraftServer server, Recipe<?> recipe, List<String> inputs, java.util.Set<String> uses) {
         JsonElement json;
         try {
-            json = Recipe.CODEC.encodeStart(server.registryAccess().createSerializationContext(JsonOps.INSTANCE), recipe).result().orElse(null);
+            json = recipeJson(server, recipe.getId());
         } catch (RuntimeException e) {
             return;
         }
         if (json != null) {
             collectInputs(json, inputs, uses);
+        }
+    }
+
+    /**
+     * The JSON a recipe was loaded from, read again from the data packs ({@code data/<ns>/recipes/}).
+     * 1.20.1 has no way to write a loaded recipe as JSON. Null for recipes that came from no file
+     * (made in code by a mod or a script).
+     */
+    static JsonElement recipeJson(MinecraftServer server, ResourceLocation id) {
+        ResourceLocation file = new ResourceLocation(id.getNamespace(), "recipes/" + id.getPath() + ".json");
+        var resource = server.getResourceManager().getResource(file);
+        if (resource.isEmpty()) {
+            return null;
+        }
+        try (java.io.Reader reader = resource.get().openAsReader()) {
+            return com.google.gson.JsonParser.parseReader(reader);
+        } catch (java.io.IOException | RuntimeException e) {
+            return null;
         }
     }
 

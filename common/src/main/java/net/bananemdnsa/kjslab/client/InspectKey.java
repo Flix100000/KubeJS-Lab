@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.neoforged.bus.api.IEventBus;
 import net.bananemdnsa.kjslab.client.jei.JeiHover;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -12,12 +11,11 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.Slot;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.ScreenEvent;
-import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.settings.KeyConflictContext;
-import net.neoforged.neoforge.common.NeoForge;
+import dev.architectury.event.EventResult;
+import dev.architectury.event.events.client.ClientScreenInputEvent;
+import dev.architectury.event.events.client.ClientTickEvent;
+import dev.architectury.platform.Platform;
+import dev.architectury.registry.client.keymappings.KeyMappingRegistry;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -26,29 +24,28 @@ import org.lwjgl.glfw.GLFW;
  * Only ever loaded in a game client.
  */
 public final class InspectKey {
-    public static final KeyMapping MAPPING = new KeyMapping("key.kjslab.inspect", KeyConflictContext.IN_GAME,
+    public static final KeyMapping MAPPING = new KeyMapping("key.kjslab.inspect",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_I, "key.categories.kjslab");
 
     private InspectKey() {
     }
 
-    public static void init(IEventBus modBus) {
-        modBus.addListener((RegisterKeyMappingsEvent event) -> event.register(MAPPING));
+    public static void init() {
+        KeyMappingRegistry.register(MAPPING);
         // In a menu or JEI the key works over the item under the mouse.
-        NeoForge.EVENT_BUS.addListener((ScreenEvent.KeyPressed.Pre event) -> {
-            if (!MAPPING.matches(event.getKeyCode(), event.getScanCode()) || typing(event.getScreen())) {
-                return;
+        ClientScreenInputEvent.KEY_PRESSED_PRE.register((minecraft, screen, keyCode, scanCode, modifiers) -> {
+            if (!MAPPING.matches(keyCode, scanCode) || typing(screen)) {
+                return EventResult.pass();
             }
-            ResourceLocation hovered = hovered(event.getScreen());
-            Minecraft minecraft = Minecraft.getInstance();
+            ResourceLocation hovered = hovered(screen);
             if (hovered != null && minecraft.player != null && minecraft.player.connection != null) {
-                event.setCanceled(true);
                 send(minecraft, "kjslab inspect " + hovered);
+                return EventResult.interruptTrue();
             }
+            return EventResult.pass();
         });
-        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> {
+        ClientTickEvent.CLIENT_POST.register(minecraft -> {
             while (MAPPING.consumeClick()) {
-                Minecraft minecraft = Minecraft.getInstance();
                 if (minecraft.player != null && minecraft.player.connection != null) {
                     send(minecraft, Screen.hasShiftDown() ? "kjslab here look" : "kjslab here");
                 }
@@ -69,17 +66,17 @@ public final class InspectKey {
     }
 
     private static boolean typing(Screen screen) {
-        return screen.getFocused() instanceof EditBox || (ModList.get().isLoaded("jei") && JeiHover.typing());
+        return screen.getFocused() instanceof EditBox || (Platform.isModLoaded("jei") && JeiHover.typing());
     }
 
     /** The item under the mouse: a slot of an open menu, or an ingredient in JEI. */
     private static ResourceLocation hovered(Screen screen) {
         if (screen instanceof AbstractContainerScreen<?> container) {
-            Slot slot = container.getSlotUnderMouse();
+            Slot slot = container.hoveredSlot;
             if (slot != null && slot.hasItem()) {
                 return BuiltInRegistries.ITEM.getKey(slot.getItem().getItem());
             }
         }
-        return ModList.get().isLoaded("jei") ? JeiHover.item() : null;
+        return Platform.isModLoaded("jei") ? JeiHover.item() : null;
     }
 }

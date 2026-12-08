@@ -1,5 +1,6 @@
 package net.bananemdnsa.kjslab.command;
 
+import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
 import net.bananemdnsa.kjslab.EditorPermissions;
 import net.bananemdnsa.kjslab.net.EditorNetwork;
@@ -24,8 +25,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -42,8 +41,8 @@ public final class EditorCommand {
     private EditorCommand() {
     }
 
-    public static void register(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("kjslab")
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("kjslab")
                 .requires(EditorCommand::mayUse)
                 .executes(EditorCommand::open)
                 .then(Commands.literal("web").executes(EditorCommand::openWeb))
@@ -72,7 +71,7 @@ public final class EditorCommand {
             return 0;
         }
         // The web server runs in the player's game, so the mod must be installed there too.
-        if (!player.connection.hasChannel(EditorNetwork.OpenEditor.TYPE)) {
+        if (!EditorNetwork.canOpen(player)) {
             source.sendFailure(Component.translatable("kjslab.command.clientMissing"));
             return 0;
         }
@@ -80,7 +79,7 @@ public final class EditorCommand {
         if (api != null) {
             api.logOpen(player.getGameProfile().getName(), player.getUUID(), "open");
         }
-        PacketDistributor.sendToPlayer(player, new EditorNetwork.OpenEditor(""));
+        EditorNetwork.openEditor(player, "");
         return 1;
     }
 
@@ -95,7 +94,7 @@ public final class EditorCommand {
             source.sendFailure(Component.translatable("kjslab.command.playerOnly"));
             return 0;
         }
-        if (!player.connection.hasChannel(EditorNetwork.OpenEditor.TYPE)) {
+        if (!EditorNetwork.canOpen(player)) {
             source.sendFailure(Component.translatable("kjslab.command.clientMissing"));
             return 0;
         }
@@ -115,7 +114,7 @@ public final class EditorCommand {
             source.sendFailure(Component.translatable("kjslab.command.playerOnly"));
             return 0;
         }
-        if (!player.connection.hasChannel(EditorNetwork.OpenEditor.TYPE)) {
+        if (!EditorNetwork.canOpen(player)) {
             source.sendFailure(Component.translatable("kjslab.command.clientMissing"));
             return 0;
         }
@@ -123,8 +122,7 @@ public final class EditorCommand {
         if (api != null) {
             api.logOpen(player.getGameProfile().getName(), player.getUUID(), "inspect " + target);
         }
-        PacketDistributor.sendToPlayer(player,
-                new EditorNetwork.OpenEditor("#/inspect/" + URLEncoder.encode(target.toString(), StandardCharsets.UTF_8)));
+        EditorNetwork.openEditor(player, "#/inspect/" + URLEncoder.encode(target.toString(), StandardCharsets.UTF_8));
         return 1;
     }
 

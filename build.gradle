@@ -56,6 +56,14 @@ subprojects {
             }
         }
         maven {
+            // lucko's fabric-permissions-api for 1.20.1.
+            name = "Nucleoid"
+            url = "https://maven.nucleoid.xyz"
+            content {
+                includeGroup "me.lucko"
+            }
+        }
+        maven {
             name = "Architectury"
             url = "https://maven.architectury.dev"
         }

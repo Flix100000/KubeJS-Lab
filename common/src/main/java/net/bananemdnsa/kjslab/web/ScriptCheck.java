@@ -2,7 +2,6 @@ package net.bananemdnsa.kjslab.web;
 
 import dev.latvian.mods.rhino.CompilerEnvirons;
 import dev.latvian.mods.rhino.Context;
-import dev.latvian.mods.rhino.ContextFactory;
 import dev.latvian.mods.rhino.ErrorReporter;
 import dev.latvian.mods.rhino.EvaluatorException;
 import dev.latvian.mods.rhino.Parser;
@@ -17,8 +16,6 @@ import java.util.List;
  * {@code confirm()}, only fail when the script runs and show up after a reload instead.
  */
 public final class ScriptCheck {
-    private static final ContextFactory FACTORY = new ContextFactory();
-
     private ScriptCheck() {
     }
 
@@ -28,7 +25,7 @@ public final class ScriptCheck {
 
     public static List<Problem> check(String source, String name) {
         List<Problem> problems = new ArrayList<>();
-        Context cx = FACTORY.enter();
+        Context cx = Context.enter();
         CompilerEnvirons env = new CompilerEnvirons();
         env.initFromContext(cx);
         ErrorReporter reporter = new ErrorReporter() {

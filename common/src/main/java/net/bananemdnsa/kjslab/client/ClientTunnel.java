@@ -7,8 +7,8 @@ import net.bananemdnsa.kjslab.net.TunnelCodec;
 import net.bananemdnsa.kjslab.web.ApiRequest;
 import net.bananemdnsa.kjslab.web.ApiResponse;
 import net.bananemdnsa.kjslab.web.HttpError;
+import dev.architectury.networking.NetworkManager;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 
 import java.io.IOException;
 import java.util.List;
@@ -31,8 +31,7 @@ public final class ClientTunnel {
 
     /** Any thread. Completes with the server's answer, or fails if there is no server to ask. */
     public static CompletableFuture<ApiResponse> send(ApiRequest request) {
-        ClientPacketListener connection = Minecraft.getInstance().getConnection();
-        if (connection == null || !connection.hasChannel(EditorNetwork.RequestChunk.TYPE)) {
+        if (Minecraft.getInstance().getConnection() == null || !NetworkManager.canServerReceive(EditorNetwork.REQUEST)) {
             return CompletableFuture.failedFuture(new HttpError(503, "Not connected to a server that has KubeJS Lab"));
         }
         int id = NEXT_ID.incrementAndGet();
@@ -42,13 +41,13 @@ public final class ClientTunnel {
         List<byte[]> chunks = TunnelCodec.split(TunnelCodec.encode(request));
         for (int i = 0; i < chunks.size(); i++) {
             // The connection queues packets onto its own thread, so this is safe from the web thread.
-            connection.send(new EditorNetwork.RequestChunk(id, i, chunks.size(), chunks.get(i)));
+            NetworkManager.sendToServer(EditorNetwork.REQUEST, new EditorNetwork.Chunk(id, i, chunks.size(), chunks.get(i)).encode());
         }
         return answer;
     }
 
     /** Network thread. */
-    public static void receive(EditorNetwork.ResponseChunk chunk) {
+    public static void receive(EditorNetwork.Chunk chunk) {
         byte[] message;
         try {
             message = ASSEMBLER.accept(chunk.id(), chunk.index(), chunk.total(), chunk.data());

@@ -1,7 +1,6 @@
 package net.bananemdnsa.kjslab.client.jei;
 
 import mezz.jei.api.constants.VanillaTypes;
-import mezz.jei.api.runtime.IJeiGuiRuntime;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -19,7 +18,8 @@ public final class JeiHover {
             return null;
         }
         try {
-            IJeiGuiRuntime gui = runtime.getGuiRuntime();
+            // JEI 15 for 1.20.1 has its overlays on the runtime itself.
+            IJeiRuntime gui = runtime;
             ItemStack stack = gui.getIngredientListOverlay().getIngredientUnderMouse(VanillaTypes.ITEM_STACK);
             if (stack == null || stack.isEmpty()) {
                 stack = gui.getBookmarkOverlay().getIngredientUnderMouse(VanillaTypes.ITEM_STACK);
@@ -41,7 +41,8 @@ public final class JeiHover {
             return false;
         }
         try {
-            IJeiGuiRuntime gui = runtime.getGuiRuntime();
+            // JEI 15 for 1.20.1 has its overlays on the runtime itself.
+            IJeiRuntime gui = runtime;
             return gui.getIngredientListOverlay().hasKeyboardFocus();
         } catch (RuntimeException e) {
             return false;

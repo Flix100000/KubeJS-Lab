@@ -1,7 +1,6 @@
 package net.bananemdnsa.kjslab.dump;
 
 import com.google.gson.JsonParser;
-import com.mojang.serialization.JsonOps;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -10,10 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -32,8 +29,9 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParam;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSet;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.bananemdnsa.kjslab.platform.LoaderHooks;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.storage.loot.LootDataType;
 
 /**
  * Rolls a loot table many times and counts what drops, so a script author sees the drop rates
@@ -123,14 +121,14 @@ public final class LootSimulator {
         }
 
         boolean byPlayer = request.byPlayer() == null || request.byPlayer();
-        FakePlayer player = null;
-        if (byPlayer && (set.isAllowed(LootContextParams.LAST_DAMAGE_PLAYER) || set.isAllowed(LootContextParams.ATTACKING_ENTITY))) {
+        ServerPlayer player = null;
+        if (byPlayer && (set.isAllowed(LootContextParams.LAST_DAMAGE_PLAYER) || set.isAllowed(LootContextParams.KILLER_ENTITY))) {
             // Looting and "killed by player" read the killer and the weapon in its hand.
-            player = FakePlayerFactory.getMinecraft(level);
+            player = LoaderHooks.fakePlayer(level);
             player.setItemSlot(EquipmentSlot.MAINHAND, tool.copy());
             set(params, set, LootContextParams.LAST_DAMAGE_PLAYER, player);
-            set(params, set, LootContextParams.ATTACKING_ENTITY, player);
-            set(params, set, LootContextParams.DIRECT_ATTACKING_ENTITY, player);
+            set(params, set, LootContextParams.KILLER_ENTITY, player);
+            set(params, set, LootContextParams.DIRECT_KILLER_ENTITY, player);
         }
 
         String entityId = null;
@@ -219,15 +217,24 @@ public final class LootSimulator {
             if (tooMany != null) {
                 throw new Invalid(tooMany);
             }
-            return LootTable.DIRECT_CODEC
-                    .parse(server.registryAccess().createSerializationContext(JsonOps.INSTANCE), json)
-                    .getOrThrow(message -> new Invalid("The table cannot be read: " + message));
+            try {
+                LootTable parsed = LootDataType.TABLE.parser().fromJson(json, LootTable.class);
+                if (parsed == null) {
+                    throw new Invalid("The table cannot be read: it is empty");
+                }
+                return parsed;
+            } catch (RuntimeException e) {
+                if (e instanceof Invalid) {
+                    throw e;
+                }
+                throw new Invalid("The table cannot be read: " + e.getMessage());
+            }
         }
         ResourceLocation id = notEmpty(request.id()) ? ResourceLocation.tryParse(request.id()) : null;
-        if (id == null || !server.reloadableRegistries().getKeys(Registries.LOOT_TABLE).contains(id)) {
+        if (id == null || !server.getLootData().getKeys(LootDataType.TABLE).contains(id)) {
             throw new Invalid("No such loot table: " + request.id());
         }
-        return server.reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, id));
+        return server.getLootData().getLootTable(id);
     }
 
     private static ItemStack tool(MinecraftServer server, Request request) {
@@ -241,11 +248,9 @@ public final class LootSimulator {
         }
         ItemStack stack = new ItemStack(item);
         if (request.enchantments() != null) {
-            var enchantments = server.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
             request.enchantments().forEach((name, enchantmentLevel) -> {
                 ResourceLocation key = ResourceLocation.tryParse(name);
-                Holder<Enchantment> holder = key == null ? null
-                        : enchantments.get(ResourceKey.create(Registries.ENCHANTMENT, key)).orElse(null);
+                Enchantment holder = key == null ? null : BuiltInRegistries.ENCHANTMENT.getOptional(key).orElse(null);
                 if (holder == null) {
                     throw new Invalid("No such enchantment: " + name);
                 }

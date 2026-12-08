@@ -1,17 +1,15 @@
 package net.bananemdnsa.kjslab.net;
 
-import io.netty.buffer.ByteBuf;
+import dev.architectury.networking.NetworkManager;
+import dev.architectury.platform.Platform;
+import dev.architectury.utils.Env;
+import io.netty.buffer.Unpooled;
 import net.bananemdnsa.kjslab.KjsLab;
 import net.bananemdnsa.kjslab.client.ClientEditor;
 import net.bananemdnsa.kjslab.client.ClientTunnel;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.network.registration.HandlerThread;
-import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import net.minecraft.server.level.ServerPlayer;
 
 /**
  * The packets between a player's game and the server. The browser talks to a small web server in
@@ -31,44 +29,44 @@ public final class EditorNetwork {
      * {@code #/inspect/minecraft%3Astone}) opens the browser on that page right away; empty only
      * shows the link in chat.
      */
-    public record OpenEditor(String route) implements CustomPacketPayload {
-        public static final Type<OpenEditor> TYPE = new Type<>(location("open_editor"));
-        public static final StreamCodec<ByteBuf, OpenEditor> CODEC = ByteBufCodecs.STRING_UTF8.map(OpenEditor::new, OpenEditor::route);
-
-        @Override
-        public Type<OpenEditor> type() {
-            return TYPE;
-        }
-    }
-
+    public static final ResourceLocation OPEN_EDITOR = location("open_editor");
     /** Player to server: one piece of an encoded API request. */
-    public record RequestChunk(int id, int index, int total, byte[] data) implements CustomPacketPayload {
-        public static final Type<RequestChunk> TYPE = new Type<>(location("request"));
-        public static final StreamCodec<FriendlyByteBuf, RequestChunk> CODEC = StreamCodec.of(
-                (buf, chunk) -> writeChunk(buf, chunk.id, chunk.index, chunk.total, chunk.data),
-                buf -> new RequestChunk(buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), readData(buf)));
-
-        @Override
-        public Type<RequestChunk> type() {
-            return TYPE;
-        }
-    }
-
+    public static final ResourceLocation REQUEST = location("request");
     /** Server to player: one piece of an encoded API response. */
-    public record ResponseChunk(int id, int index, int total, byte[] data) implements CustomPacketPayload {
-        public static final Type<ResponseChunk> TYPE = new Type<>(location("response"));
-        public static final StreamCodec<FriendlyByteBuf, ResponseChunk> CODEC = StreamCodec.of(
-                (buf, chunk) -> writeChunk(buf, chunk.id, chunk.index, chunk.total, chunk.data),
-                buf -> new ResponseChunk(buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), readData(buf)));
+    public static final ResourceLocation RESPONSE = location("response");
 
-        @Override
-        public Type<ResponseChunk> type() {
-            return TYPE;
+    /** One piece of an encoded request or response. */
+    public record Chunk(int id, int index, int total, byte[] data) {
+        public FriendlyByteBuf encode() {
+            FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+            buf.writeUtf(VERSION);
+            writeChunk(buf, id, index, total, data);
+            return buf;
+        }
+
+        /** Null when the other side runs a different packet version. */
+        static Chunk decode(FriendlyByteBuf buf) {
+            if (!VERSION.equals(buf.readUtf(16))) {
+                return null;
+            }
+            return new Chunk(buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), readData(buf));
         }
     }
 
     private static ResourceLocation location(String path) {
-        return ResourceLocation.fromNamespaceAndPath(KjsLab.MOD_ID, path);
+        return new ResourceLocation(KjsLab.MOD_ID, path);
+    }
+
+    /** Whether this player's game has KubeJS Lab and can show the editor. */
+    public static boolean canOpen(ServerPlayer player) {
+        return NetworkManager.canPlayerReceive(player, OPEN_EDITOR);
+    }
+
+    public static void openEditor(ServerPlayer player, String route) {
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        buf.writeUtf(VERSION);
+        buf.writeUtf(route);
+        NetworkManager.sendToPlayer(player, OPEN_EDITOR, buf);
     }
 
     private static void writeChunk(FriendlyByteBuf buf, int id, int index, int total, byte[] data) {
@@ -82,15 +80,35 @@ public final class EditorNetwork {
         return buf.readByteArray(TunnelCodec.CHUNK_SIZE);
     }
 
-    public static void register(RegisterPayloadHandlersEvent event) {
-        // Optional: players without the mod can still join a server that has it, and the other way
-        // round. Pieces are handled on the network thread; the real work runs elsewhere anyway.
-        PayloadRegistrar registrar = event.registrar(VERSION).optional().executesOn(HandlerThread.NETWORK);
-        // Lambdas rather than method references, so a dedicated server never loads the client classes.
-        registrar.playToClient(OpenEditor.TYPE, OpenEditor.CODEC,
-                (payload, context) -> context.enqueueWork(() -> ClientEditor.open(payload.route())));
-        registrar.playToClient(ResponseChunk.TYPE, ResponseChunk.CODEC,
-                (payload, context) -> ClientTunnel.receive(payload));
-        registrar.playToServer(RequestChunk.TYPE, RequestChunk.CODEC, ServerTunnel::receive);
+    /**
+     * Optional both ways: players without the mod can still join a server that has it, and the other
+     * way round. Pieces are handled on the network thread; the real work runs elsewhere anyway.
+     */
+    public static void register() {
+        NetworkManager.registerReceiver(NetworkManager.Side.C2S, REQUEST, (buf, context) -> {
+            Chunk chunk = Chunk.decode(buf);
+            if (chunk != null && context.getPlayer() instanceof ServerPlayer player) {
+                ServerTunnel.receive(chunk, player);
+            }
+        });
+        if (Platform.getEnvironment() == Env.CLIENT) {
+            registerClient();
+        }
+    }
+
+    // Its own method with lambdas, so a dedicated server never loads the client classes.
+    private static void registerClient() {
+        NetworkManager.registerReceiver(NetworkManager.Side.S2C, OPEN_EDITOR, (buf, context) -> {
+            if (VERSION.equals(buf.readUtf(16))) {
+                String route = buf.readUtf();
+                context.queue(() -> ClientEditor.open(route));
+            }
+        });
+        NetworkManager.registerReceiver(NetworkManager.Side.S2C, RESPONSE, (buf, context) -> {
+            Chunk chunk = Chunk.decode(buf);
+            if (chunk != null) {
+                ClientTunnel.receive(chunk);
+            }
+        });
     }
 }

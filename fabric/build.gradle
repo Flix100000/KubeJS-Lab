@@ -7,6 +7,10 @@ architectury {
     fabric()
 }
 
+loom {
+    accessWidenerPath = project(':common').loom.accessWidenerPath
+}
+
 configurations {
     common {
         canBeResolved = true
@@ -27,6 +31,8 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
     modImplementation "dev.architectury:architectury-fabric:${rootProject.architectury_api_version}"
+    // Permission checks that LuckPerms and other permission mods answer; bundled, it is tiny.
+    modImplementation include("me.lucko:fabric-permissions-api:${rootProject.fabric_permissions_api_version}")
 
     modCompileOnly "dev.latvian.mods:kubejs-fabric:${rootProject.kubejs_version}"
     modLocalRuntime "dev.latvian.mods:kubejs-fabric:${rootProject.kubejs_version}"
@@ -61,6 +67,9 @@ tasks.named('processResources', ProcessResources) {
     filesMatching(['META-INF/mods.toml', 'fabric.mod.json']) {
         expand metadataProperties
     }
+    // Fabric looks for the access widener in this mod's own files; in a dev client the common
+    // code is a mod of its own, so the file has to be here as well.
+    from(project(':common').loom.accessWidenerPath)
 }
 
 tasks.named('shadowJar') {

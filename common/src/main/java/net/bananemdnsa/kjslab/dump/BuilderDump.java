@@ -1,14 +1,12 @@
 package net.bananemdnsa.kjslab.dump;
 
 import dev.latvian.mods.kubejs.registry.BuilderType;
-import dev.latvian.mods.kubejs.registry.BuilderTypeRegistryHandler;
+import dev.latvian.mods.kubejs.registry.RegistryInfo;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import net.minecraft.resources.ResourceKey;
 
 /**
  * What {@code StartupEvents.registry('item', event => event.create('x', 'sword'))} can create: per
@@ -36,23 +34,20 @@ public final class BuilderDump {
 
     public static Builders builders() {
         List<RegistryEntry> registries = new ArrayList<>();
-        for (Map.Entry<ResourceKey<?>, BuilderTypeRegistryHandler.Info<?>> entry : info().entrySet()) {
-            BuilderTypeRegistryHandler.Info<?> info = entry.getValue();
+        for (RegistryInfo<?> info : infos()) {
             List<TypeEntry> types = new ArrayList<>();
-            for (BuilderType<?> type : info.types()) {
-                types.add(new TypeEntry(type.type().toString(), type.builderClass().getName(), ModOrigin.of(type.builderClass())));
-            }
-            BuilderType<?> fallback = info.defaultType();
-            // create(name) without a type makes the default one; it is not always among the named types.
-            if (fallback != null && types.stream().noneMatch(t -> t.type().equals(fallback.type().toString()))) {
-                types.add(new TypeEntry(fallback.type().toString(), fallback.builderClass().getName(), ModOrigin.of(fallback.builderClass())));
+            for (BuilderType<?> type : info.types.values()) {
+                types.add(new TypeEntry(type.type(), type.builderClass().getName(), ModOrigin.of(type.builderClass())));
             }
             if (types.isEmpty()) {
                 continue;
             }
+            // KubeJS 6 names types without a namespace ("sword"); create(name) without one makes
+            // the first registered type unless one was marked as the default.
+            BuilderType<?> fallback = info.getDefaultType();
             types.sort(Comparator.comparing(TypeEntry::type));
-            registries.add(new RegistryEntry(entry.getKey().location().toString(),
-                    fallback == null ? null : fallback.type().toString(), types));
+            registries.add(new RegistryEntry(info.key.location().toString(),
+                    fallback == null ? null : fallback.type(), types));
         }
         registries.sort(Comparator.comparing(RegistryEntry::registry));
         return new Builders(registries);
@@ -61,23 +56,22 @@ public final class BuilderDump {
     /** The builder classes, so the class dump describes their methods. */
     public static Set<Class<?>> builderClasses() {
         Set<Class<?>> classes = new LinkedHashSet<>();
-        for (BuilderTypeRegistryHandler.Info<?> info : info().values()) {
-            for (BuilderType<?> type : info.types()) {
+        for (RegistryInfo<?> info : infos()) {
+            for (BuilderType<?> type : info.types.values()) {
                 classes.add(type.builderClass());
-            }
-            if (info.defaultType() != null) {
-                classes.add(info.defaultType().builderClass());
             }
         }
         return classes;
     }
 
-    private static Map<ResourceKey<?>, BuilderTypeRegistryHandler.Info<?>> info() {
+    private static List<RegistryInfo<?>> infos() {
         try {
-            return BuilderTypeRegistryHandler.INFO.get();
+            synchronized (RegistryInfo.MAP) {
+                return new ArrayList<>(RegistryInfo.MAP.values());
+            }
         } catch (RuntimeException | LinkageError e) {
-            // Without KubeJS' builder registry there is nothing to offer; the rest of the dump stays.
-            return Map.of();
+            // Without KubeJS' registry info there is nothing to offer; the rest of the dump stays.
+            return List.of();
         }
     }
 }

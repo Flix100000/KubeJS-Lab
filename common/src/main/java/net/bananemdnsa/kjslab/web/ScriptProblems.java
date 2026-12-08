@@ -1,9 +1,9 @@
 package net.bananemdnsa.kjslab.web;
 
-import dev.latvian.mods.kubejs.script.ConsoleJS;
 import dev.latvian.mods.kubejs.script.ConsoleLine;
 import dev.latvian.mods.kubejs.script.ScriptType;
-import dev.latvian.mods.kubejs.script.SourceLine;
+import dev.latvian.mods.kubejs.script.ConsoleLine.SourceLine;
+import dev.latvian.mods.kubejs.util.ConsoleJS;
 
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -118,7 +118,7 @@ public final class ScriptProblems {
             return null;
         }
         for (SourceLine sourceLine : sourceLines) {
-            if (sourceLine != null && !sourceLine.isUnknown()) {
+            if (sourceLine != null && !sourceLine.source().isEmpty()) {
                 return sourceLine;
             }
         }

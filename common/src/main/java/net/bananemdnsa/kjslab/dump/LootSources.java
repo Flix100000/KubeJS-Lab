@@ -3,15 +3,15 @@ package net.bananemdnsa.kjslab.dump;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.mojang.serialization.JsonOps;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.storage.loot.LootDataManager;
+import net.minecraft.world.level.storage.loot.LootDataType;
 import net.minecraft.world.level.storage.loot.LootTable;
 
 import java.util.ArrayList;
@@ -41,14 +41,15 @@ public final class LootSources {
     /** Item id to its sources, in table order. */
     public static Map<String, List<Source>> index(MinecraftServer server) throws Exception {
         return server.submit(() -> {
-            var reloadable = server.reloadableRegistries();
-            var context = server.registryAccess().createSerializationContext(JsonOps.INSTANCE);
+            LootDataManager loot = server.getLootData();
             Map<String, Set<String>> direct = new HashMap<>();
             Map<String, Set<String>> references = new HashMap<>();
-            for (ResourceLocation id : new java.util.TreeSet<>(reloadable.getKeys(Registries.LOOT_TABLE))) {
-                LootTable table = reloadable.getLootTable(ResourceKey.create(Registries.LOOT_TABLE, id));
-                JsonElement json = LootTable.DIRECT_CODEC.encodeStart(context, table).result().orElse(null);
-                if (json == null) {
+            for (ResourceLocation id : new java.util.TreeSet<>(loot.getKeys(LootDataType.TABLE))) {
+                LootTable table = loot.getLootTable(id);
+                JsonElement json;
+                try {
+                    json = LootDataType.TABLE.parser().toJsonTree(table);
+                } catch (RuntimeException e) {
                     continue;
                 }
                 Set<String> items = new LinkedHashSet<>();
@@ -111,8 +112,9 @@ public final class LootSources {
                     BuiltInRegistries.ITEM.getTag(TagKey.create(Registries.ITEM, tag)).ifPresent((HolderSet.Named<Item> set) ->
                             set.forEach(holder -> holder.unwrapKey().ifPresent(key -> items.add("#" + tag + "|" + key.location()))));
                 }
-            } else if (type.equals("minecraft:loot_table") && object.has("value") && object.get("value").isJsonPrimitive()) {
-                refs.add(object.get("value").getAsString());
+            } else if (type.equals("minecraft:loot_table") && object.has("name") && object.get("name").isJsonPrimitive()) {
+                // 1.20.1 names the referenced table in "name" (1.21 has "value").
+                refs.add(object.get("name").getAsString());
             }
             for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
                 walk(server, entry.getValue(), items, refs);

@@ -7,8 +7,7 @@ import net.bananemdnsa.kjslab.web.EditorApi;
 import net.bananemdnsa.kjslab.web.EditorHttpServer;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import dev.architectury.networking.NetworkManager;
 
 import java.io.IOException;
 import java.util.List;
@@ -25,7 +24,6 @@ import java.util.concurrent.atomic.AtomicInteger;
  * and sends the answer back in pieces.
  */
 public final class ServerTunnel {
-    /** A file of 2 MiB plus the request around it. */
     /** Room for the largest asset upload plus the request around it. */
     private static final int MAX_REQUEST_BYTES = net.bananemdnsa.kjslab.web.KubeJsFiles.MAX_ASSET_BYTES + 1024 * 1024;
     private static final int MAX_UNFINISHED_PER_PLAYER = 16;
@@ -69,10 +67,7 @@ public final class ServerTunnel {
         RUNNING.remove(player);
     }
 
-    static void receive(EditorNetwork.RequestChunk chunk, IPayloadContext context) {
-        if (!(context.player() instanceof ServerPlayer player)) {
-            return;
-        }
+    static void receive(EditorNetwork.Chunk chunk, ServerPlayer player) {
         UUID uuid = player.getUUID();
         byte[] message;
         try {
@@ -128,7 +123,7 @@ public final class ServerTunnel {
     private static void send(ServerPlayer player, int id, ApiResponse response) {
         List<byte[]> chunks = TunnelCodec.split(TunnelCodec.encode(response));
         for (int i = 0; i < chunks.size(); i++) {
-            PacketDistributor.sendToPlayer(player, new EditorNetwork.ResponseChunk(id, i, chunks.size(), chunks.get(i)));
+            NetworkManager.sendToPlayer(player, EditorNetwork.RESPONSE, new EditorNetwork.Chunk(id, i, chunks.size(), chunks.get(i)).encode());
         }
     }
 }

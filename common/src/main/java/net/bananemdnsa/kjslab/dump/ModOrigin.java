@@ -1,10 +1,7 @@
 package net.bananemdnsa.kjslab.dump;
 
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforgespi.language.IModFileInfo;
+import net.bananemdnsa.kjslab.platform.LoaderHooks;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -13,28 +10,15 @@ import java.util.Set;
  */
 final class ModOrigin {
     /** Mods that are the base everything builds on, not an addon that adds something. */
-    static final Set<String> BASE = Set.of("minecraft", "neoforge", "kubejs", "rhino", "kjslab");
-
-    private static Map<String, String> modules;
+    static final Set<String> BASE = Set.of("minecraft", "forge", "fabricloader", "fabric-api", "architectury",
+            "kubejs", "rhino", "kjslab");
 
     private ModOrigin() {
     }
 
     /** The mod id, or null for a class outside any mod (Java itself, libraries). */
-    static synchronized String of(Class<?> type) {
-        if (type == null) {
-            return null;
-        }
-        if (modules == null) {
-            modules = new HashMap<>();
-            for (IModFileInfo file : ModList.get().getModFiles()) {
-                if (!file.getMods().isEmpty()) {
-                    modules.put(file.moduleName(), file.getMods().get(0).getModId());
-                }
-            }
-        }
-        Module module = type.getModule();
-        return module.isNamed() ? modules.get(module.getName()) : null;
+    static String of(Class<?> type) {
+        return type == null ? null : LoaderHooks.modOf(type);
     }
 
     /** The mod of the first class that comes from an addon rather than the base, or null. */

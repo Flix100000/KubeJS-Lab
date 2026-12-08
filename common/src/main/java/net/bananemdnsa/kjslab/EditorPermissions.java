@@ -3,18 +3,15 @@ package net.bananemdnsa.kjslab;
 import net.bananemdnsa.kjslab.web.Area;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.commands.Commands;
-import net.minecraft.network.chat.Component;
+import net.bananemdnsa.kjslab.platform.LoaderHooks;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.ServerOpListEntry;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
-import net.neoforged.neoforge.server.permission.PermissionAPI;
-import net.neoforged.neoforge.server.permission.events.PermissionGatherEvent;
-import net.neoforged.neoforge.server.permission.nodes.PermissionNode;
-import net.neoforged.neoforge.server.permission.nodes.PermissionTypes;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -28,12 +25,14 @@ public final class EditorPermissions {
     /** Op level that grants every node when no permission mod decides. */
     public static final int DEFAULT_OP_LEVEL = Commands.LEVEL_GAMEMASTERS;
 
-    public static final PermissionNode<Boolean> WIKI_VIEW = node("wiki.view");
-    public static final PermissionNode<Boolean> FILES_READ = node("files.read");
-    public static final PermissionNode<Boolean> RELOAD = node("reload");
+    private static final List<String> NAMES = new ArrayList<>();
+
+    public static final Node WIKI_VIEW = node("wiki.view");
+    public static final Node FILES_READ = node("files.read");
+    public static final Node RELOAD = node("reload");
     /** The game's own configs and logs, read only. */
-    public static final PermissionNode<Boolean> FILES_READ_GAME = node("files.read.game");
-    private static final Map<Area, PermissionNode<Boolean>> FILES_WRITE = new EnumMap<>(Area.class);
+    public static final Node FILES_READ_GAME = node("files.read.game");
+    private static final Map<Area, Node> FILES_WRITE = new EnumMap<>(Area.class);
 
     static {
         for (Area area : Area.values()) {
@@ -44,17 +43,21 @@ public final class EditorPermissions {
     private EditorPermissions() {
     }
 
-    private static PermissionNode<Boolean> node(String name) {
-        PermissionNode<Boolean> node = new PermissionNode<>(KjsLab.MOD_ID, name, PermissionTypes.BOOLEAN,
-                (player, uuid, context) -> player != null ? player.hasPermissions(DEFAULT_OP_LEVEL) : isOfflineOp(uuid));
-        String key = "kjslab.permission." + name;
-        node.setInformation(Component.translatable(key), Component.translatable(key + ".description"));
-        return node;
+    /** One permission node, {@code kjslab.<name>}. */
+    public record Node(String name) {
+        public String getNodeName() {
+            return KjsLab.MOD_ID + "." + name;
+        }
     }
 
-    public static void register(PermissionGatherEvent.Nodes event) {
-        event.addNodes(WIKI_VIEW, FILES_READ, RELOAD, FILES_READ_GAME);
-        event.addNodes(FILES_WRITE.values().toArray(PermissionNode<?>[]::new));
+    private static Node node(String name) {
+        NAMES.add(name);
+        return new Node(name);
+    }
+
+    /** Declares every node with the loader's permission system. Once, at mod start. */
+    public static void register() {
+        LoaderHooks.registerPermissions(List.copyOf(NAMES));
     }
 
     /** What one player may do right now. */
@@ -74,17 +77,19 @@ public final class EditorPermissions {
     public static Access ofOffline(UUID player) {
         Set<Area> write = EnumSet.noneOf(Area.class);
         FILES_WRITE.forEach((area, node) -> {
-            if (PermissionAPI.getOfflinePermission(player, node)) {
+            if (LoaderHooks.hasOfflinePermission(player, node.name())) {
                 write.add(area);
             }
         });
-        return new Access(PermissionAPI.getOfflinePermission(player, WIKI_VIEW),
-                PermissionAPI.getOfflinePermission(player, FILES_READ), write,
-                PermissionAPI.getOfflinePermission(player, RELOAD), PermissionAPI.getOfflinePermission(player, FILES_READ_GAME));
+        return new Access(LoaderHooks.hasOfflinePermission(player, WIKI_VIEW.name()),
+                LoaderHooks.hasOfflinePermission(player, FILES_READ.name()), write,
+                LoaderHooks.hasOfflinePermission(player, RELOAD.name()),
+                LoaderHooks.hasOfflinePermission(player, FILES_READ_GAME.name()));
     }
 
-    private static boolean isOfflineOp(UUID player) {
-        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+    /** The default for someone not online: on the ops list with at least {@link #DEFAULT_OP_LEVEL}. */
+    public static boolean isOfflineOp(UUID player) {
+        MinecraftServer server = KjsLab.server();
         if (server == null || player == null) {
             return false;
         }
@@ -109,9 +114,9 @@ public final class EditorPermissions {
      * loaded their data (LuckPerms then throws, and the login failed). Until then the op level
      * decides; {@link KjsLab} sends the commands again once the login is through.
      */
-    private static boolean has(ServerPlayer player, PermissionNode<Boolean> node) {
+    private static boolean has(ServerPlayer player, Node node) {
         try {
-            return PermissionAPI.getPermission(player, node);
+            return LoaderHooks.hasPermission(player, node.name());
         } catch (RuntimeException e) {
             return player.hasPermissions(DEFAULT_OP_LEVEL);
         }

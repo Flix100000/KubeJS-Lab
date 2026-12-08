@@ -1,20 +1,15 @@
 package net.bananemdnsa.kjslab.dump;
 
 import dev.latvian.mods.kubejs.event.EventGroup;
-import dev.latvian.mods.kubejs.event.EventGroups;
 import dev.latvian.mods.kubejs.event.EventHandler;
-import dev.latvian.mods.kubejs.script.KubeJSContext;
+import dev.latvian.mods.kubejs.script.ScriptManager;
 import dev.latvian.mods.kubejs.script.ScriptType;
 import dev.latvian.mods.rhino.Context;
-import dev.latvian.mods.rhino.ContextFactory;
 import dev.latvian.mods.rhino.Scriptable;
 import dev.latvian.mods.rhino.Wrapper;
 import net.bananemdnsa.kjslab.KjsLab;
 import net.minecraft.server.MinecraftServer;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforgespi.language.IModFileInfo;
 
-import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -84,7 +79,7 @@ public final class ClassDump {
 
         Set<Class<?>> roots = new LinkedHashSet<>();
         List<String> eventClasses = new ArrayList<>();
-        for (EventGroup group : EventGroups.ALL.get().map().values()) {
+        for (EventGroup group : EventGroup.getGroups().values()) {
             for (EventHandler handler : group.getHandlers().values()) {
                 try {
                     Class<?> type = handler.eventType.get();
@@ -106,16 +101,8 @@ public final class ClassDump {
         // What registry events create (item and block builders), for the startup forms.
         roots.addAll(BuilderDump.builderClasses());
 
-        Map<String, String> modules = new LinkedHashMap<>();
-        for (IModFileInfo file : ModList.get().getModFiles()) {
-            if (!file.getMods().isEmpty()) {
-                modules.put(file.moduleName(), file.getMods().get(0).getModId());
-            }
-        }
-        ClassReflector.Walk walk = ClassReflector.walk(roots, MAX_CLASSES, type -> {
-            Module module = type.getModule();
-            return ClassReflector.describe(type, module.isNamed() ? modules.get(module.getName()) : null);
-        });
+        ClassReflector.Walk walk = ClassReflector.walk(roots, MAX_CLASSES,
+                type -> ClassReflector.describe(type, ModOrigin.of(type)));
         if (walk.truncated()) {
             KjsLab.LOGGER.warn("KubeJS Lab class dump stopped at {} classes", MAX_CLASSES);
         }
@@ -155,17 +142,14 @@ public final class ClassDump {
     private static Map<String, BindingFound> bindings() {
         Map<String, BindingFound> found = new TreeMap<>();
         for (ScriptType scriptType : ScriptType.VALUES) {
-            WeakReference<ContextFactory> reference = scriptType.console.contextFactory;
-            ContextFactory factory = reference == null ? null : reference.get();
-            if (factory == null) {
-                continue; // e.g. client scripts on a dedicated server
-            }
             try {
-                Context context = factory.enter();
-                if (!(context instanceof KubeJSContext kubejs)) {
+                ScriptManager manager = scriptType.manager.get();
+                // e.g. client scripts on a dedicated server, or scripts not loaded yet
+                if (manager == null || manager.context == null || manager.topLevelScope == null) {
                     continue;
                 }
-                Scriptable scope = kubejs.topLevelScope;
+                Context context = manager.context;
+                Scriptable scope = manager.topLevelScope;
                 for (Object id : scope.getIds(context)) {
                     if (!(id instanceof String name)) {
                         continue;

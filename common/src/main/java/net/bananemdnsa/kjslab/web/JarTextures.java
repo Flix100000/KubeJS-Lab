@@ -3,11 +3,8 @@ package net.bananemdnsa.kjslab.web;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.architectury.platform.Platform;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.fml.ModList;
-import net.neoforged.fml.loading.FMLPaths;
-import net.neoforged.neoforgespi.language.IModFileInfo;
-import net.neoforged.neoforgespi.locating.IModFile;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -131,7 +128,7 @@ final class JarTextures implements EditorHttpServer.IconSource {
     }
 
     private static Path packAssets() {
-        return FMLPaths.GAMEDIR.get().resolve("kubejs").resolve("assets");
+        return Platform.getGameFolder().resolve("kubejs").resolve("assets");
     }
 
     /**
@@ -144,9 +141,11 @@ final class JarTextures implements EditorHttpServer.IconSource {
         if (Files.isRegularFile(pack)) {
             return pack;
         }
-        IModFileInfo info = ModList.get().getModFileById(namespace);
-        IModFile file = info == null ? null : info.getFile();
-        return file == null ? null : file.findResource(("assets/" + namespace + "/" + kind + "/" + path).split("/"));
+        if (!Platform.isModLoaded(namespace)) {
+            return null;
+        }
+        String[] parts = ("assets/" + namespace + "/" + kind + "/" + path).split("/");
+        return Platform.getMod(namespace).findResource(parts).orElse(null);
     }
 
     private static byte[] read(String namespace, String folder, String path) {

@@ -16,7 +16,7 @@ public final class LabJeiPlugin implements IModPlugin {
 
     @Override
     public ResourceLocation getPluginUid() {
-        return ResourceLocation.fromNamespaceAndPath(KjsLab.MOD_ID, "jei");
+        return new ResourceLocation(KjsLab.MOD_ID, "jei");
     }
 
     @Override

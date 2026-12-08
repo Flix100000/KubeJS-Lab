@@ -12,8 +12,10 @@
   "license": "${mod_license}",
   "icon": "kjslab_logo.png",
   "environment": "*",
+  "accessWidener": "kjslab.accesswidener",
   "entrypoints": {
-    "main": ["net.bananemdnsa.kjslab.fabric.KjsLabFabric"]
+    "main": ["net.bananemdnsa.kjslab.fabric.KjsLabFabric"],
+    "client": ["net.bananemdnsa.kjslab.fabric.KjsLabFabricClient"]
   },
   "depends": {
     "fabricloader": ">=0.15.0",

@@ -20,7 +20,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.repository.PackRepository;
-import net.neoforged.fml.loading.FMLPaths;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -118,7 +117,7 @@ public final class EditorApi {
 
     public EditorApi(MinecraftServer server) {
         this.server = server;
-        Path gameDir = FMLPaths.GAMEDIR.get();
+        Path gameDir = dev.architectury.platform.Platform.getGameFolder();
         Path own = gameDir.resolve(KjsLab.MOD_ID);
         this.kubejs = gameDir.resolve("kubejs");
         this.gameFiles = new GameFiles(gameDir);
@@ -383,7 +382,7 @@ public final class EditorApi {
                 if (type == null) {
                     throw new HttpError(400, "Unknown script type: " + filter.type);
                 }
-                dev.latvian.mods.kubejs.plugin.ClassFilter classFilter = type.classFilter.get();
+                dev.latvian.mods.kubejs.util.ClassFilter classFilter = dev.latvian.mods.kubejs.util.KubeJSPlugins.createClassFilter(type);
                 List<String> denied = new java.util.ArrayList<>();
                 for (String name : filter.names.stream().limit(200).toList()) {
                     if (name != null && !classFilter.isAllowed(name)) {
@@ -772,8 +771,7 @@ public final class EditorApi {
     /** Runs the server scripts again on the server thread and waits for them. */
     private void reloadServerScripts() throws IOException {
         CompletableFuture<Void> done = CompletableFuture.runAsync(
-                () -> ((dev.latvian.mods.kubejs.core.ReloadableServerResourcesKJS) server.getServerResources().managers())
-                        .kjs$getServerScriptManager().reload(), server);
+                () -> dev.latvian.mods.kubejs.server.ServerScriptManager.instance.reload(server.getResourceManager()), server);
         try {
             done.get(RELOAD_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (TimeoutException e) {

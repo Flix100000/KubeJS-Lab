@@ -1,10 +1,8 @@
 package net.bananemdnsa.kjslab.dump;
 
 import net.minecraft.advancements.Advancement;
-import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.DisplayInfo;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -27,15 +25,14 @@ public final class AdvancementTree {
     public static List<Node> all(MinecraftServer server) throws Exception {
         return server.submit(() -> {
             List<Node> out = new ArrayList<>();
-            for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
-                Advancement advancement = holder.value();
-                DisplayInfo display = advancement.display().orElse(null);
+            for (Advancement advancement : server.getAdvancements().getAllAdvancements()) {
+                DisplayInfo display = advancement.getDisplay();
                 out.add(new Node(
-                        holder.id().toString(),
-                        advancement.parent().map(ResourceLocation::toString).orElse(null),
+                        advancement.getId().toString(),
+                        advancement.getParent() == null ? null : advancement.getParent().getId().toString(),
                         display == null ? null : BuiltInRegistries.ITEM.getKey(display.getIcon().getItem()).toString(),
                         display == null ? null : display.getTitle().getString(),
-                        display == null ? null : display.getType().getSerializedName()));
+                        display == null ? null : display.getFrame().getName()));
             }
             out.sort(Comparator.comparing(Node::id));
             return out;

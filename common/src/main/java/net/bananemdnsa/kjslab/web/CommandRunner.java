@@ -79,7 +79,7 @@ final class CommandRunner {
             }
             source = source.withSource(output);
             int[] result = {0};
-            source = source.withCallback((success, value) -> result[0] = success ? Math.max(1, value) : 0);
+            source = source.withCallback((context, success, value) -> result[0] = success ? Math.max(1, value) : 0);
             server.getCommands().performPrefixedCommand(source, finalLine);
             return new Result(result[0] > 0, List.copyOf(output.lines));
         }).get(30, TimeUnit.SECONDS);

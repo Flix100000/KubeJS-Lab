@@ -1,0 +1,3 @@
+accessWidener v2 named
+# The slot under the mouse in a menu, for the inspector key (Forge has a getter, Fabric does not).
+accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen hoveredSlot Lnet/minecraft/world/inventory/Slot;
