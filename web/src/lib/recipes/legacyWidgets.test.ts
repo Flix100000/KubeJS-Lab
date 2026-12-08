@@ -17,7 +17,7 @@ describe('KubeJS 6 recipe components', () => {
   });
 
   it('gives the forms the right widgets', () => {
-    setTarget({ minecraft: '1.20.1', kubejs: 6, loader: 'forge' });
+    setTarget({ minecraft: '1.20.1', loader: 'forge' });
     const none = new Set<string>();
     expect(widgetFor(key('output_item'), none)).toEqual({ kind: 'item' });
     expect(widgetFor(key('input_item[]'), none)).toEqual({ kind: 'list', of: { kind: 'ingredient', pick: 'item' } });

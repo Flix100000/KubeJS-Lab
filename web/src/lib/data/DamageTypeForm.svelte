@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { DamageType } from './enchantment';
+  import type { DamageType } from './damageType';
 
   export interface DamageTypeFormRequest {
     damage: DamageType | null;
@@ -18,7 +18,7 @@
   import HelpButton from '../help/HelpButton.svelte';
   import HelpText from '../help/HelpText.svelte';
   import HelpToggle from '../help/HelpToggle.svelte';
-  import { DAMAGE_EFFECTS, damageTypeMissing, damageTypePath, DEATH_MESSAGES, newDamageType, SCALING, writeDamageType } from './enchantment';
+  import { DAMAGE_EFFECTS, damageTypeMissing, damageTypePath, DEATH_MESSAGES, newDamageType, SCALING, writeDamageType } from './damageType';
 
   interface Props {
     request: DamageTypeFormRequest;

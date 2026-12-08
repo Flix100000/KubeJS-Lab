@@ -1,9 +1,8 @@
-// Data pack folders. Minecraft 1.21 renamed most of them to the singular (`loot_tables` →
-// `loot_table`, `tags/items` → `tags/item`); 1.20 still uses the plural. The editor writes the
-// target's name and reads both.
-import { getTarget, isLegacy, type Target } from './index';
+// Data pack folders. Minecraft 1.20 spells most of them in the plural (`loot_tables`,
+// `tags/items`). The forms name a folder by a short key (`loot_table`, `tags/item`); this module
+// turns the key into the folder name the game reads.
 
-/** Folder names as Minecraft 1.21 spells them, and their 1.20 spelling. */
+/** Folder keys and the folder names Minecraft 1.20 uses for them. */
 const PLURAL: Record<string, string> = {
   loot_table: 'loot_tables',
   recipe: 'recipes',
@@ -19,46 +18,37 @@ const PLURAL: Record<string, string> = {
   'tags/function': 'tags/functions',
   'tags/game_event': 'tags/game_events',
 };
-const SINGULAR = Object.fromEntries(Object.entries(PLURAL).map(([one, many]) => [many, one]));
+const KEYS = Object.fromEntries(Object.entries(PLURAL).map(([key, folder]) => [folder, key]));
 
-/** A data folder (in its 1.21 name, `loot_table`) as the target spells it. */
-export function dataFolder(folder: string, t: Target = getTarget()): string {
-  return isLegacy(t) ? (PLURAL[folder] ?? folder) : folder;
+/** A folder key (`loot_table`) as the game's folder name (`loot_tables`). */
+export function dataFolder(key: string): string {
+  return PLURAL[key] ?? key;
 }
 
-/** A folder (or a path in one) as either game spells it, in its 1.21 name: `loot_tables/blocks` → `loot_table/blocks`. */
+/** A folder (or a path in one) back to its key: `loot_tables/blocks` → `loot_table/blocks`. */
 export function canonicalFolder(folder: string): string {
-  if (folder in SINGULAR) return SINGULAR[folder];
-  for (const [many, one] of Object.entries(SINGULAR)) if (folder.startsWith(`${many}/`)) return one + folder.slice(many.length);
+  if (folder in KEYS) return KEYS[folder];
+  for (const [name, key] of Object.entries(KEYS)) if (folder.startsWith(`${name}/`)) return key + folder.slice(name.length);
   return folder;
 }
 
-/** A regular expression source that matches the folder in either spelling. */
-export function folderPattern(folder: string): string {
-  const many = PLURAL[folder];
-  return many ? `(?:${escape(folder)}|${escape(many)})` : escape(folder);
-}
+/** A regular expression source that matches the key's folder. */
+export const folderPattern = (key: string): string => escape(dataFolder(key));
 
-/** `minecraft:blocks/stone` in `loot_table` → `data/minecraft/loot_table/blocks/stone.json`. */
-export function dataPath(folder: string, id: string, t: Target = getTarget(), ext = '.json'): string {
+/** `minecraft:blocks/stone` in `loot_table` → `data/minecraft/loot_tables/blocks/stone.json`. */
+export function dataPath(key: string, id: string, ext = '.json'): string {
   const at = id.indexOf(':');
   const [ns, path] = at < 0 ? ['minecraft', id] : [id.slice(0, at), id.slice(at + 1)];
-  return `data/${ns}/${dataFolder(folder, t)}/${path}${ext}`;
+  return `data/${ns}/${dataFolder(key)}/${path}${ext}`;
 }
 
-/** The id of a file in the folder, in either spelling; null for other files. */
-export function dataIdOf(folder: string, path: string, ext = '.json'): string | null {
-  const m = path.match(new RegExp(`^data/([^/]+)/${folderPattern(folder)}/(.+)${escape(ext)}$`));
+/** The id of a file in the key's folder; null for other files. */
+export function dataIdOf(key: string, path: string, ext = '.json'): string | null {
+  const m = path.match(new RegExp(`^data/([^/]+)/${folderPattern(key)}/(.+)${escape(ext)}$`));
   return m ? `${m[1]}:${m[2]}` : null;
 }
 
-/** The loader's own data namespace for biome and loot modifiers: `neoforge`, or `forge` on Forge. */
-export const loaderNamespace = (t: Target = getTarget()) => (t.loader === 'forge' ? 'forge' : 'neoforge');
-
-/** The biome modifier folder under a namespace, `neoforge/biome_modifier` or `forge/biome_modifier`. */
-export const biomeModifierFolder = (t: Target = getTarget()) => `${loaderNamespace(t)}/biome_modifier`;
-
-/** Matches the biome modifier folder of either loader. */
-export const BIOME_MODIFIER_PATTERN = '(?:neoforge|forge)/biome_modifier';
+/** Forge's biome modifier folder under a namespace (Fabric has none; see data/biome.ts). */
+export const BIOME_MODIFIER_FOLDER = 'forge/biome_modifier';
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

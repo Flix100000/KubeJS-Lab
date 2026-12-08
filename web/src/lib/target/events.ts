@@ -1,7 +1,8 @@
-// Event names. The editor's forms write KubeJS 7 names; on KubeJS 6 some have another name, some
-// another group and some do not exist. Events of other mods pass through unchanged: the checks
-// compare them with the events the game reports.
-import { getMods, getTarget, isLegacy, type Target } from './index';
+// Event names. Some forms and the rule triggers name events by a shared name (the newer KubeJS
+// spelling, `ItemEvents.modifyTooltips`); this module turns it into the KubeJS 6 event the game
+// has (`ItemEvents.tooltip`), or null when it has none. Events of other mods pass through
+// unchanged: the checks compare them with the events the game reports.
+import { getMods, getTarget, type Target } from './index';
 
 /** KubeJS 6's own events, by group (from KubeJS 2001.6.5). */
 const KUBEJS6: Record<string, string[]> = {
@@ -18,7 +19,7 @@ const KUBEJS6: Record<string, string[]> = {
   WorldgenEvents: ['add', 'remove'],
 };
 
-/** KubeJS 7 events that KubeJS 6 has under another name (with the same kind of callback). */
+/** Shared names of events KubeJS 6 calls differently (with the same kind of callback). */
 const RENAMED: Record<string, string> = {
   'ItemEvents.modifyTooltips': 'ItemEvents.tooltip',
   'EntityEvents.beforeHurt': 'EntityEvents.hurt',
@@ -28,12 +29,11 @@ const RENAMED: Record<string, string> = {
   'ServerEvents.recipeSchemaRegistry': 'StartupEvents.recipeSchemaRegistry',
 };
 
-/** Groups KubeJS 7 has and KubeJS 6 does not; their events are all absent there. */
+/** Groups newer KubeJS versions have and KubeJS 6 does not; their events are all absent. */
 const GONE_GROUPS = new Set(['KeyBindEvents', 'LootEvents', 'RecipeViewerEvents']);
 
 /** `ItemEvents.modifyTooltips` → the event the target calls it; null when the target has none. */
 export function eventName(seven: string, t: Target = getTarget()): string | null {
-  if (!isLegacy(t)) return seven;
   const name = RENAMED[seven] ?? seven;
   const dot = name.indexOf('.');
   const group = name.slice(0, dot);

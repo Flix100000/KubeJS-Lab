@@ -2,7 +2,7 @@
 // that type the game already has: what each value looks like (an item, a tag, a number) and
 // which keys only some of them have (optional ones). The form edits the recipe JSON in place,
 // so anything it does not understand stays as it was.
-import { resultKey } from '../target/syntax';
+import { RESULT_KEY } from '../target/syntax';
 
 type Json = unknown;
 type JsonObject = Record<string, Json>;
@@ -125,7 +125,7 @@ export function emptyFor(shape: Shape): Json {
     case 'ingredient':
       return { item: '' };
     case 'stack':
-      return shape.count ? { [resultKey()]: '', count: 1 } : { [resultKey()]: '' };
+      return shape.count ? { [RESULT_KEY]: '', count: 1 } : { [RESULT_KEY]: '' };
     case 'fluid':
       return { id: '', amount: 1000 };
     case 'number':

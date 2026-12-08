@@ -8,7 +8,7 @@ import { t } from './i18n.svelte';
 import { classFilterDenied } from './api';
 import { headerIssues } from './scriptHeaders';
 import { oldSyntaxIssues } from './oldSyntax';
-import { builtinTagNamespaces } from './target/tags';
+import { BUILTIN_TAG_NAMESPACES } from './target/tags';
 
 /** A change that makes a finding go away: replaces the text from `start` to `end`. */
 export interface Fix {
@@ -73,7 +73,7 @@ function loadKnown(): Promise<Known> {
     for (const list of [dataIds.lootTables, dataIds.advancements, dataIds.predicates, dataIds.itemModifiers]) for (const id of list ?? []) ids.add(id);
     const recipeTypes = new Set<string>();
     for (const ns of recipes) for (const type of ns.types) recipeTypes.add(type.id);
-    const mods = new Set([...builtinTagNamespaces(), ...meta.mods.map((m) => m.id)]);
+    const mods = new Set([...BUILTIN_TAG_NAMESPACES, ...meta.mods.map((m) => m.id)]);
     return { events, groups: groupNames, ids, tags, common: [...new Set(common)], mods, recipeTypes };
   })().catch((error) => {
     known = null;
@@ -183,12 +183,8 @@ export async function checkAgainstGame(text: string, scriptType: ScriptType | nu
         message: exists ? t('check.onEventFix', { event: issue.oldName, call: issue.call! }) : t('check.onEvent', { event: issue.oldName }),
         fix: exists ? { title: t('check.onEventQuickFix', { call: issue.call! }), expected: text.slice(issue.start, issue.end), start: issue.start, end: issue.end, text: issue.replacement! } : undefined,
       });
-    } else if (issue.kind === 'nbt') {
-      out.push({ start: issue.start, end: issue.end, message: t('check.nbt') });
-    } else if (issue.kind === 'components') {
+    } else {
       out.push({ start: issue.start, end: issue.end, message: t('check.components') });
-    } else if (!k.groups.has('LootEvents')) {
-      out.push({ start: issue.start, end: issue.end, message: t('check.lootEvents') });
     }
   }
 

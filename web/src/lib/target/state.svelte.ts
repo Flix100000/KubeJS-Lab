@@ -1,25 +1,20 @@
-// The game the editor writes for. The mod reports it in the dump's meta; without one it is the
-// game this branch was made for: Minecraft 1.21.1, NeoForge, KubeJS 7. Every generator and parser
-// that differs between games asks here instead of hardcoding one game's names and syntax.
+// The game the editor writes for: Minecraft 1.20.1 with KubeJS 6, on Forge or Fabric. The mod
+// reports its loader in the dump's meta; until the meta is there the editor assumes Forge.
+// Generators and parsers that differ between the loaders ask here instead of hardcoding one.
 
-export type Loader = 'neoforge' | 'forge' | 'fabric';
+export type Loader = 'forge' | 'fabric';
 
 export interface Target {
   minecraft: string;
-  /** The KubeJS generation: 7 (Minecraft 1.21) or 6 (Minecraft 1.20). */
-  kubejs: 6 | 7;
   loader: Loader;
 }
 
-export const DEFAULT_TARGET: Target = { minecraft: '1.21.1', kubejs: 7, loader: 'neoforge' };
+export const DEFAULT_TARGET: Target = { minecraft: '1.20.1', loader: 'forge' };
 
-/** The target a dump's meta names; the default for a mod that names none. */
+/** The target a dump's meta names; Forge for a meta without one. */
 export function targetOf(meta: { target?: Partial<Target> | null } | null | undefined): Target {
   const t = meta?.target;
-  if (!t) return DEFAULT_TARGET;
-  const kubejs = t.kubejs === 6 ? 6 : 7;
-  const loader: Loader = t.loader === 'forge' || t.loader === 'fabric' ? t.loader : 'neoforge';
-  return { minecraft: t.minecraft || (kubejs === 6 ? '1.20.1' : '1.21.1'), kubejs, loader };
+  return { minecraft: t?.minecraft || DEFAULT_TARGET.minecraft, loader: t?.loader === 'fabric' ? 'fabric' : 'forge' };
 }
 
 let current = $state<Target>(DEFAULT_TARGET);
@@ -40,8 +35,5 @@ export function setMods(ids: string[] | null) {
   mods = ids ? new Set(ids) : null;
 }
 
-/** KubeJS 6 on Minecraft 1.20: the older names, syntax and folders. */
-export const isLegacy = (t: Target = current) => t.kubejs === 6;
-
 /** The loader's name as its makers write it. */
-export const loaderName = (t: Target = current) => ({ neoforge: 'NeoForge', forge: 'Forge', fabric: 'Fabric' })[t.loader];
+export const loaderName = (t: Target = current) => ({ forge: 'Forge', fabric: 'Fabric' })[t.loader];

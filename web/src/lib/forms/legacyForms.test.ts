@@ -62,10 +62,6 @@ describe('recipe viewer form on 1.20', () => {
     setMods(null);
   });
 
-  it('keeps every action on 1.21', () => {
-    expect(viewerActions()).toHaveLength(7);
-    expect(wrap({ ...newViewerCall('removeEntries', 'event'), ids: ['minecraft:dirt'] })).toBe("RecipeViewerEvents.removeEntries('item', event => {\n  event.remove('minecraft:dirt')\n})");
-  });
 });
 
 describe('tool tiers on 1.20', () => {

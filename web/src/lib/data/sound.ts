@@ -2,15 +2,10 @@
 //
 //   assets/<ns>/sounds/<name>.ogg               the sound (uploaded)
 //   assets/<ns>/sounds.json                     makes <ns>:<name> a sound (/playsound, rules)
-//   data/<ns>/jukebox_song/<name>.json          the song a disc plays (title, length)
-//   startup_scripts/music_discs.js              the disc item (`jukeboxPlayable`)
+//   startup_scripts/music_discs.js              the sound event and the `music_disc` item
+//   assets/<ns>/lang/en_us.json                 the disc's `.desc`: the title the jukebox shows
 //
-// The song names the sound directly ({ sound_id }), so no sound event has to be registered.
-//
-// Minecraft 1.20 has no jukebox songs: the startup script registers the sound event and a
-// `music_disc` item that plays it for a number of seconds, and the title the jukebox shows is the
-// disc's `.desc` text in the lang file, which takes the song file's place.
-import { isLegacy } from '../target';
+// The disc plays the registered sound event for a number of seconds.
 
 type Json = Record<string, unknown>;
 
@@ -39,16 +34,10 @@ export const oggPath = (id: string) => `assets/${split(id)[0]}/sounds/${split(id
 export const discId = (id: string) => (split(id)[0] === 'kubejs' ? `${split(id)[1]}_disc` : `${id}_disc`);
 /** The disc's full item id. */
 const discItem = (id: string) => (discId(id).includes(':') ? discId(id) : `kubejs:${discId(id)}`);
-/** Where the song is: its jukebox song file, or on 1.20 the lang file with the disc's title. */
-export const songPath = (id: string) =>
-  isLegacy() ? `assets/${split(discItem(id))[0]}/lang/en_us.json` : `data/${split(id)[0]}/jukebox_song/${split(id)[1]}.json`;
-/** The lang key of a 1.20 disc's title. */
+/** The lang file with the disc's title. */
+export const songPath = (id: string) => `assets/${split(discItem(id))[0]}/lang/en_us.json`;
+/** The lang key of a disc's title. */
 const descKey = (id: string) => `item.${split(discItem(id))[0]}.${split(discItem(id))[1]}.desc`;
-
-export function songIdOf(path: string): string | null {
-  const m = path.match(/^data\/([^/]+)\/jukebox_song\/(.+)\.json$/);
-  return m ? `${m[1]}:${m[2]}` : null;
-}
 
 export const validSoundId = (id: string) => /^[a-z0-9_.-]+:[a-z0-9_.-]+$/.test(id);
 
@@ -70,21 +59,10 @@ export function readSound(id: string, before: { sounds: string | null; song: str
   const entry = obj(parse(before.sounds)?.[split(id)[1]]);
   const first = Array.isArray(entry.sounds) ? entry.sounds[0] : undefined;
   s.music = typeof first === 'object' && first !== null ? (first as Json).stream === true : !Object.keys(entry).length;
-  if (isLegacy()) return readLegacyDisc(s, before);
-  const song = parse(before.song);
-  s.disc = !!song;
-  if (song) {
-    const description = obj(song.description);
-    s.title = typeof description.text === 'string' ? description.text : '';
-    if (typeof song.length_in_seconds === 'number') s.seconds = song.length_in_seconds;
-    if (typeof song.comparator_output === 'number') s.comparator = song.comparator_output;
-  }
-  const look = before.script?.match(new RegExp(`\\.create\\('${escape(discId(id))}'\\).*?\\.texture\\('minecraft:item/music_disc_([a-z0-9_]+)'\\)`));
-  if (look) s.look = look[1];
-  return s;
+  return readDisc(s, before);
 }
 
-function readLegacyDisc(s: Sound, before: { song: string | null; script: string | null }): Sound {
+function readDisc(s: Sound, before: { song: string | null; script: string | null }): Sound {
   const line = before.script?.match(new RegExp(`\\.create\\('${escape(discId(s.id))}', 'music_disc'\\)(.*)$`, 'm'))?.[1];
   s.disc = !!line;
   if (!line) return s;
@@ -105,19 +83,16 @@ const quote = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'
 
 /** The disc as one line of a startup script. */
 export function discLine(s: Sound): string {
-  if (isLegacy()) {
-    const seconds = Math.max(1, Math.round(Number(s.seconds)) || 1);
-    const output = Math.max(0, Math.min(15, Math.round(Number(s.comparator)) || 0));
-    return `event.create(${quote(discId(s.id))}, 'music_disc').song(${quote(s.id)}, ${seconds}).analogOutput(${output}).texture(${quote(`minecraft:item/music_disc_${s.look}`)}).displayName('Music Disc')`;
-  }
-  return `event.create(${quote(discId(s.id))}).jukeboxPlayable(${quote(s.id)}).maxStackSize(1).rarity('rare').texture(${quote(`minecraft:item/music_disc_${s.look}`)}).displayName('Music Disc')`;
+  const seconds = Math.max(1, Math.round(Number(s.seconds)) || 1);
+  const output = Math.max(0, Math.min(15, Math.round(Number(s.comparator)) || 0));
+  return `event.create(${quote(discId(s.id))}, 'music_disc').song(${quote(s.id)}, ${seconds}).analogOutput(${output}).texture(${quote(`minecraft:item/music_disc_${s.look}`)}).displayName('Music Disc')`;
 }
 
 /** The startup script with the disc: its line replaced if it is there, else a new block at the end. */
 export function withDisc(script: string | null, s: Sound): string {
   const out = withLine(script, 'item', discId(s.id), discLine(s));
-  // 1.20 discs play a registered sound event.
-  return isLegacy() ? withLine(out, 'sound_event', s.id, `event.create(${quote(s.id)})`) : out;
+  // The disc plays a registered sound event.
+  return withLine(out, 'sound_event', s.id, `event.create(${quote(s.id)})`);
 }
 
 /** The script with a `create` line for the id: replaced if it is there, else a new registry block at the end. */
@@ -134,19 +109,10 @@ export function writeSound(s: Sound, before: { sounds: string | null; song: stri
   const sounds = { ...(parse(before.sounds) ?? {}) };
   sounds[name] = { ...obj(sounds[name]), sounds: [{ name: s.id, stream: s.music }] };
   const files = [{ path: soundsJsonPath(ns), content: text(sounds) }];
-  if (s.disc && isLegacy()) {
+  if (s.disc) {
     const lang = { ...(parse(before.song) ?? {}) };
     lang[descKey(s.id)] = s.title.trim() || name;
     files.push({ path: songPath(s.id), content: text(lang) }, { path: DISC_SCRIPT, content: withDisc(before.script, s) });
-  } else if (s.disc) {
-    const song = {
-      ...(parse(before.song) ?? {}),
-      sound_event: { sound_id: s.id },
-      description: { text: s.title.trim() || name },
-      length_in_seconds: Math.max(1, Math.round(Number(s.seconds) * 10) / 10 || 1),
-      comparator_output: Math.max(0, Math.min(15, Math.round(Number(s.comparator)) || 0)),
-    };
-    files.push({ path: songPath(s.id), content: text(song) }, { path: DISC_SCRIPT, content: withDisc(before.script, s) });
   }
   return files;
 }

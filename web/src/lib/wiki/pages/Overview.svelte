@@ -7,11 +7,9 @@
 
   interface Props extends PackData {
     id: string;
-    /** Teaches KubeJS a recipe type it has no fields for; absent when the player may not write data. */
-    onteach?: (type: string) => void;
   }
 
-  let { id, meta, groups, namespaces, classIndex, builders, onteach }: Props = $props();
+  let { id, meta, groups, namespaces, classIndex, builders }: Props = $props();
 
   const allTypes = $derived(namespaces.flatMap((ns) => ns.types));
   const nameOf = (modId: string) => meta?.mods.find((m) => m.id === modId)?.name ?? modId;
@@ -74,7 +72,6 @@
           {#each withoutSchema as [type, n] (type)}
             <li>
               <a href={recipesHref(type)}>{type}</a> <span class="muted">{n}</span>
-              {#if onteach}<button type="button" class="quiet small" onclick={() => onteach(type)} title={t('teach.hint')}>{t('teach.button')}</button>{/if}
             </li>
           {/each}
         </ul>

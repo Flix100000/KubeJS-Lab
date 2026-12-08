@@ -70,7 +70,6 @@
   import { rail, setRailCollapsed } from './lib/nav/railState.svelte';
   import TaskSearch from './lib/nav/TaskSearch.svelte';
   import { eventName as targetEvent } from './lib/target/events';
-  import { hasFeature } from './lib/target/features';
   import { canStartTask, isTaskAvailable, pageText, pageTitle, START_GROUPS, taskTitle } from './lib/nav/tasks';
   import PageHeader from './lib/ui/PageHeader.svelte';
   import Splitter from './lib/ui/Splitter.svelte';
@@ -93,27 +92,21 @@
   import TierForm, { type TierFormRequest } from './lib/forms/TierForm.svelte';
   import OreForm, { type OreFormRequest } from './lib/data/OreForm.svelte';
   import AdvancementForm, { type AdvancementFormRequest } from './lib/data/AdvancementForm.svelte';
-  import EnchantmentForm, { type EnchantmentFormRequest } from './lib/data/EnchantmentForm.svelte';
   import DamageTypeForm, { type DamageTypeFormRequest } from './lib/data/DamageTypeForm.svelte';
   import { oreIdOf, orePaths, readOre } from './lib/data/ore';
   import BiomeForm, { type BiomeFormRequest } from './lib/data/BiomeForm.svelte';
   import PaintingForm, { type PaintingFormRequest } from './lib/data/PaintingForm.svelte';
   import SoundForm, { type SoundFormRequest } from './lib/data/SoundForm.svelte';
   import TrimForm, { type TrimFormRequest } from './lib/data/TrimForm.svelte';
-  import ConfigForm, { type ConfigFormRequest } from './lib/data/ConfigForm.svelte';
-  import { configPath } from './lib/data/kubejsconfig';
-  import LootModForm, { type LootModFormRequest } from './lib/data/LootModForm.svelte';
-  import { extraTablePath, lootModIdOf, modifierPath, readLootMod } from './lib/data/lootmod';
   import { readTrim, trimIdOf, trimPath } from './lib/data/trim';
-  import { langPath, paintingIdOf, paintingPath, PLACEABLE_PATH, readPainting } from './lib/data/painting';
-  import { DISC_SCRIPT, readSound, songIdOf, songPath, soundsJsonPath } from './lib/data/sound';
+  import { langPath, paintingPath, PLACEABLE_PATH, readPainting } from './lib/data/painting';
+  import { DISC_SCRIPT, readSound, songPath, soundsJsonPath } from './lib/data/sound';
   import { biomeChangeIdOf, biomeChangeKind, biomeChangePath, readBiomeChange } from './lib/data/biome';
   import { advancementIdOf, advancementPath, readAdvancement } from './lib/data/advancement';
-  import { damageTypeIdOf, damageTypePath, enchantmentIdOf, enchantmentPath, FOUND_IN, foundInPath, readDamageType, readEnchantment, type FoundIn } from './lib/data/enchantment';
+  import { damageTypeIdOf, damageTypePath, readDamageType } from './lib/data/damageType';
   import { readTier, TIER_EVENT, tiersIn, VANILLA_TIERS } from './lib/forms/tier';
-  import KeyBindForm, { type KeyBindFormRequest } from './lib/forms/KeyBindForm.svelte';
   import DebugLinesForm, { type DebugLinesFormRequest } from './lib/forms/DebugLinesForm.svelte';
-  import { CLIENT_KEYS, DEBUG_EVENTS, KEYBIND_EVENT, readDebugLines, readKeyBind, STARTUP_KEYS, withPressedListener, withRegistration, type KeyBind } from './lib/forms/keybind';
+  import { DEBUG_EVENTS, readDebugLines } from './lib/forms/debugLines';
   import { COMPOST_EVENT, readCompost, readReplace } from './lib/forms/small';
   import { readViewer, VIEWER_ACTIONS, VIEWER_EVENT, VIEWER_EVENTS, type ViewerAction } from './lib/forms/viewer';
   import { checkAgainstGame, forgetChecks } from './lib/checks';
@@ -140,8 +133,6 @@
   import ActivityDialog from './lib/ActivityDialog.svelte';
   import ShareDialog from './lib/share/ShareDialog.svelte';
   import AdvancementTreeDialog from './lib/data/AdvancementTreeDialog.svelte';
-  import TeachSchemaForm, { type TeachSchemaRequest } from './lib/recipes/TeachSchemaForm.svelte';
-  import { buildKeys } from './lib/recipes/schemaGen';
   import InspectPage from './lib/inspect/InspectPage.svelte';
   import { pageFocus } from './lib/nav/pageFocus.svelte';
   import { canReloadScriptsOnly } from './lib/reloadScope';
@@ -615,26 +606,6 @@
       };
     });
 
-  /** KubeJS' recipe types that came from a mod but have no schema: taught from recipes the game has. */
-  let teachForm = $state<TeachSchemaRequest | null>(null);
-  async function teachSchema(type: string) {
-    try {
-      const ids = (await loadRecipeIds()).filter((r) => r.serializer === type).slice(0, 12);
-      const samples: Record<string, unknown>[] = [];
-      for (const r of ids) {
-        const json = JSON.parse(await getRecipeJson(r.id));
-        if (json && typeof json === 'object') samples.push(json as Record<string, unknown>);
-      }
-      if (samples.length === 0) {
-        status = { error: true, text: t('teach.none', { type }) };
-        return;
-      }
-      teachForm = { type, samples: samples.length, keys: buildKeys(samples), save: writeFilesTogether, close: () => (teachForm = null) };
-    } catch (error) {
-      showError(error);
-    }
-  }
-
   /** Other players' open files, as the server last told: path to names. */
   let others = $state<Record<string, string[]>>({});
   const colleagues = $derived(current ? (others[current] ?? []) : []);
@@ -763,8 +734,8 @@
   const openForms = () =>
     [
       recipeForm, smallFormRequest, ruleFormRequest, spawnFormRequest, dropsFormRequest, creativeForm, viewerForm, callForm,
-      builderForm, modifyForm, tierFormRequest, keyBindForm, debugLinesForm, oreForm, advancementForm, enchantmentForm,
-      damageTypeForm, biomeForm, paintingForm, soundForm, trimForm, lootModForm, lootForm, configForm,
+      builderForm, modifyForm, tierFormRequest, debugLinesForm, oreForm, advancementForm,
+      damageTypeForm, biomeForm, paintingForm, soundForm, trimForm, lootForm,
     ].filter((f) => f !== null);
   const anyFormOpen = $derived(openForms().length > 0);
   const pageTaskIcon = $derived(formMode.task ? START_GROUPS.flatMap((g) => g.tasks).find((x) => x.id === formMode.task!.split(':')[0])?.icon : undefined);
@@ -1111,7 +1082,7 @@
       ? null
       : lootIdOf(current) !== null
         ? 'loot'
-        : (current.startsWith('data/') && current.endsWith('.json')) || current === configPath('common') || current === configPath('client')
+        : current.startsWith('data/') && current.endsWith('.json')
           ? 'data'
         : !current.endsWith('.js')
           ? null
@@ -1411,41 +1382,11 @@
     placeCode(model, replace, line, indent, code);
   }
 
-  let keyBindForm = $state<KeyBindFormRequest | null>(null);
   let debugLinesForm = $state<DebugLinesFormRequest | null>(null);
 
   /** A script's text: the open model if there is one, else the file, else nothing. */
   async function scriptText(path: string): Promise<string> {
     return openFiles.get(path)?.model.getValue() ?? (entries.some((e) => e.path === path) ? (await readFile(path)).content : '');
-  }
-
-  /**
-   * The key bind form. `at` is the startup script and line a `register('x')` was read from; a new
-   * key goes into startup_scripts/keybinds.js, its press listener into client_scripts/keybinds.js.
-   */
-  function openKeyBindForm(key: KeyBind | null, at: { path: string } | null) {
-    keyBindForm = {
-      key,
-      save: async (k) => {
-        const startupPath = at?.path ?? STARTUP_KEYS;
-        const files = [{ path: startupPath, content: withRegistration(await scriptText(startupPath), k) }];
-        if (!key && k.sendToServer) {
-          const before = await scriptText(CLIENT_KEYS);
-          const after = withPressedListener(before, k.id);
-          if (after !== before) files.push({ path: CLIENT_KEYS, content: after });
-        }
-        return writeFilesTogether(files);
-      },
-      close: () => (keyBindForm = null),
-    };
-  }
-
-  /** The key `register('x')` on the cursor line in a startup script, or a new key. */
-  function keyBindFormAtCursor() {
-    const model = editor?.getModel();
-    const position = editor?.getPosition();
-    const read = model && position ? readKeyBind(model.getLineContent(position.lineNumber)) : null;
-    openKeyBindForm(read, read && current ? { path: current } : null);
   }
 
   /** F3 lines in a client script: the event at the cursor, or a new one. */
@@ -1502,14 +1443,11 @@
 
   let oreForm = $state<OreFormRequest | null>(null);
   let advancementForm = $state<AdvancementFormRequest | null>(null);
-  let enchantmentForm = $state<EnchantmentFormRequest | null>(null);
   let damageTypeForm = $state<DamageTypeFormRequest | null>(null);
   let biomeForm = $state<BiomeFormRequest | null>(null);
   let paintingForm = $state<PaintingFormRequest | null>(null);
   let soundForm = $state<SoundFormRequest | null>(null);
   let trimForm = $state<TrimFormRequest | null>(null);
-  let configForm = $state<ConfigFormRequest | null>(null);
-  let lootModForm = $state<LootModFormRequest | null>(null);
 
   /** A file's text (the open, maybe unsaved one first), or null if there is none. */
   async function readText(path: string): Promise<string | null> {
@@ -1528,29 +1466,20 @@
     }
   }
 
-  /** The data form for the open file (ore, advancement, enchantment, damage type), or a choice of new ones. */
+  /** The data form for the open file (ore, advancement, damage type, …), or a choice of new ones. */
   async function dataFormForFile() {
     const path = current ?? '';
     try {
-      if (path === configPath('common') || path === configPath('client')) return await openConfigForm();
       // A biome modifier that adds or removes spawns or removes features is a biome change; one
       // that adds features belongs to an ore.
       const biome = biomeChangeIdOf(path);
       if (biome && biomeChangeKind(await readJson(path))) return await openBiomeForm(biome);
       const ore = oreIdOf(path);
       if (ore) return await openOreForm(ore);
-      const painting = paintingIdOf(path);
-      if (painting) return await openPaintingForm(painting);
-      const song = songIdOf(path);
-      if (song) return await openSoundForm(song);
       const trim = trimIdOf(path);
       if (trim) return await openTrimForm(trim);
-      const lootMod = lootModIdOf(path);
-      if (lootMod) return await openLootModForm(lootMod);
       const adv = advancementIdOf(path);
       if (adv) return await openAdvancementForm(adv);
-      const ench = enchantmentIdOf(path);
-      if (ench) return await openEnchantmentForm(ench);
       const damage = damageTypeIdOf(path);
       if (damage) return await openDamageTypeForm(damage);
       let chosen = 'ore';
@@ -1562,13 +1491,11 @@
         choices: [
           { value: 'ore', label: t('data.choose.ore') },
           { value: 'advancement', label: t('data.choose.advancement') },
-          { value: 'enchantment', label: t('data.choose.enchantment') },
           { value: 'damage', label: t('data.choose.damage') },
           { value: 'biome', label: t('data.choose.biome') },
           { value: 'painting', label: t('data.choose.painting') },
           { value: 'sound', label: t('data.choose.sound') },
           { value: 'trim', label: t('data.choose.trim') },
-          { value: 'lootmod', label: t('data.choose.lootmod') },
           { value: 'lootTable', label: t('data.choose.lootTable') },
         ].filter((c) => isTaskAvailable(c.value)),
         onchoice: (value) => (chosen = value),
@@ -1576,12 +1503,10 @@
       if (confirmed === null) return;
       if (chosen === 'ore') return await openOreForm(null);
       if (chosen === 'advancement') return await openAdvancementForm(null);
-      if (chosen === 'enchantment') return await openEnchantmentForm(null);
       if (chosen === 'biome') return await openBiomeForm(null);
       if (chosen === 'painting') return await openPaintingForm(null);
       if (chosen === 'sound') return await openSoundForm(null);
       if (chosen === 'trim') return await openTrimForm(null);
-      if (chosen === 'lootmod') return await openLootModForm(null);
       if (chosen === 'lootTable') return await changeLootTable();
       return await openDamageTypeForm(null);
     } catch (error) {
@@ -1604,14 +1529,6 @@
     advancementForm = { read: id ? readAdvancement(id, own) : null, before: own, save: writeFilesTogether, close: () => (advancementForm = null) };
   }
 
-  async function openEnchantmentForm(id: string | null) {
-    const before = id ? await readJson(enchantmentPath(id)) : null;
-    const tags = {} as Record<FoundIn, Record<string, unknown> | null>;
-    for (const tag of FOUND_IN) tags[tag] = await readJson(foundInPath(tag));
-    const values = Object.fromEntries(FOUND_IN.map((tag) => [tag, ((tags[tag]?.values as unknown[]) ?? []).filter((v): v is string => typeof v === 'string')])) as Record<FoundIn, string[]>;
-    enchantmentForm = { read: id ? readEnchantment(id, before, values) : null, before, tags, save: writeFilesTogether, close: () => (enchantmentForm = null) };
-  }
-
   async function openPaintingForm(id: string | null) {
     const painting = id ? readPainting(id, await readText(paintingPath(id)), await readText(PLACEABLE_PATH), await readText(langPath(id.split(':')[0]))) : null;
     paintingForm = { painting, readText, save: writeFilesTogether, close: () => (paintingForm = null) };
@@ -1624,11 +1541,6 @@
     soundForm = { sound, readText, save: writeFilesTogether, close: () => (soundForm = null) };
   }
 
-  async function openLootModForm(id: string | null) {
-    const mod = id ? readLootMod(id, await readText(modifierPath(id)), await readText(extraTablePath(id))) : null;
-    lootModForm = { mod, readText, save: writeFilesTogether, close: () => (lootModForm = null) };
-  }
-
   async function openTrimForm(id: string | null) {
     const trim = id ? readTrim(id, await readText(trimPath(id))) : null;
     trimForm = { trim, readText, save: writeFilesTogether, close: () => (trimForm = null) };
@@ -1637,12 +1549,6 @@
   async function openBiomeForm(id: string | null) {
     const before = id ? await readJson(biomeChangePath(id)) : null;
     biomeForm = { change: id ? readBiomeChange(id, before) : null, before, save: writeFilesTogether, close: () => (biomeForm = null) };
-  }
-
-  /** KubeJS' own settings: both config files in one form. */
-  async function openConfigForm() {
-    const [common, client] = await Promise.all([readJson(configPath('common')), readJson(configPath('client'))]);
-    configForm = { common, client, save: writeFilesTogether, close: () => (configForm = null) };
   }
 
   async function openDamageTypeForm(id: string | null) {
@@ -1662,8 +1568,6 @@
     if (modifyAt(model.getValue(), offset).event) return modifyFormAtCursor(null);
     const tierSpot = spotAt(model.getValue(), offset, [TIER_EVENT]);
     if (tierSpot.event) return tierFormAtCursor(tierSpot);
-    // A key's register('x') line, also inside the `if (Platform.isClientEnvironment())` the form writes.
-    if (spotAt(model.getValue(), offset, [KEYBIND_EVENT]).event || readKeyBind(model.getLineContent(position.lineNumber))) return keyBindFormAtCursor();
     try {
       const catalog = await loadBuilderCatalog();
       catalog.enums.set('net.minecraft.world.item.Tier', await knownTiers());
@@ -1683,14 +1587,12 @@
             { value: 'block', label: t('form.choose.modifyBlock') },
             { value: 'creative', label: t('form.choose.creative') },
             { value: 'tier', label: t('form.choose.tier') },
-            { value: 'keybind', label: t('form.choose.keybind') },
           ].filter((c) => isTaskAvailable(c.value)),
           onchoice: (value) => (chosen = value),
         });
         if (confirmed === null) return;
         if (chosen === 'creative') return creativeFormAtCursor({ event: null, call: null });
         if (chosen === 'tier') return tierFormAtCursor({ event: null, call: null });
-        if (chosen === 'keybind') return openKeyBindForm(null, null);
         if (chosen !== 'builder') return modifyFormAtCursor(chosen as ModifyKind);
       }
       const call = spot.found ? await readBuilderCall(catalog, spot.found.expression, source, spot.found.registry) : null;
@@ -1861,8 +1763,6 @@
           return await tierFormAtCursor({ event: null, call: null });
         case 'creative':
           return await creativeFormAtCursor({ event: null, call: null });
-        case 'keybind':
-          return openKeyBindForm(null, null);
         case 'recipe': {
           const catalog = await loadCatalog();
           const type = preset ? catalog.types.find((tp) => tp.id === preset) : undefined;
@@ -1879,8 +1779,6 @@
           return await viewerFormAtCursor({ event: null, call: null });
         case 'rule':
           return await ruleForm(null, (preset || undefined) as TriggerId | undefined);
-        case 'command':
-          return await ruleForm(null, 'publicCommand');
         case 'blockDrops':
         case 'entityDrops':
           return await dropsForm(null, id === 'blockDrops' ? 'block' : 'entity');
@@ -1892,8 +1790,6 @@
           return await openBiomeForm(null);
         case 'advancement':
           return await openAdvancementForm(null);
-        case 'enchantment':
-          return await openEnchantmentForm(null);
         case 'damage':
           return await openDamageTypeForm(null);
         case 'painting':
@@ -1902,13 +1798,9 @@
           return await openSoundForm(null);
         case 'trim':
           return await openTrimForm(null);
-        case 'lootmod':
-          return await openLootModForm(null);
         case 'lootTable':
           // `lootTable:minecraft:blocks/stone` (from the inspector): the table is already chosen.
           return await changeLootTable(preset || undefined);
-        case 'kubejsConfig':
-          return await openConfigForm();
       }
     } catch (error) {
       showError(error);
@@ -1998,7 +1890,7 @@
     const debugSpot = formKind === 'tooltip' ? spotAt(source, offset, Object.values(DEBUG_EVENTS)) : null;
     if (debugSpot?.event) return debugLinesFormAtCursor(debugSpot);
     if (formKind === 'tooltip' && !spot.event) {
-      // Client scripts: tooltips, what the recipe viewer shows, own keys, F3 lines.
+      // Client scripts: tooltips, what the recipe viewer shows, F3 lines.
       let pickedClient = 'tooltip';
       const ok = await ask({
         title: t('form.choose.title'),
@@ -2008,13 +1900,11 @@
         choices: [
           { value: 'tooltip', label: t('form.choose.tooltip') },
           { value: 'viewer', label: t('form.choose.viewer') },
-          { value: 'keybind', label: t('form.choose.keybind') },
           { value: 'debug', label: t('form.choose.debug') },
         ].filter((c) => isTaskAvailable(c.value)),
         onchoice: (value) => (pickedClient = value),
       });
       if (ok === null) return;
-      if (pickedClient === 'keybind') return openKeyBindForm(null, null);
       if (pickedClient === 'debug') return debugLinesFormAtCursor({ event: null });
       if (pickedClient === 'viewer') return viewerFormAtCursor({ event: null, call: null });
       return callFormAtCursor('tooltip', { event: null, call: null });
@@ -3173,7 +3063,7 @@
   {#if inWiki}
     <section class="wiki-area">
       <AreaBand area={railArea(route)} />
-      <Wiki canEditRecipes={canWrite(me, 'server_scripts/x.js')} oneditrecipe={(id, mode) => recipeFromBrowser(id, mode)} onteachschema={canWrite(me, 'data/x.json') && hasFeature('jsonRecipeSchemas') ? (type) => void teachSchema(type) : undefined} />
+      <Wiki canEditRecipes={canWrite(me, 'server_scripts/x.js')} oneditrecipe={(id, mode) => recipeFromBrowser(id, mode)} />
     </section>
   {/if}
 
@@ -3387,19 +3277,8 @@
 {#if advancementForm}
   <AdvancementForm request={advancementForm} pick={pickFor} tree={chooseAdvancementInTree} />
 {/if}
-{#if enchantmentForm}
-  <EnchantmentForm request={enchantmentForm} pick={pickFor} />
-{/if}
 {#if advTree}
   <AdvancementTreeDialog onpick={advTree.resolve} onerror={showError} />
-{/if}
-
-{#if teachForm}
-  <TeachSchemaForm request={teachForm} />
-{/if}
-
-{#if configForm}
-  <ConfigForm request={configForm} pick={pickFor} />
 {/if}
 
 {#if damageTypeForm}
@@ -3416,12 +3295,6 @@
 {/if}
 {#if trimForm}
   <TrimForm request={trimForm} pick={pickFor} />
-{/if}
-{#if lootModForm}
-  <LootModForm request={lootModForm} pick={pickFor} />
-{/if}
-{#if keyBindForm}
-  <KeyBindForm request={keyBindForm} />
 {/if}
 {#if debugLinesForm}
   <DebugLinesForm request={debugLinesForm} />

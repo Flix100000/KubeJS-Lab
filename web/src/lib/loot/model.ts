@@ -1,7 +1,6 @@
 // The loot table form's helpers. The form edits a copy of the table's JSON in place, so every key
 // it has no field for stays as it was; these helpers only read and write the parts it shows.
 import { dataIdOf, dataPath } from '../target/paths';
-import { isLegacy } from '../target';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Json = any;
@@ -36,8 +35,8 @@ export const TABLE_TYPES = [
 /** Table types Minecraft 1.20 does not have yet. */
 const NEW_IN_1_21 = new Set(['minecraft:equipment', 'minecraft:vault', 'minecraft:shearing']);
 
-/** The table types of the target game. */
-export const tableTypes = () => (isLegacy() ? TABLE_TYPES.filter((t) => !NEW_IN_1_21.has(t)) : TABLE_TYPES);
+/** The table types Minecraft 1.20 has. */
+export const tableTypes = () => TABLE_TYPES.filter((t) => !NEW_IN_1_21.has(t));
 
 export const ENTRY_TYPES = [
   'minecraft:item',

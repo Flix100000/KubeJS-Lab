@@ -9,7 +9,6 @@ import type { RecipeKey, RecipeType } from '../wiki/data';
 import { registryOfName, registryOfType } from '../registryHints';
 import { splitStack } from './components';
 import { stackString } from '../target/syntax';
-import { isLegacy } from '../target';
 import { insertsInside } from '../forms/bodyLine';
 
 // ------------------------------------------------------------ widgets
@@ -30,7 +29,7 @@ type Definition = string | { type?: string; component?: Definition; min?: number
 
 /** The widget for a recipe key, from its component definition and Java type. */
 export function widgetFor(key: RecipeKey & { definition?: Definition }, enums: Set<string>): Widget {
-  return widgetOf(key.definition ?? (isLegacy() ? legacyDefinition(key.component) : key.component), key.type, enums);
+  return widgetOf(key.definition ?? legacyDefinition(key.component), key.type, enums);
 }
 
 /** KubeJS 6 output names of the components that KubeJS 7 calls differently. */

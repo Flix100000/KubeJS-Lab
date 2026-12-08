@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { DebugLines } from './keybind';
+  import type { DebugLines } from './debugLines';
 
   export interface DebugLinesFormRequest {
     lines: DebugLines | null;
@@ -16,7 +16,7 @@
   import EffectNote from '../help/EffectNote.svelte';
   import HelpText from '../help/HelpText.svelte';
   import HelpToggle from '../help/HelpToggle.svelte';
-  import { writeDebugLines } from './keybind';
+  import { writeDebugLines } from './debugLines';
 
   interface Props {
     request: DebugLinesFormRequest;

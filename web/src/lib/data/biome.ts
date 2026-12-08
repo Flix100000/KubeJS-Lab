@@ -1,19 +1,19 @@
-// "Change biomes": one NeoForge (or Forge) biome modifier file that adds or removes mob spawns, or removes
-// world features (e.g. a vanilla ore), in a set of biomes.
+// "Change biomes": one Forge biome modifier file that adds or removes mob spawns, or removes world
+// features (e.g. a vanilla ore), in a set of biomes.
 //
-//   data/<ns>/neoforge/biome_modifier/<name>.json   (forge/biome_modifier on Forge)
+//   data/<ns>/forge/biome_modifier/<name>.json
 //
 // Adding features is the ore form's job. Keys the form does not know are kept when editing.
 //
-// Fabric on 1.20 has no biome modifier files: there the change is a startup script of KubeJS's
-// own WorldgenEvents (startup_scripts/biomes/<name>.js), written anew each time.
+// Fabric has no biome modifier files: there the change is a startup script of KubeJS's own
+// WorldgenEvents (startup_scripts/biomes/<name>.js), written anew each time.
 
-import { biomeModifierFolder, BIOME_MODIFIER_PATTERN, loaderNamespace } from '../target/paths';
+import { BIOME_MODIFIER_FOLDER } from '../target/paths';
 import { biomeTag } from '../target/tags';
-import { getTarget, isLegacy } from '../target';
+import { getTarget } from '../target';
 
-/** Whether biome changes are written as a WorldgenEvents script (Fabric on 1.20). */
-export const biomeScript = () => isLegacy() && getTarget().loader === 'fabric';
+/** Whether biome changes are written as a WorldgenEvents script (Fabric). */
+export const biomeScript = () => getTarget().loader === 'fabric';
 
 type Json = Record<string, unknown>;
 
@@ -90,18 +90,18 @@ export const newBiomeChange = (kind: BiomeChangeKind = 'addSpawns'): BiomeChange
 export function biomeChangePath(id: string): string {
   const [ns, name] = id.includes(':') ? id.split(':', 2) : ['kubejs', id];
   if (biomeScript()) return `startup_scripts/biomes/${ns === 'kubejs' ? '' : `${ns}_`}${name}.js`;
-  return `data/${ns}/${biomeModifierFolder()}/${name}.json`;
+  return `data/${ns}/${BIOME_MODIFIER_FOLDER}/${name}.json`;
 }
 
 export function biomeChangeIdOf(path: string): string | null {
-  const m = path.match(new RegExp(`^data/([^/]+)/${BIOME_MODIFIER_PATTERN}/(.+)\\.json$`));
+  const m = path.match(new RegExp(`^data/([^/]+)/forge/biome_modifier/(.+)\\.json$`));
   return m ? `${m[1]}:${m[2]}` : null;
 }
 
 /** The kind a modifier file has, or null for any other (e.g. an ore's add_features). */
 export function biomeChangeKind(json: Json | null): BiomeChangeKind | null {
   const type = json?.type;
-  return BIOME_CHANGE_KINDS.find((k) => type === `neoforge:${TYPES[k]}` || type === `forge:${TYPES[k]}`) ?? null;
+  return BIOME_CHANGE_KINDS.find((k) => type === `forge:${TYPES[k]}`) ?? null;
 }
 
 const obj = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : {});
@@ -212,7 +212,7 @@ export function writeBiomeChange(change: BiomeChange, before: Json | null): stri
   // Fields of the other kinds go when the kind changes; unknown extra keys stay.
   const keep = { ...(before ?? {}) };
   for (const key of ['spawners', 'entity_types', 'features', 'steps']) delete keep[key];
-  const json: Json = { ...keep, type: `${loaderNamespace()}:${TYPES[change.kind]}`, biomes: holderSet(change.biomes) };
+  const json: Json = { ...keep, type: `forge:${TYPES[change.kind]}`, biomes: holderSet(change.biomes) };
   if (change.kind === 'addSpawns') {
     json.spawners = change.spawns
       .filter((s) => s.entity.trim())

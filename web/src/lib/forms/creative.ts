@@ -3,10 +3,9 @@
 
 import type { Node } from 'acorn';
 import { quote, stringOf, stringsOf, type CallSpot } from './calls';
-import { isLegacy } from '../target';
 
 /** KubeJS 6 calls removeFromSearch `removeSearch`. */
-const methodOf = (op: CreativeOp) => (op === 'removeFromSearch' && isLegacy() ? 'removeSearch' : op);
+const methodOf = (op: CreativeOp) => (op === 'removeFromSearch' ? 'removeSearch' : op);
 
 export const CREATIVE_EVENT = 'StartupEvents.modifyCreativeTab';
 

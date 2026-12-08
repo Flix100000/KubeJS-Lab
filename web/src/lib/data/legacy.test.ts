@@ -37,10 +37,8 @@ describe('data forms on Minecraft 1.20', () => {
     expect(back).toMatchObject({ disc: true, title: 'Me - Theme', seconds: 95, comparator: 7, look: '13' });
   });
 
-  it('keeps 1.21 paths without a target', () => {
-    expect(advancementPath('kubejs:a')).toBe('data/kubejs/advancement/a.json');
-    expect(songPath('kubejs:theme')).toBe('data/kubejs/jukebox_song/theme.json');
-    setTarget(FORGE);
+  it('writes the plural folders', () => {
     expect(advancementPath('kubejs:a')).toBe('data/kubejs/advancements/a.json');
+    expect(songPath('kubejs:theme')).toBe('assets/kubejs/lang/en_us.json');
   });
 });

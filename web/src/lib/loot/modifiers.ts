@@ -4,7 +4,7 @@
 
 import type { PickKind } from '../Picker.svelte';
 import { typeOf, type Json } from './model';
-import { getTarget, isLegacy } from '../target';
+import { getTarget } from '../target';
 
 export type ModifierKind = 'function' | 'condition';
 
@@ -222,9 +222,8 @@ const swapped = (list: ModifierSpec[], legacy: Record<string, ModifierSpec | nul
 const LEGACY_FUNCTION_LIST = swapped(FUNCTIONS, LEGACY_FUNCTIONS);
 const LEGACY_CONDITION_LIST = swapped(CONDITIONS, LEGACY_CONDITIONS);
 
-/** The loot functions or conditions of the target game. */
+/** The loot functions or conditions of Minecraft 1.20 (with Forge's tool condition on Forge). */
 export function specsOf(kind: ModifierKind): ModifierSpec[] {
-  if (!isLegacy()) return kind === 'function' ? FUNCTIONS : CONDITIONS;
   if (kind === 'function') return LEGACY_FUNCTION_LIST;
   return getTarget().loader === 'forge' ? [...LEGACY_CONDITION_LIST.slice(0, -1), FORGE_TOOL_ACTION, ...LEGACY_CONDITION_LIST.slice(-1)] : LEGACY_CONDITION_LIST;
 }

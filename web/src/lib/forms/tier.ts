@@ -14,7 +14,6 @@
 
 import type { AnyNode, Node } from 'acorn';
 import { quote, stringOf, type CallSpot } from './calls';
-import { isLegacy } from '../target';
 
 export const TIER_EVENT = 'ItemEvents.toolTierRegistry';
 
@@ -66,11 +65,10 @@ export const newTier = (receiver: string): TierCall => ({ receiver, name: '', ba
 export function writeTier(call: TierCall, indent = ''): { code: string; missing: boolean } {
   const name = call.name.trim().toLowerCase();
   const lines: string[] = [];
-  const legacy = isLegacy();
   for (const prop of TIER_PROPS) {
     const value = call.values[prop].trim();
     if (!value) continue;
-    if (legacy && prop === 'incorrectBlocksForDropsTag') {
+    if (prop === 'incorrectBlocksForDropsTag') {
       const level = levelOf(value);
       lines.push(level === null ? `// mines like: ${value}` : `${call.param}.level = ${level}`);
       continue;
@@ -79,7 +77,7 @@ export function writeTier(call: TierCall, indent = ''): { code: string; missing:
   }
   lines.push(...call.extra);
   const body = lines.length ? `{\n${lines.map((l) => `${indent}  ${l}`).join('\n')}\n${indent}}` : '{}';
-  const head = call.base && !legacy ? `${call.receiver}.addBasedOnExisting(${quote(name)}, ${quote(call.base)}, ` : `${call.receiver}.add(${quote(name)}, `;
+  const head = `${call.receiver}.add(${quote(name)}, `;
   const missing = !/^[a-z0-9_.:-]+$/.test(name);
   return { code: `${head}${call.param} => ${body})`, missing };
 }
@@ -106,8 +104,8 @@ export function readTier(spot: CallSpot, receiver: string, source: string): Tier
     // tier.uses = 500, or the setter: tier.setUses(500)
     if (e?.type === 'AssignmentExpression' && e.operator === '=' && e.left.type === 'MemberExpression' && !e.left.computed && e.left.object.type === 'Identifier' && e.left.object.name === param && e.left.property.type === 'Identifier') {
       const name = e.left.property.name;
-      // 1.20: tier.level = 2 is "mines like iron".
-      const level = name === 'level' && isLegacy() && e.right.type === 'Literal' && typeof e.right.value === 'number' ? tagOfLevel(e.right.value) : null;
+      // tier.level = 2 is "mines like iron".
+      const level = name === 'level' && e.right.type === 'Literal' && typeof e.right.value === 'number' ? tagOfLevel(e.right.value) : null;
       if (level && !call.values.incorrectBlocksForDropsTag) {
         call.values.incorrectBlocksForDropsTag = level;
         continue;

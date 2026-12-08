@@ -2,12 +2,12 @@
 //
 //   data/<ns>/worldgen/configured_feature/<name>.json   what a vein is: blocks, size
 //   data/<ns>/worldgen/placed_feature/<name>.json       how often and at which heights
-//   data/<ns>/neoforge/biome_modifier/<name>.json       in which biomes (NeoForge; forge/… on Forge)
+//   data/<ns>/forge/biome_modifier/<name>.json          in which biomes (Forge only)
 //
 // Keys the form does not know are kept when an existing ore is edited.
 
 import { holderSet, holderText } from './biome';
-import { biomeModifierFolder, BIOME_MODIFIER_PATTERN, loaderNamespace } from '../target/paths';
+import { BIOME_MODIFIER_FOLDER } from '../target/paths';
 
 type Json = Record<string, unknown>;
 
@@ -73,13 +73,13 @@ export function orePaths(id: string): { configured: string; placed: string; modi
   return {
     configured: `data/${ns}/worldgen/configured_feature/${name}.json`,
     placed: `data/${ns}/worldgen/placed_feature/${name}.json`,
-    modifier: `data/${ns}/${biomeModifierFolder()}/${name}.json`,
+    modifier: `data/${ns}/${BIOME_MODIFIER_FOLDER}/${name}.json`,
   };
 }
 
 /** The ore id a path belongs to, if it is one of the three ore files. */
 export function oreIdOf(path: string): string | null {
-  const m = path.match(new RegExp(`^data/([^/]+)/(?:worldgen/(?:configured_feature|placed_feature)|${BIOME_MODIFIER_PATTERN})/(.+)\\.json$`));
+  const m = path.match(new RegExp(`^data/([^/]+)/(?:worldgen/(?:configured_feature|placed_feature)|forge/biome_modifier)/(.+)\\.json$`));
   return m ? `${m[1]}:${m[2]}` : null;
 }
 
@@ -212,7 +212,7 @@ export function writeOre(ore: Ore, before: OreFiles): { configured: string; plac
   };
   const modifier = {
     ...(before.modifier ?? {}),
-    type: `${loaderNamespace()}:add_features`,
+    type: 'forge:add_features',
     biomes: holderSet(ore.biomes),
     features: ore.id,
     step: ore.step || 'underground_ores',

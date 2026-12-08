@@ -5,9 +5,8 @@
 import { parse, type AnyNode } from 'acorn';
 import { quote } from './calls';
 import { canonicalEvent, eventName, hasEvent } from '../target/events';
-import { hasFeature } from '../target/features';
 
-export type TargetKind = 'block' | 'item' | 'entity' | 'advancement' | 'command' | 'stage' | 'key' | 'seconds' | 'text' | 'dimension' | 'class';
+export type TargetKind = 'block' | 'item' | 'entity' | 'advancement' | 'command' | 'stage' | 'seconds' | 'text' | 'dimension';
 
 export interface Trigger {
   /** Event, e.g. BlockEvents.rightClicked. */
@@ -23,8 +22,6 @@ export interface Trigger {
   server?: string;
   /** Whether `event.cancel()` stops what happened. */
   cancellable: boolean;
-  /** A NeoForge event heard through `NativeEvents`: the target is its Java class, not a filter. */
-  native?: boolean;
   /** A filter the event always gets, e.g. only players for a death. */
   fixed?: string;
   /**
@@ -125,13 +122,8 @@ export const TRIGGERS: Record<string, Trigger> = {
   pickedUp: { event: 'ItemEvents.canPickUp', target: 'item', player: 'event.player', cancellable: true },
   mobKilled: { event: 'EntityEvents.death', target: 'entity', player: 'event.source.player', cancellable: true },
   mobHurt: { event: 'EntityEvents.beforeHurt', target: 'entity', player: 'event.source.player', cancellable: true },
-  // Own commands: /name [text]. basicCommand is for operators only, basicPublicCommand for everyone.
-  command: { event: 'ServerEvents.basicCommand', target: 'command', player: 'event.player', cancellable: false },
-  publicCommand: { event: 'ServerEvents.basicPublicCommand', target: 'command', player: 'event.player', cancellable: false },
   stageAdded: { event: 'PlayerEvents.stageAdded', target: 'stage', player: 'event.player', cancellable: false },
   stageRemoved: { event: 'PlayerEvents.stageRemoved', target: 'stage', player: 'event.player', cancellable: false },
-  // A key from the key bind form: its client script sends each press to the server under the key's name.
-  keyPressed: { event: 'NetworkEvents.dataReceived', target: 'key', player: 'event.player', cancellable: false },
   chestOpened: { event: 'PlayerEvents.chestOpened', target: null, player: 'event.player', cancellable: false },
   chestClosed: { event: 'PlayerEvents.chestClosed', target: null, player: 'event.player', cancellable: false },
   inventoryOpened: { event: 'PlayerEvents.inventoryOpened', target: null, player: 'event.player', cancellable: false },
@@ -149,47 +141,11 @@ export const TRIGGERS: Record<string, Trigger> = {
   explosionBefore: { event: 'LevelEvents.beforeExplosion', target: 'dimension', player: '', server: 'event.level.server', cancellable: true, prelude: dimensionCheck() },
   explosionAfter: { event: 'LevelEvents.afterExplosion', target: 'dimension', player: '', server: 'event.level.server', cancellable: false, prelude: dimensionCheck() },
   serverLoaded: { event: 'ServerEvents.loaded', target: null, player: '', server: 'event.server', cancellable: false },
-  // Any event of the game engine (NeoForge), by its class. The first one speaks of the player the
-  // event is about (`event.entity`, which must be a player); the second of the world it happens in.
-  nativeEntity: {
-    event: 'NativeEvents.onEvent',
-    target: 'class',
-    player: 'event.entity',
-    cancellable: false,
-    native: true,
-    // In singleplayer the client's copy of the player fires the event too (no server there): the
-    // rule would run twice.
-    prelude: {
-      write: () => ['if (!player.isPlayer() || !player.server) return'],
-      read: (lines) =>
-        lines[0] === 'if (!player.isPlayer() || !player.server) return' || lines[0] === 'if (!player.isPlayer()) return'
-          ? { target: '', used: 1 }
-          : null,
-    },
-  },
-  nativeLevel: {
-    event: 'NativeEvents.onEvent',
-    target: 'class',
-    player: '',
-    server: 'event.level.server',
-    cancellable: false,
-    native: true,
-    // A client-side world has no server: nothing to do there.
-    prelude: {
-      write: () => ['if (!server) return'],
-      read: (lines) => (lines[0] === 'if (!server) return' ? { target: '', used: 1 } : null),
-    },
-  },
 };
 export type TriggerId = keyof typeof TRIGGERS;
 
-/** Whether the target game has the trigger's event (key presses need key binds, engine events their loader). */
-export function triggerAvailable(id: TriggerId): boolean {
-  const trigger = TRIGGERS[id];
-  if (trigger.native) return hasFeature('engineEvents');
-  if (trigger.target === 'key') return hasFeature('keyBinds');
-  return hasEvent(trigger.event);
-}
+/** Whether the game has the trigger's event (stage events need GameStages on Forge). */
+export const triggerAvailable = (id: TriggerId): boolean => hasEvent(TRIGGERS[id].event);
 
 /** Whether a trigger is about a block, so actions can change that block. */
 export const isBlockTrigger = (id: TriggerId) => TRIGGERS[id].target === 'block';
@@ -461,7 +417,6 @@ export function ruleHead(id: TriggerId, target: string): string {
   const trigger = TRIGGERS[id];
   // The event as the target game names it (`EntityEvents.hurt` on KubeJS 6).
   const event = eventName(trigger.event) ?? trigger.event;
-  if (trigger.native) return `${event}(Java.loadClass(${quote(target.trim())}), event => {`;
   const filter = trigger.fixed ?? (trigger.target && !trigger.prelude && target.trim() ? target.trim() : '');
   return filter ? `${event}(${quote(filter)}, event => {` : `${event}(event => {`;
 }
@@ -531,9 +486,9 @@ export function writeRule(rule: RuleCall): { code: string; missing: boolean } {
   if (actions.lines.some((l) => l.includes('fill('))) lines.push(FILL);
   lines.push(...actions.lines, ...rule.extra);
   const head = ruleHead(rule.trigger, rule.target);
-  // An own command or key needs its name; a timer needs a time.
+  // A command filter needs its name; a timer needs a time.
   const unnamed =
-    ((trigger.target === 'command' || trigger.target === 'key' || trigger.target === 'class') && !rule.target.trim()) ||
+    (trigger.target === 'command' && !rule.target.trim()) ||
     (trigger.target === 'seconds' && !(Number(rule.target.replace(',', '.')) > 0));
   return { code: `${head}\n${lines.map((l) => `  ${l}`).join('\n')}\n})`, missing: actions.count === 0 || unnamed };
 }
@@ -560,9 +515,6 @@ export function ruleAt(source: string, offset: number): { start: number; end: nu
     const nodes = callback.body.body as AnyNode[];
     const body = nodes.map((s) => lineOf(source, s));
     const filter = args.length === 2 && args[0].type === 'Literal' && typeof args[0].value === 'string' ? args[0].value : '';
-    // `NativeEvents.onEvent(Java.loadClass('net.neoforged…'), event => {`: the class is the target.
-    const nativeClass =
-      name === 'NativeEvents.onEvent' && args.length === 2 ? javaClassOf(args[0]) : null;
     // Several triggers share an event (deaths, ticks): the player line, the fixed filter and the
     // prelude tell them apart. Triggers with a prelude are tried first, as they are the stricter.
     const candidates = (Object.keys(TRIGGERS) as TriggerId[])
@@ -572,18 +524,15 @@ export function ruleAt(source: string, offset: number): { start: number; end: nu
       const tr = TRIGGERS[trigger];
       // Only rules this form wrote: they start by naming the player.
       if (body[0] !== (tr.server ? `const server = ${tr.server}` : `const player = ${tr.player}`)) continue;
-      if (!!tr.native !== (nativeClass !== null)) continue;
-      if (!tr.native) {
-        if (tr.fixed !== undefined && filter !== tr.fixed) continue;
-        if (tr.fixed === undefined && filter && (!tr.target || tr.prelude)) continue;
-      }
+      if (tr.fixed !== undefined && filter !== tr.fixed) continue;
+      if (tr.fixed === undefined && filter && (!tr.target || tr.prelude)) continue;
       let from = 1;
       if (body[from] === 'if (!player) return') from++;
-      let target = tr.native ? nativeClass! : tr.fixed !== undefined ? '' : filter;
+      let target = tr.fixed !== undefined ? '' : filter;
       if (tr.prelude) {
         const read = tr.prelude.read(body.slice(from));
         if (!read) continue;
-        if (!tr.native) target = read.target;
+        target = read.target;
         from += read.used;
       }
       const call: RuleCall = { trigger, target, conditions: [], actions: [], extra: [] };
@@ -593,15 +542,6 @@ export function ruleAt(source: string, offset: number): { start: number; end: nu
     return null;
   }
   return null;
-}
-
-/** The class name of `Java.loadClass('…')`, or null for anything else. */
-function javaClassOf(node: AnyNode): string | null {
-  if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression') return null;
-  const callee = node.callee as { object: AnyNode; property: { name?: string } };
-  if (callee.object.type !== 'Identifier' || (callee.object as { name: string }).name !== 'Java' || callee.property.name !== 'loadClass') return null;
-  const arg = (node.arguments as AnyNode[])[0];
-  return arg?.type === 'Literal' && typeof arg.value === 'string' ? arg.value : null;
 }
 
 const lineOf = (source: string, node: AnyNode) => source.slice(node.start, node.end).replace(/;$/, '').trim();

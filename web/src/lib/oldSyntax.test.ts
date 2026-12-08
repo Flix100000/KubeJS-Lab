@@ -21,36 +21,16 @@ describe('oldSyntaxIssues', () => {
     expect(issue).toMatchObject({ kind: 'onEvent', replacement: null, call: null });
   });
 
-  it('finds NBT strings and calls', () => {
-    const text = "Item.of('minecraft:stick', '{display:{Name:1}}');\nItem.of('minecraft:stick', 3, '{a:1}');\nstack.withNBT({a: 1});\nx.nbt({});";
-    expect(oldSyntaxIssues(text).filter((i) => i.kind === 'nbt')).toHaveLength(4);
-  });
-
-  it('does not take components for NBT', () => {
-    expect(oldSyntaxIssues("Item.of('minecraft:stick', '[custom_name=\"x\"]');\nItem.of('minecraft:stick', 3);")).toEqual([]);
-  });
-
-  it('finds loot events', () => {
-    const [issue] = oldSyntaxIssues("LootEvents.modifyBlock('x', () => {});");
-    expect(issue.kind).toBe('lootEvents');
+  it('takes NBT and loot events as they are', () => {
+    expect(oldSyntaxIssues("Item.of('minecraft:stick', '{a:1}');\nLootEvents.modifyBlock('x', () => {});")).toEqual([]);
   });
 
   it('leaves current code alone', () => {
     expect(oldSyntaxIssues("ServerEvents.recipes(event => { event.shaped('minecraft:stick', ['A'], { A: 'minecraft:oak_planks' }); });")).toEqual([]);
   });
 
-  describe('on KubeJS 6', () => {
-    it('takes NBT and loot events as they are', () => {
-      expect(oldSyntaxIssues("Item.of('minecraft:stick', '{a:1}');\nLootEvents.modifyBlock('x', () => {});", true)).toEqual([]);
-    });
-
-    it('finds data components', () => {
-      const text = "event.shaped('2x minecraft:stick[custom_name=\"x\"]', ['A'], {});\nItem.of('minecraft:stick', 3, '[damage=1]');";
-      expect(oldSyntaxIssues(text, true).map((i) => i.kind)).toEqual(['components', 'components']);
-    });
-
-    it('still finds onEvent', () => {
-      expect(oldSyntaxIssues("onEvent('recipes', event => {});", true)[0].kind).toBe('onEvent');
-    });
+  it('finds data components', () => {
+    const text = "event.shaped('2x minecraft:stick[custom_name=\"x\"]', ['A'], {});\nItem.of('minecraft:stick', 3, '[damage=1]');";
+    expect(oldSyntaxIssues(text).map((i) => i.kind)).toEqual(['components', 'components']);
   });
 });

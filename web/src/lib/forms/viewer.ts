@@ -1,13 +1,13 @@
-// What JEI / EMI / REI show, through KubeJS' RecipeViewerEvents: hide entries, add entries,
-// information pages, groups, and removing categories or recipes from the viewer only.
+// What JEI or REI show: hide entries, add entries, information pages, groups, and removing
+// categories from the viewer only.
 //
-// KubeJS 6 (Minecraft 1.20) has no common group: each viewer has its own events. The form writes
-// JEI's (`JEIEvents`, Forge only) or REI's (`REIEvents`), whichever mod the game has, for the
-// actions they have; without either the task is hidden.
+// KubeJS 6 has no common group for recipe viewers: each has its own events. The form writes JEI's
+// (`JEIEvents`, Forge only) or REI's (`REIEvents`), whichever mod the game has, for the actions
+// they have; without either the task is hidden. Actions keep the shared names (`removeEntries`, …)
+// the editor's event spots use.
 
 import type { Node } from 'acorn';
 import { quote, stringOf, stringsOf, type CallSpot } from './calls';
-import { isLegacy } from '../target';
 import { legacyViewerOf } from '../target/features';
 
 export const VIEWER_ACTIONS = [
@@ -32,7 +32,6 @@ export const legacyViewer = () => legacyViewerOf() ?? 'JEIEvents';
  * entries one way only, and has groups for REI alone.
  */
 export function viewerActions(): ViewerAction[] {
-  if (!isLegacy()) return [...VIEWER_ACTIONS];
   return VIEWER_ACTIONS.filter((a) => a !== 'removeRecipes' && a !== 'removeEntriesCompletely' && (a !== 'groupEntries' || legacyViewer() === 'REIEvents'));
 }
 
@@ -67,32 +66,13 @@ const list = (ids: string[]) => {
   return clean.length === 1 ? quote(clean[0]) : `[${clean.map(quote).join(', ')}]`;
 };
 
-/** The call inside the event, and whether something it needs is missing. */
+const args = (ids: string[]) => ids.map(quote).join(', ');
+
+/** The call inside the event as KubeJS 6 writes it for JEI or REI, and whether something it needs is missing. */
 export function writeViewer(call: ViewerCall): { code: string; missing: boolean } {
   const r = call.receiver;
   const ids = call.ids.map((i) => i.trim()).filter(Boolean);
   const lines = call.lines.filter((l) => l.trim());
-  if (isLegacy()) return writeLegacy(call, ids, lines);
-  switch (call.action) {
-    case 'removeEntries':
-    case 'removeEntriesCompletely':
-    case 'removeCategories':
-    case 'removeRecipes':
-      return { code: `${r}.remove(${list(ids)})`, missing: ids.length === 0 };
-    case 'addEntries':
-      return { code: `${r}.add(${list(ids)})`, missing: ids.length === 0 };
-    case 'addInformation':
-      return { code: `${r}.add(${list(ids)}, [${lines.map(quote).join(', ')}])`, missing: ids.length === 0 || lines.length === 0 };
-    case 'groupEntries':
-      return { code: `${r}.group(${list(ids)}, ${quote(call.groupId.trim())}, ${quote(call.title)})`, missing: ids.length === 0 || !call.groupId.includes(':') };
-  }
-}
-
-const args = (ids: string[]) => ids.map(quote).join(', ');
-
-/** The call as KubeJS 6 writes it for JEI or REI. */
-function writeLegacy(call: ViewerCall, ids: string[], lines: string[]): { code: string; missing: boolean } {
-  const r = call.receiver;
   const fluid = call.entryType === 'fluid';
   const rei = legacyViewer() === 'REIEvents';
   const none = ids.length === 0;
@@ -141,9 +121,7 @@ function legacyHead(call: ViewerCall): string {
 
 /** The whole event around a call, for a spot where there is none yet. */
 export function wrapViewer(call: ViewerCall, code: string): string {
-  if (isLegacy()) return `${legacyHead(call)}\n  ${code.split('\n').join('\n  ')}\n})`;
-  const head = hasEntryType(call.action) ? `${VIEWER_EVENT(call.action)}('${call.entryType}', ${call.receiver} => {` : `${VIEWER_EVENT(call.action)}(${call.receiver} => {`;
-  return `${head}\n  ${code}\n})`;
+  return `${legacyHead(call)}\n  ${code.split('\n').join('\n  ')}\n})`;
 }
 
 /** Reads a call inside a RecipeViewerEvents event; null if it is something else. */

@@ -30,7 +30,6 @@ test('an unknown task id does not throw and comes back as it is', () => {
 });
 
 test('the search finds a task by a word that is neither in its name nor in its hint', () => {
-  expect(searchTasks('config').map((task) => task.id)).toContain('kubejsConfig');
   expect(searchTasks('jukebox').map((task) => task.id)).toContain('sound');
   expect(searchTasks('compost').map((task) => task.id)).toEqual(['compost']);
 });

@@ -1,10 +1,9 @@
 // Advancements (`data/<ns>/advancement/**.json`) as a form: where it hangs in the tree, how it looks,
 // what the player has to do, and the reward. Criteria the form does not know keep their JSON.
 import { dataPath } from '../target/paths';
-import { isLegacy } from '../target';
 
-/** An item predicate's `items`: one id on 1.21, a list on 1.20; either reads back as the id. */
-const itemsJson = (id: string) => (isLegacy() ? [id] : id);
+/** An item predicate's `items`: a list on 1.20; a bare id reads back as well. */
+const itemsJson = (id: string) => [id];
 const itemsId = (v: unknown): string | null => (typeof v === 'string' ? v : Array.isArray(v) && v.length === 1 && typeof v[0] === 'string' ? v[0] : null);
 
 type Json = Record<string, unknown>;
@@ -220,8 +219,7 @@ export function writeAdvancement(a: Advancement, before: Json | null, keep: { ti
   if (showDisplay) {
     const display: Json = {
       ...oldDisplay,
-      // `{"item": …}` on 1.20, `{"id": …}` on 1.21.
-      icon: { ...obj(oldDisplay.icon), [isLegacy() ? 'item' : 'id']: a.icon.trim() || 'minecraft:book' },
+      icon: { ...obj(oldDisplay.icon), item: a.icon.trim() || 'minecraft:book' },
       title: keep.title ? oldDisplay.title : a.title,
       description: keep.description ? oldDisplay.description : a.description,
       frame: a.frame,
@@ -229,7 +227,7 @@ export function writeAdvancement(a: Advancement, before: Json | null, keep: { ti
       announce_to_chat: a.announce,
       hidden: a.hidden,
     };
-    delete (display.icon as Json)[isLegacy() ? 'id' : 'item'];
+    delete (display.icon as Json).id;
     delete display.background;
     if (!a.parent.trim() && a.background.trim()) display.background = a.background.trim();
     out.display = display;

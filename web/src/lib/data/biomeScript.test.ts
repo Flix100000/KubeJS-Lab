@@ -5,15 +5,14 @@ import { biomeChangePath, newBiomeChange, writeBiomeChange } from './biome';
 afterEach(() => setTarget(DEFAULT_TARGET));
 
 describe('biome changes', () => {
-  it('are NeoForge and Forge data files', () => {
-    expect(biomeChangePath('kubejs:more_pigs')).toBe('data/kubejs/neoforge/biome_modifier/more_pigs.json');
-    setTarget({ minecraft: '1.20.1', kubejs: 6, loader: 'forge' });
+  it('are Forge data files', () => {
+    setTarget({ minecraft: '1.20.1', loader: 'forge' });
     expect(biomeChangePath('kubejs:more_pigs')).toBe('data/kubejs/forge/biome_modifier/more_pigs.json');
     expect(JSON.parse(writeBiomeChange({ ...newBiomeChange('removeSpawns'), id: 'kubejs:x', ids: ['minecraft:zombie'] }, null)).type).toBe('forge:remove_spawns');
   });
 
-  it('are WorldgenEvents scripts on Fabric 1.20', () => {
-    setTarget({ minecraft: '1.20.1', kubejs: 6, loader: 'fabric' });
+  it('are WorldgenEvents scripts on Fabric', () => {
+    setTarget({ minecraft: '1.20.1', loader: 'fabric' });
     expect(biomeChangePath('kubejs:more_pigs')).toBe('startup_scripts/biomes/more_pigs.js');
     const add = writeBiomeChange({ ...newBiomeChange('addSpawns'), id: 'kubejs:more_pigs', biomes: '#minecraft:is_forest', spawns: [{ entity: 'minecraft:pig', weight: '10', min: '2', max: '1' }] }, null);
     expect(add).toBe(

@@ -40,8 +40,6 @@ export const START_GROUPS: { id: string; tasks: StartTask[] }[] = [
     id: 'reactions',
     tasks: [
       { id: 'rule', icon: 'minecraft:redstone', writes: 'server_scripts/x.js' },
-      { id: 'command', icon: 'minecraft:command_block', writes: 'server_scripts/x.js', needs: 'basicCommands' },
-      { id: 'keybind', icon: 'minecraft:lever', writes: 'startup_scripts/x.js', needs: 'keyBinds' },
     ],
   },
   {
@@ -51,7 +49,6 @@ export const START_GROUPS: { id: string; tasks: StartTask[] }[] = [
       { id: 'biome', icon: 'minecraft:oak_sapling', writes: 'data/x.json' },
       { id: 'blockDrops', icon: 'minecraft:iron_pickaxe', writes: 'server_scripts/x.js' },
       { id: 'entityDrops', icon: 'minecraft:bone', writes: 'server_scripts/x.js' },
-      { id: 'lootmod', icon: 'minecraft:chest_minecart', writes: 'data/x.json', needs: 'lootModifiers' },
       { id: 'lootTable', icon: 'minecraft:chest', writes: 'data/x.json' },
       { id: 'spawn', icon: 'minecraft:zombie_head', writes: 'server_scripts/x.js' },
     ],
@@ -60,7 +57,6 @@ export const START_GROUPS: { id: string; tasks: StartTask[] }[] = [
     id: 'progress',
     tasks: [
       { id: 'advancement', icon: 'minecraft:knowledge_book', writes: 'data/x.json' },
-      { id: 'enchantment', icon: 'minecraft:enchanted_book', writes: 'data/x.json', needs: 'dataEnchantments' },
       { id: 'damage', icon: 'minecraft:cactus', writes: 'data/x.json' },
       { id: 'trim', icon: 'minecraft:coast_armor_trim_smithing_template', writes: 'data/x.json' },
     ],
@@ -73,7 +69,6 @@ export const START_GROUPS: { id: string; tasks: StartTask[] }[] = [
       { id: 'tooltip', icon: 'minecraft:writable_book', writes: 'client_scripts/x.js' },
       { id: 'viewer', icon: 'minecraft:spyglass', writes: 'client_scripts/x.js', needs: 'recipeViewer' },
       { id: 'translations', icon: 'minecraft:book', writes: null },
-      { id: 'kubejsConfig', icon: 'minecraft:comparator', writes: 'config/common.json', needs: 'kubejsJsonConfig' },
     ],
   },
   {

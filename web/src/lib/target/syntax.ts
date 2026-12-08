@@ -1,43 +1,33 @@
-// Code and JSON whose shape changed between the games. KubeJS 7 writes items as
-// `'2x minecraft:stick[custom_name="x"]'` (data components); KubeJS 6 as
-// `'2x minecraft:stick {display:{Name:"x"}}'` (NBT). Recipe JSON results are `{"id": …}` on 1.21
-// and `{"item": …}` on 1.20.
-import { getTarget, isLegacy, type Target } from './index';
+// Item stacks and recipe results as KubeJS 6 and Minecraft 1.20 write them: stacks as
+// `'2x minecraft:stick {display:{Name:"x"}}'` (NBT after a space), recipe JSON results as
+// `{"item": …}`.
 
-/** An item stack as a KubeJS string, without quotes. `extra` is the stack's components or NBT. */
-export function stackString(id: string, count = 1, extra = '', t: Target = getTarget()): string {
+/** An item stack as a KubeJS string, without quotes. `nbt` is the stack's NBT, if any. */
+export function stackString(id: string, count = 1, nbt = ''): string {
   const prefix = count > 1 ? `${count}x ` : '';
-  const tail = extra.trim();
-  if (!tail) return `${prefix}${id}`;
-  return isLegacy(t) ? `${prefix}${id} ${tail}` : `${prefix}${id}${tail}`;
+  const tail = nbt.trim();
+  return tail ? `${prefix}${id} ${tail}` : `${prefix}${id}`;
 }
 
-/**
- * `minecraft:stick[...]` or `minecraft:stick {...}` → id and the rest. Reads both games' forms, so
- * pasted code from the other game still opens.
- */
+/** `minecraft:stick {...}` → id and the NBT. */
 export function splitStack(text: string): { id: string; extra: string } {
-  const at = text.search(/[[{]/);
+  const at = text.indexOf('{');
   return at < 0 ? { id: text.trim(), extra: '' } : { id: text.slice(0, at).trim(), extra: text.slice(at).trim() };
 }
 
-/** Whether a stack's extra part is NBT (`{...}`) rather than data components (`[...]`). */
-export const isNbt = (extra: string) => extra.trim().startsWith('{');
-
 /** The item key of a recipe JSON result. */
-export const resultKey = (t: Target = getTarget()) => (isLegacy(t) ? 'item' : 'id');
+export const RESULT_KEY = 'item';
 
-/** A recipe JSON result for the target. */
-export function resultJson(id: string, count = 1, t: Target = getTarget()): Record<string, unknown> {
-  const out: Record<string, unknown> = { [resultKey(t)]: id };
+/** A recipe JSON result. */
+export function resultJson(id: string, count = 1): Record<string, unknown> {
+  const out: Record<string, unknown> = { [RESULT_KEY]: id };
   if (count > 1) out.count = count;
   return out;
 }
 
-/** The item id of a recipe JSON result in either game's form; null when it has none. */
+/** The item id of a recipe JSON result; null when it has none. */
 export function resultId(json: unknown): string | null {
   if (!json || typeof json !== 'object') return null;
-  const o = json as Record<string, unknown>;
-  const id = typeof o.id === 'string' ? o.id : typeof o.item === 'string' ? o.item : null;
-  return id;
+  const item = (json as Record<string, unknown>).item;
+  return typeof item === 'string' ? item : null;
 }

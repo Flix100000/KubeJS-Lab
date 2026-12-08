@@ -21,7 +21,6 @@
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
   import { newDropsCall, writeDrops } from './drops';
-  import { isLegacy } from '../target';
 
   interface Props {
     request: DropsFormRequest;
@@ -37,8 +36,6 @@
   let call = $state<DropsCall>(start.call ? structuredClone($state.snapshot(start.call) as DropsCall) : newDropsCall(start.kind));
   const written = $derived(writeDrops(call));
   const block = $derived(call.kind === 'block');
-  /** 1.20 changes the loot table: no single drops to take out, no experience. */
-  const legacy = isLegacy();
   const h = (key: string) => helpFor([`help.drops.${key}`]);
 
   let applying = $state(false);
@@ -90,20 +87,7 @@
     </div>
 
     <h3>{t('drops.changes')}</h3>
-    {#if legacy}<p class="hint">{t('drops.legacyHint')}</p>{:else}
-    <div class="field top">
-      <span class="label">{t('drops.remove')} <HelpButton entry={h('remove')} /></span>
-      <span class="column">
-        {#each call.remove as _, i (i)}
-          <span class="row">
-            <IdInput bind:value={call.remove[i]} kind="item" {pick} placeholder={block ? t('recipe.form.ingredientHint') : 'minecraft:rotten_flesh'} />
-            {#if call.remove.length > 1}<button type="button" class="quiet small" onclick={() => call.remove.splice(i, 1)} aria-label={t('recipe.form.remove')}>×</button>{/if}
-          </span>
-        {/each}
-        <button type="button" class="quiet small add" onclick={() => call.remove.push('')}>+ {t('recipe.form.add')}</button>
-      </span>
-      <HelpText entry={h('remove')} />
-    </div>{/if}
+    <p class="hint">{t('drops.legacyHint')}</p>
     <div class="field top">
       <span class="label">{t('drops.add')} <HelpButton entry={h('add')} /></span>
       <span class="column">
@@ -120,13 +104,6 @@
       </span>
       <HelpText entry={h('add')} />
     </div>
-    {#if block && !legacy}
-      <div class="field">
-        <span class="label">{t('drops.xp')} <HelpButton entry={h('xp')} /></span>
-        <input class="num" type="number" min="0" step="1" value={call.xp} oninput={(e) => { const v = (e.currentTarget as HTMLInputElement).value; call.xp = v === '' ? '' : Number(v); }} />
-        <HelpText entry={h('xp')} />
-      </div>
-    {/if}
     {#if call.extra.length}
       <div class="field top">
         <span class="label">{t('recipe.form.extra')}</span>

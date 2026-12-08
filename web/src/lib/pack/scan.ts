@@ -147,14 +147,13 @@ function scanStartupFile(path: string, text: string): PackCard[] {
   }));
   for (const m of text.matchAll(/StartupEvents\.modifyCreativeTab\(\s*['"]([^'"]+)['"]/g)) out.push({ section: 'changes', kind: 'creative', title: m[1], path, line: lineAt(text, m.index!) });
   for (const m of text.matchAll(/ItemEvents\.toolTierRegistry\(/g)) out.push({ section: 'objects', kind: 'tier', title: '', path, line: lineAt(text, m.index!) });
-  for (const m of text.matchAll(/\.register\(\s*['"]([a-z0-9_]+)['"]/g)) if (/KeyBindEvents/.test(text)) out.push({ section: 'client', kind: 'key', title: m[1], path, line: lineAt(text, m.index!) });
   return out;
 }
 
 function scanClient(path: string, text: string): PackCard[] {
   const out: PackCard[] = [];
-  for (const m of text.matchAll(/(ItemEvents\.modifyTooltips|ItemEvents\.tooltip|RecipeViewerEvents\.[a-zA-Z]+|ClientEvents\.[a-zA-Z]+|KeyBindEvents\.[a-zA-Z]+)\(/g)) {
-    const kind = m[1].startsWith('ItemEvents') ? 'tooltip' : m[1].startsWith('RecipeViewer') ? 'viewer' : 'event';
+  for (const m of text.matchAll(/(ItemEvents\.tooltip|JEIEvents\.[a-zA-Z]+|REIEvents\.[a-zA-Z]+|ClientEvents\.[a-zA-Z]+)\(/g)) {
+    const kind = m[1].startsWith('ItemEvents') ? 'tooltip' : m[1].startsWith('JEI') || m[1].startsWith('REI') ? 'viewer' : 'event';
     out.push({ section: 'client', kind, title: kind === 'event' ? m[1] : '', path, line: lineAt(text, m.index!) });
   }
   return out;
@@ -171,14 +170,10 @@ function scanData(path: string, text: string): PackCard[] {
   const card = (section: PackSection, kind: string, icon?: string): PackCard[] => [{ section, kind, title: id, icon, path, line: 1 }];
   if (folder === 'loot_table' || folder.startsWith('loot_table/')) return [{ section: 'drops', kind: 'loot', title: `${ns}:${folder.replace(/^loot_table\/?/, '')}${folder === 'loot_table' ? '' : '/'}${name}`, path, line: 1 }];
   if (folder === 'advancement') return card('progress', 'advancement');
-  if (folder === 'enchantment') return card('progress', 'enchantment');
   if (folder === 'damage_type') return card('progress', 'damage');
-  if (folder === 'painting_variant') return card('looks', 'painting', 'minecraft:painting');
-  if (folder === 'jukebox_song') return card('looks', 'song', 'minecraft:music_disc_cat');
-  if (folder === 'loot_modifiers') return ns === 'neoforge' && name === 'global_loot_modifiers' ? [] : card('drops', 'lootmod', 'minecraft:chest_minecart');
   if (folder === 'trim_material') return card('progress', 'trim', 'minecraft:coast_armor_trim_smithing_template');
   if (folder === 'worldgen/placed_feature') return card('world', 'ore');
-  if (folder === 'neoforge/biome_modifier' || folder === 'forge/biome_modifier') {
+  if (folder === 'forge/biome_modifier') {
     let json: Record<string, unknown> | null = null;
     try {
       json = JSON.parse(text);

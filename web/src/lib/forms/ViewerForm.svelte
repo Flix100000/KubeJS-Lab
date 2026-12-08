@@ -26,7 +26,6 @@
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
   import { hasEntryType, legacyViewer, newViewerCall, viewerActions, wrapViewer, writeViewer } from './viewer';
-  import { isLegacy } from '../target';
 
   interface Props {
     request: ViewerFormRequest;
@@ -120,7 +119,7 @@
         </span>
         <HelpText entry={h('lines')} />
       </div>
-      {#if isLegacy() && legacyViewer() === 'REIEvents'}<p class="hint">{t('viewer.reiTitle')}</p>{/if}
+      {#if legacyViewer() === 'REIEvents'}<p class="hint">{t('viewer.reiTitle')}</p>{/if}
     {/if}
 
     {#if call.action === 'groupEntries'}
