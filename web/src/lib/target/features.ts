@@ -17,8 +17,6 @@ export type Feature =
   | 'dropEvents'
   /** Key bindings from scripts (KubeJS 7). */
   | 'keyBinds'
-  /** One recipe viewer event group for JEI, REI and EMI (KubeJS 7). */
-  | 'recipeViewerEvents'
   /** `ServerEvents.basicCommand` (KubeJS 7). */
   | 'basicCommands'
   /** The loader's own events through `NativeEvents` (NeoForge) or `ForgeEvents` (Forge). */
@@ -38,7 +36,6 @@ export function hasFeature(feature: Feature, t: Target = getTarget()): boolean {
     case 'jukeboxSongs':
     case 'dropEvents':
     case 'keyBinds':
-    case 'recipeViewerEvents':
     case 'basicCommands':
     case 'dataComponents':
     case 'kubejsJsonConfig':

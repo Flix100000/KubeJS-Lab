@@ -25,6 +25,7 @@
   import IdInput from '../recipes/IdInput.svelte';
   import { MINES_LIKE, newTier, VANILLA_TIERS, wrapTier, writeTier, type TierProp } from './tier';
   import { commonTag } from '../target/tags';
+  import { isLegacy } from '../target';
 
   interface Props {
     request: TierFormRequest;
@@ -82,7 +83,8 @@
       <input class="mono" bind:this={nameInput} bind:value={tier.name} oninput={() => (tier.name = tier.name.toLowerCase().replace(/[^a-z0-9_.:-]/g, ''))} placeholder="ruby" spellcheck="false" />
       <HelpText entry={h('name')} />
     </div>
-    <div class="field">
+    <!-- KubeJS 6 starts every tier from iron: no base to pick. -->
+    {#if !isLegacy()}<div class="field">
       <span class="label">{t('tier.base')} <HelpButton entry={h('base')} /></span>
       <select bind:value={tier.base}>
         <option value="">{t('tier.base.none')}</option>
@@ -90,7 +92,7 @@
         {#if tier.base && !VANILLA_TIERS.includes(tier.base)}<option value={tier.base}>{tier.base}</option>{/if}
       </select>
       <HelpText entry={h('base')} />
-    </div>
+    </div>{/if}
     {#each NUMBER_FIELDS as f (f.prop)}
       <div class="field">
         <span class="label">{t(`tier.prop.${f.prop}` as 'tier.prop.uses')} <HelpButton entry={h(f.prop)} /></span>
