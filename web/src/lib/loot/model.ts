@@ -1,19 +1,18 @@
 // The loot table form's helpers. The form edits a copy of the table's JSON in place, so every key
 // it has no field for stays as it was; these helpers only read and write the parts it shows.
+import { dataIdOf, dataPath } from '../target/paths';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Json = any;
 
-/** `data/minecraft/loot_table/blocks/stone.json` → `minecraft:blocks/stone`; null for other files. */
+/** `data/minecraft/loot_table/blocks/stone.json` (or `loot_tables` on 1.20) → `minecraft:blocks/stone`; null for other files. */
 export function lootIdOf(path: string): string | null {
-  const match = path.match(/^data\/([^/]+)\/loot_tables?\/(.+)\.json$/);
-  return match ? `${match[1]}:${match[2]}` : null;
+  return dataIdOf('loot_table', path);
 }
 
-/** `minecraft:blocks/stone` → `data/minecraft/loot_table/blocks/stone.json`: the file that replaces that table. */
+/** `minecraft:blocks/stone` → `data/minecraft/loot_table/blocks/stone.json` (`loot_tables` on 1.20): the file that replaces that table. */
 export function lootPathOf(id: string): string {
-  const [ns, path] = id.includes(':') ? [id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)] : ['minecraft', id];
-  return `data/${ns}/loot_table/${path}.json`;
+  return dataPath('loot_table', id);
 }
 
 export const TABLE_TYPES = [

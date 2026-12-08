@@ -1,6 +1,7 @@
 <script lang="ts">
   // Every mod in the pack and what it brings to scripts, with the pack's totals on top.
   import { t } from '../../i18n.svelte';
+  import { loaderName, targetOf } from '../../target';
   import Breadcrumb from '../Breadcrumb.svelte';
   import { modCounts, type PackData } from '../modParts';
   import { wikiHref } from '../route.svelte';
@@ -16,7 +17,7 @@
   <Breadcrumb items={[]} />
   <h1>{t('wiki.nav.mods')}</h1>
   {#if meta}
-    <p class="subtitle">Minecraft {meta.minecraft} · NeoForge {meta.neoforge} · KubeJS {meta.kubejs}</p>
+    <p class="subtitle">Minecraft {meta.minecraft} · {loaderName(targetOf(meta))} {meta.loaderVersion ?? meta.neoforge} · KubeJS {meta.kubejs}</p>
   {/if}
   <table class="stats">
     <tbody>

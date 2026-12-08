@@ -12,6 +12,7 @@
   import IdInput from './IdInput.svelte';
   import TextPreview from './TextPreview.svelte';
   import { TEXT_COLORS } from '../loot/modifiers';
+  import { hasFeature } from '../target/features';
   import { OPERATIONS, plainText, RARITIES, readComponents, SLOTS, writeComponents, type StackComponents, type StyledText } from './components';
 
   interface Props {
@@ -27,6 +28,8 @@
   // Mounted fresh each time: the start value is read once on purpose.
   // svelte-ignore state_referenced_locally
   const start = (() => {
+    // 1.20 items carry NBT, which this form does not build yet: it is edited as text.
+    if (!hasFeature('dataComponents')) return { model: null, error: false };
     try {
       const model = readComponents(components);
       // Empty names have fields to type into; writing leaves them out again.
@@ -186,7 +189,7 @@
           {/if}
         </div>
     {:else}
-      <p class="warn">{t('item.unreadable')}</p>
+      <p class="warn">{t(hasFeature('dataComponents') ? 'item.unreadable' : 'item.nbtText')}</p>
       <textarea bind:value={rawText} rows="4" spellcheck="false"></textarea>
     {/if}
 

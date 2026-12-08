@@ -26,6 +26,7 @@ import {
   ruleHead,
   ruleStart,
   TRIGGERS,
+  triggerAvailable,
   type Action,
   type Condition,
   type TriggerId,
@@ -216,7 +217,7 @@ export function defineRuleBlocks(context: () => ApiContext | null) {
 
   Blockly.Blocks[RULE] = {
     init(this: Blockly.Block) {
-      const triggers = () => (Object.keys(TRIGGERS) as TriggerId[]).map((id): [string, string] => [t(`rule.trigger.${id}` as 'rule.trigger.loggedIn'), id]);
+      const triggers = () => (Object.keys(TRIGGERS) as TriggerId[]).filter(triggerAvailable).map((id): [string, string] => [t(`rule.trigger.${id}` as 'rule.trigger.loggedIn'), id]);
       const targetField = new Blockly.FieldTextInput('', undefined, { spellcheck: false });
       const targetPick = pickButton(() => this, 'TARGET', () => targetState(this.getFieldValue('TRIGGER') as TriggerId));
       const unit = new Blockly.FieldLabel('');
@@ -346,7 +347,7 @@ export function ruleCategories(): object[] {
       colour: RULE_COLOUR,
       contents: [
         { kind: 'label', text: t('blocks.rule.hint') },
-        ...(Object.keys(TRIGGERS) as TriggerId[]).map((id) => blk(RULE, { TRIGGER: id, ...(TRIGGERS[id].target === 'seconds' ? { TARGET: '10' } : {}) })),
+        ...(Object.keys(TRIGGERS) as TriggerId[]).filter(triggerAvailable).map((id) => blk(RULE, { TRIGGER: id, ...(TRIGGERS[id].target === 'seconds' ? { TARGET: '10' } : {}) })),
       ],
     },
     {

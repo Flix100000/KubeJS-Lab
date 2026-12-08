@@ -1,12 +1,18 @@
 // The shapes of the dump parts the server sends, and helpers to show them.
 
 import { getDump } from '../api';
+import { setTarget, targetOf, type Target } from '../target';
 
 export type ScriptType = 'startup' | 'server' | 'client';
 
 export interface Meta {
   minecraft: string;
-  neoforge: string;
+  /** The NeoForge version; null on other loaders. */
+  neoforge?: string | null;
+  /** The game the mod runs in; missing on mods made before the 1.20.1 port (1.21.1, NeoForge, KubeJS 7). */
+  target?: Partial<Target> | null;
+  /** The loader's version on any loader. */
+  loaderVersion?: string;
   kubejs: string;
   editor: string;
   mods: { id: string; name: string; version: string; description?: string }[];
@@ -166,7 +172,12 @@ function load<T>(part: string): Promise<T> {
   return promise;
 }
 
-export const loadMeta = () => load<Meta>('meta');
+/** The meta; loading it also tells the editor which game it writes for. */
+export const loadMeta = () =>
+  load<Meta>('meta').then((meta) => {
+    setTarget(targetOf(meta));
+    return meta;
+  });
 export const loadEvents = () => load<{ groups: EventGroup[] }>('events').then((d) => d.groups);
 export const loadClassIndex = () => load<ClassIndex>('classes');
 export const loadPackage = (name: string) =>

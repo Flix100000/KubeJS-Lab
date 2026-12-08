@@ -1,5 +1,6 @@
 // Advancements (`data/<ns>/advancement/**.json`) as a form: where it hangs in the tree, how it looks,
 // what the player has to do, and the reward. Criteria the form does not know keep their JSON.
+import { dataPath } from '../target/paths';
 
 type Json = Record<string, unknown>;
 const obj = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : {});
@@ -77,7 +78,7 @@ export function advancementIdOf(path: string): string | null {
 
 export function advancementPath(id: string): string {
   const [ns, name] = id.includes(':') ? id.split(':', 2) : ['kubejs', id];
-  return `data/${ns}/advancement/${name}.json`;
+  return dataPath('advancement', `${ns}:${name}`);
 }
 
 /** A text component as plain text, or null if it is more than that (translations, colours …). */

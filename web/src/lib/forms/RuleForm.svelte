@@ -22,7 +22,7 @@
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
   import { NATIVE_EVENTS, nativeEventOf } from './nativeEvents';
-  import { COUNTER_OPS, CONDITION_KINDS, isBlockTrigger, SERVER_ACTIONS, SERVER_CONDITIONS, newAction, newCondition, newRule, TRIGGERS, writeRule, type Action, type Condition } from './rules';
+  import { COUNTER_OPS, CONDITION_KINDS, isBlockTrigger, SERVER_ACTIONS, triggerAvailable, SERVER_CONDITIONS, newAction, newCondition, newRule, TRIGGERS, writeRule, type Action, type Condition } from './rules';
 
   /** Triggers and actions in groups, so the long lists stay easy to scan. */
   const TRIGGER_GROUPS: [string, TriggerId[]][] = [
@@ -58,6 +58,10 @@
   const editing = start.call !== null;
   let rule = $state<RuleCall>(start.call ? structuredClone($state.snapshot(start.call) as RuleCall) : newRule(start.trigger));
   const trigger = $derived(TRIGGERS[rule.trigger]);
+  // Only what the target game has; a rule read from code keeps its trigger listed.
+  const triggerGroups = TRIGGER_GROUPS.map(([group, ids]): [string, TriggerId[]] => [group, ids.filter((id) => triggerAvailable(id) || id === start.call?.trigger)]).filter(
+    ([, ids]) => ids.length > 0,
+  );
   const written = $derived(writeRule(rule));
   const targetKind = $derived<PickKind>(trigger.target === 'block' ? 'block' : trigger.target === 'entity' ? 'entity' : trigger.target === 'advancement' ? 'advancement' : 'item');
   // A rule without a player (explosions, server start) can only do and check what needs none.
@@ -117,7 +121,7 @@
       <h3>{t('rule.when')}</h3>
       <div class="row">
         <select bind:value={rule.trigger} disabled={editing}>
-          {#each TRIGGER_GROUPS as [group, ids] (group)}
+          {#each triggerGroups as [group, ids] (group)}
             <optgroup label={t(`rule.group.${group}` as 'rule.group.player')}>
               {#each ids as id (id)}<option value={id}>{label('trigger', id)}</option>{/each}
             </optgroup>

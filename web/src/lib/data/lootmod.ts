@@ -5,6 +5,8 @@
 //   data/<ns>/loot_modifiers/<name>.json                       adds that table to the target tables
 //   data/neoforge/loot_modifiers/global_loot_modifiers.json    turns the modifier on
 
+import { dataPath } from '../target/paths';
+
 type Json = Record<string, unknown>;
 
 export interface LootAdd {
@@ -42,7 +44,7 @@ export const COMMON_TABLES = [
 
 const split = (id: string) => (id.includes(':') ? id.split(':', 2) : ['kubejs', id]);
 export const modifierPath = (id: string) => `data/${split(id)[0]}/loot_modifiers/${split(id)[1]}.json`;
-export const extraTablePath = (id: string) => `data/${split(id)[0]}/loot_table/loot_modifiers/${split(id)[1]}.json`;
+export const extraTablePath = (id: string) => dataPath('loot_table', extraTableId(id));
 const extraTableId = (id: string) => `${split(id)[0]}:loot_modifiers/${split(id)[1]}`;
 
 export function lootModIdOf(path: string): string | null {

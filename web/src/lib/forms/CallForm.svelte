@@ -24,6 +24,7 @@
   import { t } from '../i18n.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
+  import { eventName } from '../target/events';
   import TextPreview from '../recipes/TextPreview.svelte';
   import { plainText } from '../recipes/components';
   import { helpFor } from '../help.svelte';
@@ -59,7 +60,7 @@
   const written = $derived.by(() => {
     const inner = start.kind === 'tag' ? writeTag(tag) : writeTooltip(tooltip);
     if (!start.wrap) return inner;
-    const head = start.kind === 'tag' ? `ServerEvents.tags(${quote(registry)}, ${start.receiver} => {` : `ItemEvents.modifyTooltips(${start.receiver} => {`;
+    const head = start.kind === 'tag' ? `ServerEvents.tags(${quote(registry)}, ${start.receiver} => {` : `${eventName('ItemEvents.modifyTooltips') ?? 'ItemEvents.modifyTooltips'}(${start.receiver} => {`;
     return { code: `${head}\n  ${inner.code}\n})`, missing: inner.missing };
   });
 
