@@ -5,6 +5,7 @@
 import type { RecipeType } from '../wiki/data';
 import type { RecipeCatalog } from './catalog';
 import { emptyValue, newCall, quote, type RecipeCall, type Value, type Widget } from './model';
+import { resultId } from '../target/syntax';
 
 type Json = any;
 
@@ -28,10 +29,12 @@ function readJsonValue(json: Json, widget: Widget): Value {
   switch (widget.kind) {
     case 'item': {
       if (typeof json === 'string') return { kind: 'item', id: json, count: 1, components: '' };
-      if (!json || typeof json !== 'object' || typeof json.id !== 'string') throw new Unreadable();
-      // Components on a result need SNBT the form writes itself; such recipes stay JSON.
-      if (Object.keys(json).some((k) => k !== 'id' && k !== 'count')) throw new Unreadable();
-      return { kind: 'item', id: json.id, count: typeof json.count === 'number' ? json.count : 1, components: '' };
+      // `{id, count}` on 1.21, `{item, count}` on 1.20.
+      const id = resultId(json);
+      if (id === null) throw new Unreadable();
+      // Components (or NBT) on a result need SNBT the form writes itself; such recipes stay JSON.
+      if (Object.keys(json).some((k) => k !== 'id' && k !== 'item' && k !== 'count')) throw new Unreadable();
+      return { kind: 'item', id, count: typeof json.count === 'number' ? json.count : 1, components: '' };
     }
     case 'ingredient':
       return { kind: 'ingredient', id: ingredientId(json) };

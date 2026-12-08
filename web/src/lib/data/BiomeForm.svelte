@@ -23,7 +23,7 @@
   import HelpToggle from '../help/HelpToggle.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
-  import { BIOME_CHANGE_KINDS, BIOME_TAGS, biomeChangeMissing, biomeChangePath, newBiomeChange, newSpawn, STEPS, writeBiomeChange } from './biome';
+  import { BIOME_CHANGE_KINDS, biomeTags, biomeChangeMissing, biomeChangePath, newBiomeChange, newSpawn, STEPS, writeBiomeChange } from './biome';
 
   interface Props {
     request: BiomeFormRequest;
@@ -37,6 +37,7 @@
   const start = request;
   const editing = start.change !== null;
   let change = $state<BiomeChange>(start.change ? structuredClone($state.snapshot(start.change) as BiomeChange) : newBiomeChange());
+  const BIOME_TAGS = biomeTags();
   const biomePreset = $derived(BIOME_TAGS.includes(change.biomes) ? change.biomes : 'other');
   const missing = $derived(biomeChangeMissing(change));
   const h = (key: string) => helpFor([`help.biome.${key}`]);

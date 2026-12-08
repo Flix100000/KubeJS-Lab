@@ -2,7 +2,7 @@
   import { t } from '../i18n.svelte';
   import MenuRow from '../ui/MenuRow.svelte';
   import PageHeader from '../ui/PageHeader.svelte';
-  import { pageText, pageTitle, START_GROUPS, taskHint, taskTitle, type StartTask } from './tasks';
+  import { pageText, pageTitle, startGroups, taskHint, taskTitle, type StartTask } from './tasks';
 
   interface Props {
     canWrite: (path: string) => boolean;
@@ -17,7 +17,7 @@
     const text = `${taskTitle(task.id)} ${taskHint(task.id)}`.toLowerCase();
     return words.every((w) => text.includes(w));
   };
-  const groups = $derived(START_GROUPS.map((g) => ({ ...g, tasks: g.tasks.filter(matches) })).filter((g) => g.tasks.length));
+  const groups = $derived(startGroups().map((g) => ({ ...g, tasks: g.tasks.filter(matches) })).filter((g) => g.tasks.length));
   const allowed = (task: StartTask) => task.writes === null || canWrite(task.writes);
 </script>
 

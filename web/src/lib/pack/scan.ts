@@ -5,6 +5,7 @@ import { parse, type AnyNode } from 'acorn';
 import { scanStartup } from '../objects/scan';
 import { ruleAt } from '../forms/rules';
 import { biomeChangeKind } from '../data/biome';
+import { canonicalFolder } from '../target/paths';
 
 export type PackSection =
   | 'objects'
@@ -152,7 +153,7 @@ function scanStartupFile(path: string, text: string): PackCard[] {
 
 function scanClient(path: string, text: string): PackCard[] {
   const out: PackCard[] = [];
-  for (const m of text.matchAll(/(ItemEvents\.modifyTooltips|RecipeViewerEvents\.[a-zA-Z]+|ClientEvents\.[a-zA-Z]+|KeyBindEvents\.[a-zA-Z]+)\(/g)) {
+  for (const m of text.matchAll(/(ItemEvents\.modifyTooltips|ItemEvents\.tooltip|RecipeViewerEvents\.[a-zA-Z]+|ClientEvents\.[a-zA-Z]+|KeyBindEvents\.[a-zA-Z]+)\(/g)) {
     const kind = m[1].startsWith('ItemEvents') ? 'tooltip' : m[1].startsWith('RecipeViewer') ? 'viewer' : 'event';
     out.push({ section: 'client', kind, title: kind === 'event' ? m[1] : '', path, line: lineAt(text, m.index!) });
   }
@@ -163,11 +164,13 @@ function scanClient(path: string, text: string): PackCard[] {
 function scanData(path: string, text: string): PackCard[] {
   const m = path.match(/^data\/([^/]+)\/(.+)\/([^/]+)\.json$/);
   if (!m) return [];
-  const [, ns, folder, name] = m;
+  const [, ns, rawFolder, name] = m;
+  // 1.20 spells most folders in the plural (`loot_tables`, `advancements`).
+  const folder = canonicalFolder(rawFolder);
   const id = `${ns}:${name}`;
   const card = (section: PackSection, kind: string, icon?: string): PackCard[] => [{ section, kind, title: id, icon, path, line: 1 }];
   if (folder === 'loot_table' || folder.startsWith('loot_table/')) return [{ section: 'drops', kind: 'loot', title: `${ns}:${folder.replace(/^loot_table\/?/, '')}${folder === 'loot_table' ? '' : '/'}${name}`, path, line: 1 }];
-  if (folder === 'advancement' || folder === 'advancements') return card('progress', 'advancement');
+  if (folder === 'advancement') return card('progress', 'advancement');
   if (folder === 'enchantment') return card('progress', 'enchantment');
   if (folder === 'damage_type') return card('progress', 'damage');
   if (folder === 'painting_variant') return card('looks', 'painting', 'minecraft:painting');
@@ -175,7 +178,7 @@ function scanData(path: string, text: string): PackCard[] {
   if (folder === 'loot_modifiers') return ns === 'neoforge' && name === 'global_loot_modifiers' ? [] : card('drops', 'lootmod', 'minecraft:chest_minecart');
   if (folder === 'trim_material') return card('progress', 'trim', 'minecraft:coast_armor_trim_smithing_template');
   if (folder === 'worldgen/placed_feature') return card('world', 'ore');
-  if (folder === 'neoforge/biome_modifier') {
+  if (folder === 'neoforge/biome_modifier' || folder === 'forge/biome_modifier') {
     let json: Record<string, unknown> | null = null;
     try {
       json = JSON.parse(text);

@@ -4,6 +4,8 @@
 
 import { parse, type AnyNode } from 'acorn';
 import { quote } from './calls';
+import { canonicalEvent, eventName, hasEvent } from '../target/events';
+import { hasFeature } from '../target/features';
 
 export type TargetKind = 'block' | 'item' | 'entity' | 'advancement' | 'command' | 'stage' | 'key' | 'seconds' | 'text' | 'dimension' | 'class';
 
@@ -168,6 +170,14 @@ export const TRIGGERS: Record<string, Trigger> = {
   },
 };
 export type TriggerId = keyof typeof TRIGGERS;
+
+/** Whether the target game has the trigger's event (key presses need key binds, engine events their loader). */
+export function triggerAvailable(id: TriggerId): boolean {
+  const trigger = TRIGGERS[id];
+  if (trigger.native) return hasFeature('engineEvents');
+  if (trigger.target === 'key') return hasFeature('keyBinds');
+  return hasEvent(trigger.event);
+}
 
 /** Whether a trigger is about a block, so actions can change that block. */
 export const isBlockTrigger = (id: TriggerId) => TRIGGERS[id].target === 'block';
@@ -437,9 +447,11 @@ function actionLines(actions: Action[], trigger: Trigger): { lines: string[]; co
 /** The event line a rule starts with, e.g. `BlockEvents.broken('minecraft:stone', event => {`. */
 export function ruleHead(id: TriggerId, target: string): string {
   const trigger = TRIGGERS[id];
-  if (trigger.native) return `${trigger.event}(Java.loadClass(${quote(target.trim())}), event => {`;
+  // The event as the target game names it (`EntityEvents.hurt` on KubeJS 6).
+  const event = eventName(trigger.event) ?? trigger.event;
+  if (trigger.native) return `${event}(Java.loadClass(${quote(target.trim())}), event => {`;
   const filter = trigger.fixed ?? (trigger.target && !trigger.prelude && target.trim() ? target.trim() : '');
-  return filter ? `${trigger.event}(${quote(filter)}, event => {` : `${trigger.event}(event => {`;
+  return filter ? `${event}(${quote(filter)}, event => {` : `${event}(event => {`;
 }
 
 /** The lines every rule starts with: the player, and the checks that turn a target into code. */
@@ -542,7 +554,7 @@ export function ruleAt(source: string, offset: number): { start: number; end: nu
     // Several triggers share an event (deaths, ticks): the player line, the fixed filter and the
     // prelude tell them apart. Triggers with a prelude are tried first, as they are the stricter.
     const candidates = (Object.keys(TRIGGERS) as TriggerId[])
-      .filter((id) => TRIGGERS[id].event === name)
+      .filter((id) => TRIGGERS[id].event === canonicalEvent(name))
       .sort((a, b) => Number(!TRIGGERS[a].prelude) - Number(!TRIGGERS[b].prelude));
     for (const trigger of candidates) {
       const tr = TRIGGERS[trigger];

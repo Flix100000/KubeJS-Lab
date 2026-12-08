@@ -8,6 +8,7 @@ import { parse, type AnyNode, type Expression, type Node } from 'acorn';
 import type { RecipeKey, RecipeType } from '../wiki/data';
 import { registryOfName, registryOfType } from '../registryHints';
 import { splitStack } from './components';
+import { stackString } from '../target/syntax';
 import { insertsInside } from '../forms/bodyLine';
 
 // ------------------------------------------------------------ widgets
@@ -129,7 +130,7 @@ export const quote = (text: string) => `'${text.replace(/\\/g, '\\\\').replace(/
 export function valueCode(value: Value): string {
   switch (value.kind) {
     case 'item':
-      return quote(`${value.count > 1 ? `${value.count}x ` : ''}${value.id.trim()}${value.components}`);
+      return quote(stackString(value.id.trim(), value.count, value.components));
     case 'ingredient':
       return quote(value.id.trim());
     case 'bool':
@@ -181,10 +182,10 @@ export function readValue(node: Node | null, widget: Widget, source: string): Va
         n.arguments.length >= 1 &&
         n.arguments.length <= 3
       ) {
-        // Item.of('minecraft:stick', 4, '[custom_name=...]'): the components as a string.
+        // Item.of('minecraft:stick', 4, '[custom_name=...]'): the components (or NBT on 1.20) as a string.
         const [id, count, extra] = n.arguments;
         const countValue = count ? (count.type === 'Literal' && typeof count.value === 'number' ? count.value : null) : 1;
-        const extraValue = extra ? (extra.type === 'Literal' && typeof extra.value === 'string' && extra.value.trim().startsWith('[') ? extra.value.trim() : null) : '';
+        const extraValue = extra ? (extra.type === 'Literal' && typeof extra.value === 'string' && /^[[{]/.test(extra.value.trim()) ? extra.value.trim() : null) : '';
         if (id.type === 'Literal' && typeof id.value === 'string' && countValue !== null && extraValue !== null && !id.value.match(/^\d+x /)) {
           const split = splitStack(id.value);
           if (!split.components || !extraValue) return { kind: 'item', id: split.id, count: countValue, components: split.components || extraValue };

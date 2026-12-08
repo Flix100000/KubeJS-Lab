@@ -69,7 +69,9 @@
   import { railArea } from './lib/nav/rail';
   import { rail, setRailCollapsed } from './lib/nav/railState.svelte';
   import TaskSearch from './lib/nav/TaskSearch.svelte';
-  import { canStartTask, pageText, pageTitle, START_GROUPS, taskTitle } from './lib/nav/tasks';
+  import { eventName as targetEvent } from './lib/target/events';
+  import { hasFeature } from './lib/target/features';
+  import { canStartTask, isTaskAvailable, pageText, pageTitle, START_GROUPS, taskTitle } from './lib/nav/tasks';
   import PageHeader from './lib/ui/PageHeader.svelte';
   import Splitter from './lib/ui/Splitter.svelte';
   import { layout, LAYOUT_DEFAULTS, setLayout, type Layout } from './lib/nav/layout.svelte';
@@ -1122,7 +1124,8 @@
             : null,
   );
   const TAGS = 'ServerEvents.tags';
-  const TOOLTIPS = 'ItemEvents.modifyTooltips';
+  // `ItemEvents.tooltip` on KubeJS 6.
+  const tooltipsEvent = () => targetEvent('ItemEvents.modifyTooltips') ?? 'ItemEvents.modifyTooltips';
   let callForm = $state<CallFormRequest | null>(null);
 
   let changePreview = $state<ChangeRequest | null>(null);
@@ -1567,7 +1570,7 @@
           { value: 'trim', label: t('data.choose.trim') },
           { value: 'lootmod', label: t('data.choose.lootmod') },
           { value: 'lootTable', label: t('data.choose.lootTable') },
-        ],
+        ].filter((c) => isTaskAvailable(c.value)),
         onchoice: (value) => (chosen = value),
       });
       if (confirmed === null) return;
@@ -1681,7 +1684,7 @@
             { value: 'creative', label: t('form.choose.creative') },
             { value: 'tier', label: t('form.choose.tier') },
             { value: 'keybind', label: t('form.choose.keybind') },
-          ],
+          ].filter((c) => isTaskAvailable(c.value)),
           onchoice: (value) => (chosen = value),
         });
         if (confirmed === null) return;
@@ -1986,12 +1989,12 @@
     if (drops) return dropsForm(drops, drops.call.kind);
     const spawn = spawnAt(source, offset);
     if (spawn) return spawnForm(spawn, spawn.call.kind);
-    const spot = spotAt(source, offset, [TAGS, TOOLTIPS, 'ServerEvents.recipes', COMPOST_EVENT, ...VIEWER_EVENTS]);
+    const spot = spotAt(source, offset, [TAGS, tooltipsEvent(), 'ServerEvents.recipes', COMPOST_EVENT, ...VIEWER_EVENTS]);
     if (spot.event?.name === COMPOST_EVENT) return smallFormAtCursor('compost', spot);
     if (spot.event?.name === 'ServerEvents.recipes' && (spot.call?.method === 'replaceInput' || spot.call?.method === 'replaceOutput')) return smallFormAtCursor('replace', spot);
     if (spot.event && VIEWER_EVENTS.includes(spot.event.name)) return viewerFormAtCursor(spot);
     if (spot.event?.name === TAGS) return callFormAtCursor('tag', spot);
-    if (spot.event?.name === TOOLTIPS) return callFormAtCursor('tooltip', spot);
+    if (spot.event?.name === tooltipsEvent()) return callFormAtCursor('tooltip', spot);
     const debugSpot = formKind === 'tooltip' ? spotAt(source, offset, Object.values(DEBUG_EVENTS)) : null;
     if (debugSpot?.event) return debugLinesFormAtCursor(debugSpot);
     if (formKind === 'tooltip' && !spot.event) {
@@ -2007,7 +2010,7 @@
           { value: 'viewer', label: t('form.choose.viewer') },
           { value: 'keybind', label: t('form.choose.keybind') },
           { value: 'debug', label: t('form.choose.debug') },
-        ],
+        ].filter((c) => isTaskAvailable(c.value)),
         onchoice: (value) => (pickedClient = value),
       });
       if (ok === null) return;
@@ -2059,9 +2062,9 @@
 
   /** The block view's "edit as form": by the event around the block and the kind of script. */
   async function openForm(code: string, receiver: string, target: string | null, eventName: string | null): Promise<string | null> {
-    if (eventName === TAGS || eventName === TOOLTIPS) {
-      const head = eventName === TAGS ? `${TAGS}('${(target ?? 'item').replace(/'/g, '')}', ${receiver} => {\n` : `${TOOLTIPS}(${receiver} => {\n`;
-      const spot = spotAt(`${head}${code}\n})`, head.length + 1, [TAGS, TOOLTIPS]);
+    if (eventName === TAGS || eventName === tooltipsEvent()) {
+      const head = eventName === TAGS ? `${TAGS}('${(target ?? 'item').replace(/'/g, '')}', ${receiver} => {\n` : `${tooltipsEvent()}(${receiver} => {\n`;
+      const spot = spotAt(`${head}${code}\n})`, head.length + 1, [TAGS, tooltipsEvent()]);
       const read = spot.call ? (eventName === TAGS ? readTag(spot.call, receiver) : readTooltip(spot.call, receiver)) : null;
       if (!read) {
         status = { error: true, text: t('form.notReadable') };
@@ -2929,6 +2932,8 @@
         .then((who) => {
           me = who;
           seenReloads = who.reloads ?? null;
+          // Tells the forms which game they write for (1.21.1 or 1.20.1) before the first one opens.
+          loadMeta().catch(() => {});
           if (who.read) {
             refreshFiles();
             loadProblems();
@@ -3168,7 +3173,7 @@
   {#if inWiki}
     <section class="wiki-area">
       <AreaBand area={railArea(route)} />
-      <Wiki canEditRecipes={canWrite(me, 'server_scripts/x.js')} oneditrecipe={(id, mode) => recipeFromBrowser(id, mode)} onteachschema={canWrite(me, 'data/x.json') ? (type) => void teachSchema(type) : undefined} />
+      <Wiki canEditRecipes={canWrite(me, 'server_scripts/x.js')} oneditrecipe={(id, mode) => recipeFromBrowser(id, mode)} onteachschema={canWrite(me, 'data/x.json') && hasFeature('jsonRecipeSchemas') ? (type) => void teachSchema(type) : undefined} />
     </section>
   {/if}
 

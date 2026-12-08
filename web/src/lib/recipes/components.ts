@@ -374,6 +374,7 @@ export function writeComponents(c: StackComponents, modId = 'kubejs'): string {
 
 /** Splits `minecraft:stick[...]` into the id and its component list. */
 export function splitStack(text: string): { id: string; components: string } {
-  const at = text.indexOf('[');
+  // `[...]` holds data components (1.21), `{...}` NBT (1.20).
+  const at = text.search(/[[{]/);
   return at < 0 ? { id: text.trim(), components: '' } : { id: text.slice(0, at).trim(), components: text.slice(at).trim() };
 }

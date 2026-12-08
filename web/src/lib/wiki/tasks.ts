@@ -1,7 +1,9 @@
 // Which form a wiki page leads to: the same tasks the start page tiles start, so a reader can go
 // from "what is this" straight to "make one".
 
-import { TRIGGERS } from '../forms/rules';
+import { TRIGGERS, triggerAvailable, type TriggerId } from '../forms/rules';
+import { isTaskAvailable } from '../nav/tasks';
+import { canonicalEvent } from '../target/events';
 
 export interface WikiTask {
   /** A start page task, optionally with what to preset: `rule:blockBroken`, `recipe:minecraft:smelting`. */
@@ -33,10 +35,12 @@ const EVENT_FORMS: Record<string, string> = {
 
 /** The form for an event: its own form, or a rule with the event as trigger. */
 export function eventTask(eventId: string): WikiTask | null {
-  const form = EVENT_FORMS[eventId];
-  if (form) return { task: form, label: 'form' };
+  // The game's dump may name it the KubeJS 6 way (`ItemEvents.tooltip`).
+  const id = canonicalEvent(eventId);
+  const form = EVENT_FORMS[id];
+  if (form) return isTaskAvailable(form) ? { task: form, label: 'form' } : null;
   // A trigger without a fixed filter first: "player died" is a narrower use of the death event.
-  const triggers = Object.entries(TRIGGERS).filter(([, trigger]) => trigger.event === eventId);
+  const triggers = Object.entries(TRIGGERS).filter(([key, trigger]) => trigger.event === id && triggerAvailable(key as TriggerId));
   const best = triggers.find(([, trigger]) => !trigger.fixed) ?? triggers[0];
   return best ? { task: `rule:${best[0]}`, label: 'rule' } : null;
 }
