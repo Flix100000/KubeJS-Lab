@@ -18,8 +18,10 @@ jobs:
       HAS_MODRINTH: ${{ secrets.MODRINTH_TOKEN != '' && secrets.MODRINTH_PROJECT_ID != '' }}
 
     steps:
-      # The jar's version comes from gradle.properties, the release from its tag. If they
-      # disagree the uploaded file would carry a different version than the release says.
+      # The jars' version comes from gradle.properties, the release from its tag. If they
+      # disagree the uploaded files would carry a different version than the release says.
+      # This branch releases the 1.20.1 jars (Forge and Fabric); the 1.21.1 branch has its own
+      # workflow for the NeoForge jar, so a release tag decides which one runs.
       - name: Checkout repository
         uses: actions/checkout@v7
 
@@ -35,10 +37,14 @@ jobs:
           MC=$(grep -E '^minecraft_version=' gradle.properties | cut -d= -f2 | tr -d '\r')
           echo "MC_VERSION=$MC" >> "$GITHUB_ENV"
 
-      - name: Set up Java 21
+      # Gradle runs on 21 (the last one listed becomes JAVA_HOME); the mod compiles on the
+      # Java 17 toolchain that Minecraft 1.20.1 needs.
+      - name: Set up Java 17 and 21
         uses: actions/setup-java@v6
         with:
-          java-version: '21'
+          java-version: |
+            17
+            21
           distribution: 'temurin'
           cache: 'gradle'
 
@@ -58,54 +64,99 @@ jobs:
           # failure would otherwise mean re-running the release by hand.
           ./gradlew build || { echo "Build failed, retrying once after 60s"; sleep 60; ./gradlew build; }
 
-      # Fails unless exactly one jar matches, so a sources jar never gets uploaded as the mod.
-      - name: Select jar
+      # Fails unless exactly one jar per loader matches, so a dev or sources jar never gets
+      # uploaded as the mod.
+      - name: Select jars
         id: jar
         run: |
-          found=$(find build/libs -maxdepth 1 -name '*.jar' ! -name '*-sources.jar')
-          if [ "$(echo "$found" | grep -c .)" -ne 1 ]; then
-            echo "Expected exactly one jar in build/libs, found:" >&2
-            echo "$found" >&2
-            exit 1
-          fi
-          echo "path=$found" >> "$GITHUB_OUTPUT"
+          for loader in forge fabric; do
+            found=$(find "$loader/build/libs" -maxdepth 1 -name "*-$loader.jar")
+            if [ "$(echo "$found" | grep -c .)" -ne 1 ]; then
+              echo "Expected exactly one $loader jar in $loader/build/libs, found:" >&2
+              echo "$found" >&2
+              exit 1
+            fi
+            echo "$loader=$found" >> "$GITHUB_OUTPUT"
+          done
 
-      - name: Publish to CurseForge
+      - name: Publish Forge to CurseForge
         if: env.HAS_CURSEFORGE == 'true'
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ secrets.CURSEFORGE_PROJECT_ID }}
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          name: KubeJS Lab ${{ github.event.release.tag_name }}
-          version: ${{ github.event.release.tag_name }}
+          name: KubeJS Lab ${{ github.event.release.tag_name }} (Forge)
+          version: ${{ github.event.release.tag_name }}-forge
           changelog: ${{ github.event.release.body }}
           game-versions: ${{ env.MC_VERSION }}
-          loaders: neoforge
+          loaders: forge
           # A release marked as a prerelease on GitHub goes out as a beta, not to everyone.
           version-type: ${{ github.event.release.prerelease && 'beta' || 'release' }}
           dependencies: |
             kubejs(required)
-          java: 21
-          files: ${{ steps.jar.outputs.path }}
+            architectury-api(required)
+          java: 17
+          files: ${{ steps.jar.outputs.forge }}
 
-      - name: Publish to Modrinth
+      - name: Publish Fabric to CurseForge
+        if: env.HAS_CURSEFORGE == 'true'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ secrets.CURSEFORGE_PROJECT_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          name: KubeJS Lab ${{ github.event.release.tag_name }} (Fabric)
+          version: ${{ github.event.release.tag_name }}-fabric
+          changelog: ${{ github.event.release.body }}
+          game-versions: ${{ env.MC_VERSION }}
+          loaders: fabric
+          version-type: ${{ github.event.release.prerelease && 'beta' || 'release' }}
+          dependencies: |
+            kubejs(required)
+            architectury-api(required)
+            fabric-api(required)
+          java: 17
+          files: ${{ steps.jar.outputs.fabric }}
+
+      - name: Publish Forge to Modrinth
         if: env.HAS_MODRINTH == 'true'
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           modrinth-id: ${{ secrets.MODRINTH_PROJECT_ID }}
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          name: KubeJS Lab ${{ github.event.release.tag_name }}
-          version: ${{ github.event.release.tag_name }}
+          name: KubeJS Lab ${{ github.event.release.tag_name }} (Forge)
+          version: ${{ github.event.release.tag_name }}-forge
           changelog: ${{ github.event.release.body }}
           game-versions: ${{ env.MC_VERSION }}
-          loaders: neoforge
+          loaders: forge
           version-type: ${{ github.event.release.prerelease && 'beta' || 'release' }}
           dependencies: |
             kubejs(required)
-          java: 21
-          files: ${{ steps.jar.outputs.path }}
+            architectury-api(required)
+          java: 17
+          files: ${{ steps.jar.outputs.forge }}
 
-      - name: Upload jar to GitHub Release
+      - name: Publish Fabric to Modrinth
+        if: env.HAS_MODRINTH == 'true'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: ${{ secrets.MODRINTH_PROJECT_ID }}
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          name: KubeJS Lab ${{ github.event.release.tag_name }} (Fabric)
+          version: ${{ github.event.release.tag_name }}-fabric
+          changelog: ${{ github.event.release.body }}
+          game-versions: ${{ env.MC_VERSION }}
+          loaders: fabric
+          version-type: ${{ github.event.release.prerelease && 'beta' || 'release' }}
+          dependencies: |
+            kubejs(required)
+            architectury-api(required)
+            fabric-api(required)
+          java: 17
+          files: ${{ steps.jar.outputs.fabric }}
+
+      - name: Upload jars to GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          files: ${{ steps.jar.outputs.path }}
+          files: |
+            ${{ steps.jar.outputs.forge }}
+            ${{ steps.jar.outputs.fabric }}

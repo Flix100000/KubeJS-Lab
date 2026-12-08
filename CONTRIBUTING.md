@@ -30,30 +30,37 @@ Small and obvious changes — a typo, a one-line bug, a missing translation key 
 
 ## Development setup
 
-You need Git, **JDK 21** ([Temurin](https://adoptium.net/) works well), **Node.js 22** with npm, and an IDE.
+You need Git, **JDK 17 and JDK 21** ([Temurin](https://adoptium.net/) works well; Gradle runs on 21, the mod
+compiles for Minecraft 1.20.1 on 17), **Node.js 22** with npm, and an IDE.
 IntelliJ IDEA is recommended for the Java side; any editor with Svelte support works for `web/`.
 
 ```bash
-git clone https://github.com/Flix100000/KubeJS-Lab.git
+git clone -b 1.20.1 https://github.com/Flix100000/KubeJS-Lab.git
 cd KubeJS-Lab
 ./gradlew build
 ```
+
+This branch is the Minecraft 1.20.1 version (Forge and Fabric through Architectury, KubeJS 6). Each Minecraft
+version has its own branch with its own code; a change meant for several versions goes to each branch on its own.
 
 Use the Gradle wrapper (`./gradlew`, `gradlew.bat` on Windows) instead of a locally installed Gradle so everyone
 builds with the same version.
 
 The project has two halves:
 
-| Folder | Contains                                                                                           |
-| ------ | -------------------------------------------------------------------------------------------------- |
-| `src/` | The NeoForge mod: the `/kjslab` command, the local web server, the dump of KubeJS' registries and classes, the packet tunnel for dedicated servers, permissions |
-| `web/` | The editor itself: a Svelte 5 + Vite app with Monaco and Blockly, shipped inside the jar under `kjslab_web/` |
+| Folder    | Contains                                                                                        |
+| --------- | ----------------------------------------------------------------------------------------------- |
+| `common/` | The mod for both loaders: the `/kjslab` command, the local web server, the dump of KubeJS' registries and classes, the packet tunnel for dedicated servers, permissions |
+| `forge/`  | Forge glue (entry point, permissions through Forge's PermissionAPI, loot table parsing)         |
+| `fabric/` | Fabric glue (entry points, fabric-permissions-api)                                              |
+| `web/`    | The editor itself: a Svelte 5 + Vite app with Monaco and Blockly, shipped inside both jars under `kjslab_web/` |
 
 | Task                          | What it does                                                               |
 | ----------------------------- | -------------------------------------------------------------------------- |
-| `./gradlew build`             | Builds the web UI (`npm install` + `npm run build`), runs the JUnit tests, produces the jar in `build/libs/` |
-| `./gradlew runClient`         | Development client with KubeJS. Open a world with cheats and run `/kjslab` |
-| `./gradlew runServer`         | Dedicated development server (in `run-server/`)                            |
+| `./gradlew build`             | Builds the web UI (`npm install` + `npm run build`), runs the JUnit tests, produces the jars in `forge/build/libs/` and `fabric/build/libs/` |
+| `./gradlew :forge:runClient`  | Forge development client with KubeJS. Open a world with cheats and run `/kjslab`; `-PdevWorld=<name>` opens or creates that world and runs it for you |
+| `./gradlew :fabric:runClient` | The same on Fabric                                                         |
+| `./gradlew :forge:runServer`  | Dedicated development server (in `forge/run-server/`; `:fabric:runServer` in `fabric/run-server/`) |
 | `npm test` (in `web/`)        | The web UI's unit tests (Vitest)                                           |
 | `npm run dev` (in `web/`)     | Vite dev server with hot reload, see below                                 |
 
@@ -61,8 +68,8 @@ The project has two halves:
 
 Rebuilding the jar for every CSS change is slow. Instead:
 
-1. Set `directWeb.enabled = true` in `run-server/config/kjslab-common.toml` (the port stays at the default `8765`).
-2. Start `./gradlew runServer` and get a link with `/kjslab web` in the server console.
+1. Set `directWeb.enabled = true` in `forge/run-server/config/kjslab-common.toml` (the port stays at the default `8765`).
+2. Start `./gradlew :forge:runServer` and get a link with `/kjslab web` in the server console.
 3. Run `npm run dev` in `web/` and open the Vite page with the `#token=…` part of that link appended.
 
 Vite forwards `/api` and `/icons` to `127.0.0.1:8765`, so the hot-reloading dev page talks to the running server.

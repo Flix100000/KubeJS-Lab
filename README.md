@@ -22,12 +22,12 @@ running game, so an addon's recipe types get a form and a wiki page even if nobo
 - Items and blocks of your own, with properties, names, tooltips and a texture you upload as a PNG. Fluids with
   buckets, tool tiers and creative tabs work the same way.
 - Loot tables, with pools, functions and conditions as forms. A roll simulator runs a table many times
-  and shows how often each drop comes out. Block and mob drops and NeoForge global loot modifiers are there too.
+  and shows how often each drop comes out. Block and mob drops are there too.
 - Tags: pick a registry, see what's in a tag with icons, add or remove entries.
 - Rules in plain words, like "when a player breaks this block, give them that item" or "every 30 seconds, run
   this command".
-- Spawn rules, custom commands, hiding things in JEI / EMI / REI, lang entries and key bindings.
-- Data files: biome changes, ores, enchantments, advancements, damage types, armour trims, paintings, sounds.
+- Spawn rules, hiding things in JEI or REI, lang entries and extra lines on the F3 screen.
+- Data files: biome changes, ores, advancements, damage types, armour trims, paintings, sounds and music discs.
 - My pack, a page with everything your pack changes as cards. A click opens the form that made it.
 
 Before a form saves anything, it shows you the whole file it is about to write.
@@ -54,15 +54,18 @@ open the matching form.
 
 ## Requirements
 
-| Minecraft | Loader          | Required          | Java |
-| --------- | --------------- | ----------------- | ---- |
-| 1.21.1    | NeoForge 21.1.x | KubeJS 7 (2101.7) | 21   |
+| Minecraft | Loader                 | Required                                       | Java |
+| --------- | ---------------------- | ---------------------------------------------- | ---- |
+| 1.20.1    | Forge 47.x             | KubeJS 6 (2001.6), Architectury API 9          | 17   |
+| 1.20.1    | Fabric (loader 0.15+)  | KubeJS 6 (2001.6), Architectury API 9, Fabric API | 17   |
+
+This is the 1.20.1 version. For Minecraft 1.21.1 see [Versions](#versions).
 
 Any current browser works. The editor runs offline and only talks to your game.
 
 ## Getting started
 
-1. Install KubeJS and KubeJS Lab.
+1. Install KubeJS, Architectury API (and Fabric API on Fabric) and KubeJS Lab.
 2. Open a world with cheats on (on a server you need op level 2).
 3. Type `/kjslab` and click the link.
 
@@ -92,8 +95,8 @@ link.
 
 ### Permissions
 
-Without a permission mod, everything needs op level 2, same as `/reload`. With one (LuckPerms, for example) you
-can hand out each part separately:
+Without a permission mod, everything needs op level 2, same as `/reload`. With one (LuckPerms, for example, which
+hooks into Forge's permission API or fabric-permissions-api) you can hand out each part separately:
 
 | Node                         | Allows                                  |
 | ---------------------------- | --------------------------------------- |
@@ -107,6 +110,21 @@ can hand out each part separately:
 | `kjslab.files.read.game`     | Reading the game's configs and logs     |
 
 Each change made through the editor is written to an audit log in the `kjslab/` folder of the game directory.
+
+## Versions
+
+Each Minecraft version has its own branch and its own release. They are built separately, so a fix may reach one
+version before the other.
+
+| Minecraft | Loaders        | KubeJS | Branch   | File                          |
+| --------- | -------------- | ------ | -------- | ----------------------------- |
+| 1.21.1    | NeoForge       | 7      | `1.21.1` | `kjslab-<version>-1.21.1.jar` |
+| 1.20.1    | Forge, Fabric  | 6      | `1.20.1` | `kjslab-<version>-1.20.1-forge.jar`, `…-fabric.jar` |
+
+Some features depend on what the game version can do. On 1.20.1 there are no forms for enchantments, global
+loot modifiers, key bindings, custom commands or KubeJS' JSON settings, because Minecraft 1.20 or KubeJS 6 has no
+place for them. Biome changes are written as Forge biome modifiers on Forge and as KubeJS `WorldgenEvents`
+scripts on Fabric, and adding ores needs Forge. The recipe viewer form needs JEI (Forge) or REI.
 
 ## Bugs and ideas
 
