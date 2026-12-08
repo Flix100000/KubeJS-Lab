@@ -4,9 +4,16 @@
 //   data/<ns>/neoforge/biome_modifier/<name>.json   (forge/biome_modifier on Forge)
 //
 // Adding features is the ore form's job. Keys the form does not know are kept when editing.
+//
+// Fabric on 1.20 has no biome modifier files: there the change is a startup script of KubeJS's
+// own WorldgenEvents (startup_scripts/biomes/<name>.js), written anew each time.
 
 import { biomeModifierFolder, BIOME_MODIFIER_PATTERN, loaderNamespace } from '../target/paths';
 import { biomeTag } from '../target/tags';
+import { getTarget, isLegacy } from '../target';
+
+/** Whether biome changes are written as a WorldgenEvents script (Fabric on 1.20). */
+export const biomeScript = () => isLegacy() && getTarget().loader === 'fabric';
 
 type Json = Record<string, unknown>;
 
@@ -82,6 +89,7 @@ export const newBiomeChange = (kind: BiomeChangeKind = 'addSpawns'): BiomeChange
 
 export function biomeChangePath(id: string): string {
   const [ns, name] = id.includes(':') ? id.split(':', 2) : ['kubejs', id];
+  if (biomeScript()) return `startup_scripts/biomes/${ns === 'kubejs' ? '' : `${ns}_`}${name}.js`;
   return `data/${ns}/${biomeModifierFolder()}/${name}.json`;
 }
 
@@ -161,7 +169,46 @@ export function biomeChangeMissing(change: BiomeChange): string[] {
   return missing;
 }
 
+const quote = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+/** A holder set as KubeJS's BiomeFilter reads it: one text, or a list. */
+const filterCode = (set: string | string[]) => (Array.isArray(set) ? `[${set.map(quote).join(', ')}]` : quote(set));
+
+/** The change as a KubeJS 6 WorldgenEvents startup script. */
+export function biomeChangeScript(change: BiomeChange): string {
+  const biomes = filterCode(holderSet(change.biomes) ?? []);
+  const lines = [`// ${change.id}: made with KubeJS Lab's biome form`];
+  if (change.kind === 'addSpawns') {
+    lines.push('WorldgenEvents.add(event => {');
+    for (const s of change.spawns.filter((x) => x.entity.trim())) {
+      const min = Math.max(1, Math.round(n(s.min)) || 1);
+      lines.push(
+        '  event.addSpawn(spawn => {',
+        `    spawn.biomes = ${biomes}`,
+        `    spawn.entity = ${quote(s.entity.trim())}`,
+        // The mob's own category (monster, creature …), as a data file would take it.
+        '    spawn._category = spawn._entity.getCategory()',
+        `    spawn.weight = ${Math.max(1, Math.round(n(s.weight)) || 1)}`,
+        `    spawn.minCount = ${min}`,
+        `    spawn.maxCount = ${Math.max(min, Math.round(n(s.max)) || min)}`,
+        '  })',
+      );
+    }
+  } else {
+    const ids = holderSet(change.ids.join(',')) ?? [];
+    lines.push('WorldgenEvents.remove(event => {');
+    if (change.kind === 'removeSpawns') {
+      lines.push('  event.removeSpawns(spawns => {', `    spawns.biomes = ${biomes}`, `    spawns.mobs = ${filterCode(ids)}`, '  })');
+    } else {
+      const list = `[${(Array.isArray(ids) ? ids : [ids]).map(quote).join(', ')}]`;
+      for (const step of change.step ? [change.step] : STEPS) lines.push(`  event.removeFeatureById(${biomes}, ${quote(step)}, ${list})`);
+    }
+  }
+  lines.push('})');
+  return `${lines.join('\n')}\n`;
+}
+
 export function writeBiomeChange(change: BiomeChange, before: Json | null): string {
+  if (biomeScript()) return biomeChangeScript(change);
   // Fields of the other kinds go when the kind changes; unknown extra keys stay.
   const keep = { ...(before ?? {}) };
   for (const key of ['spawners', 'entity_types', 'features', 'steps']) delete keep[key];

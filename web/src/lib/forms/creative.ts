@@ -3,6 +3,10 @@
 
 import type { Node } from 'acorn';
 import { quote, stringOf, stringsOf, type CallSpot } from './calls';
+import { isLegacy } from '../target';
+
+/** KubeJS 6 calls removeFromSearch `removeSearch`. */
+const methodOf = (op: CreativeOp) => (op === 'removeFromSearch' && isLegacy() ? 'removeSearch' : op);
 
 export const CREATIVE_EVENT = 'StartupEvents.modifyCreativeTab';
 
@@ -36,7 +40,7 @@ export function writeCreative(call: CreativeCall): { code: string; missing: bool
     case 'add':
     case 'remove':
     case 'removeFromSearch':
-      return { code: `${r}.${call.op}(${list(items)})`, missing: items.length === 0 };
+      return { code: `${r}.${methodOf(call.op)}(${list(items)})`, missing: items.length === 0 };
     case 'addBefore':
     case 'addAfter':
       return { code: `${r}.${call.op}(${quote(call.anchor.trim())}, ${list(items)})`, missing: items.length === 0 || !call.anchor.trim() };
@@ -63,7 +67,7 @@ export function wrapCreative(call: CreativeCall, code: string): string {
 
 /** Reads a call inside modifyCreativeTab; null if it is something else. */
 export function readCreative(spot: CallSpot, receiver: string, tab: string | null): CreativeCall | null {
-  const op = spot.method as CreativeOp;
+  const op = (spot.method === 'removeSearch' ? 'removeFromSearch' : spot.method) as CreativeOp;
   if (!CREATIVE_OPS.includes(op) || op === 'newTab') return null;
   const call = newCreativeCall(op, receiver, tab ?? '');
   const args = spot.args as Node[];

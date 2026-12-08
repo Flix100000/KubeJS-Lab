@@ -23,6 +23,7 @@
   import IdInput from '../recipes/IdInput.svelte';
   import { NATIVE_EVENTS, nativeEventOf } from './nativeEvents';
   import { COUNTER_OPS, CONDITION_KINDS, isBlockTrigger, SERVER_ACTIONS, triggerAvailable, SERVER_CONDITIONS, newAction, newCondition, newRule, TRIGGERS, writeRule, type Action, type Condition } from './rules';
+  import { commonTag } from '../target/tags';
 
   /** Triggers and actions in groups, so the long lists stay easy to scan. */
   const TRIGGER_GROUPS: [string, TriggerId[]][] = [
@@ -164,7 +165,7 @@
         <div class="row item">
           <span class="kind">{label('condition', c.kind)}</span>
           {#if c.kind === 'held'}
-            <IdInput bind:value={c.value} kind="item" {pick} placeholder="minecraft:stick, #c:rods" />
+            <IdInput bind:value={c.value} kind="item" {pick} placeholder={`minecraft:stick, #${commonTag('rods')}`} />
           {:else if c.kind === 'dimension'}
             <IdInput bind:value={c.value} kind="other" pick={(k) => pick(k, 'minecraft:dimension')} placeholder="minecraft:the_nether" />
           {:else if c.kind === 'hasStage' || c.kind === 'lacksStage'}

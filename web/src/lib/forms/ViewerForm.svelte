@@ -25,7 +25,8 @@
   import HelpToggle from '../help/HelpToggle.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
-  import { hasEntryType, newViewerCall, VIEWER_ACTIONS, wrapViewer, writeViewer } from './viewer';
+  import { hasEntryType, legacyViewer, newViewerCall, viewerActions, wrapViewer, writeViewer } from './viewer';
+  import { isLegacy } from '../target';
 
   interface Props {
     request: ViewerFormRequest;
@@ -72,7 +73,7 @@
     <div class="field">
       <span class="label">{t('viewer.action')} <HelpButton entry={h(`action.${call.action}`)} /></span>
       <select bind:value={call.action} disabled={editing || start.action !== null}>
-        {#each VIEWER_ACTIONS as a (a)}<option value={a}>{t(`viewer.action.${a}` as 'viewer.action.removeEntries')}</option>{/each}
+        {#each viewerActions() as a (a)}<option value={a}>{t(`viewer.action.${a}` as 'viewer.action.removeEntries')}</option>{/each}
       </select>
       <HelpText entry={h(`action.${call.action}`)} />
     </div>
@@ -119,6 +120,7 @@
         </span>
         <HelpText entry={h('lines')} />
       </div>
+      {#if isLegacy() && legacyViewer() === 'REIEvents'}<p class="hint">{t('viewer.reiTitle')}</p>{/if}
     {/if}
 
     {#if call.action === 'groupEntries'}

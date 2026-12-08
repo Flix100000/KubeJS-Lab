@@ -34,6 +34,7 @@
   import HelpToggle from '../help/HelpToggle.svelte';
   import { quote } from './calls';
   import { COLORS, CONDITIONS, noConditions, TAG_ACTIONS, tagPickKind, writeTag, writeTooltip, type TooltipLine } from './model';
+  import { commonTag } from '../target/tags';
 
   interface Props {
     request: CallFormRequest;
@@ -114,7 +115,7 @@
         <div class="field">
           <span class="label">{t('form.tag.tag')} <HelpButton entry={helpFor(['help.tag.tag'])} /></span>
           <span class="row">
-            <input class="mono grow" bind:value={tag.tag} placeholder="c:gems/ruby" spellcheck="false" />
+            <input class="mono grow" bind:value={tag.tag} placeholder={commonTag('gems', 'ruby')} spellcheck="false" />
             <button type="button" class="pick" onclick={pickTag} title={t('blocks.id.pick')} aria-label={t('blocks.id.pick')}>⌕</button>
           </span>
           <HelpText entry={helpFor(['help.tag.tag'])} />

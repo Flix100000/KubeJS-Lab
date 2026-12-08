@@ -48,7 +48,7 @@ export const START_GROUPS: { id: string; tasks: StartTask[] }[] = [
     id: 'world',
     tasks: [
       { id: 'ore', icon: 'minecraft:diamond_ore', writes: 'data/x.json', needs: 'biomeModifiers' },
-      { id: 'biome', icon: 'minecraft:oak_sapling', writes: 'data/x.json', needs: 'biomeModifiers' },
+      { id: 'biome', icon: 'minecraft:oak_sapling', writes: 'data/x.json' },
       { id: 'blockDrops', icon: 'minecraft:iron_pickaxe', writes: 'server_scripts/x.js', needs: 'dropEvents' },
       { id: 'entityDrops', icon: 'minecraft:bone', writes: 'server_scripts/x.js', needs: 'dropEvents' },
       { id: 'lootmod', icon: 'minecraft:chest_minecart', writes: 'data/x.json', needs: 'lootModifiers' },
@@ -68,10 +68,10 @@ export const START_GROUPS: { id: string; tasks: StartTask[] }[] = [
   {
     id: 'looks',
     tasks: [
-      { id: 'painting', icon: 'minecraft:painting', writes: 'data/x.json', needs: 'dataPaintings' },
-      { id: 'sound', icon: 'minecraft:music_disc_cat', writes: 'data/x.json', needs: 'jukeboxSongs' },
+      { id: 'painting', icon: 'minecraft:painting', writes: 'data/x.json' },
+      { id: 'sound', icon: 'minecraft:music_disc_cat', writes: 'data/x.json' },
       { id: 'tooltip', icon: 'minecraft:writable_book', writes: 'client_scripts/x.js' },
-      { id: 'viewer', icon: 'minecraft:spyglass', writes: 'client_scripts/x.js', needs: 'recipeViewerEvents' },
+      { id: 'viewer', icon: 'minecraft:spyglass', writes: 'client_scripts/x.js' },
       { id: 'translations', icon: 'minecraft:book', writes: null },
       { id: 'kubejsConfig', icon: 'minecraft:comparator', writes: 'config/common.json', needs: 'kubejsJsonConfig' },
     ],
