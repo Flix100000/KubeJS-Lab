@@ -5,6 +5,7 @@ import { newViewerCall, viewerActions, wrapViewer, writeViewer } from './viewer'
 import { newTier, readTier, writeTier } from './tier';
 import { newCreativeCall, readCreative, writeCreative } from './creative';
 import type { CallSpot } from './calls';
+import { dropsAt, newDropsCall, writeDrops } from './drops';
 
 const FORGE = { minecraft: '1.20.1', kubejs: 6 as const, loader: 'forge' as const };
 const FABRIC = { minecraft: '1.20.1', kubejs: 6 as const, loader: 'fabric' as const };
@@ -58,6 +59,41 @@ describe('tool tiers on 1.20', () => {
     const back = readTier(spotOf(code), 'event', code)!;
     expect(back.values.incorrectBlocksForDropsTag).toBe('minecraft:incorrect_for_diamond_tool');
     expect(back.extra).toEqual([]);
+  });
+});
+
+describe('drops on 1.20', () => {
+  it('add a loot pool per drop and read it back', () => {
+    setTarget(FORGE);
+    const call = { ...newDropsCall('block', 'minecraft:stone'), tool: '#minecraft:pickaxes', playerOnly: true, add: [{ item: 'minecraft:diamond', count: 2, chance: 0.1 }] };
+    const { code, missing } = writeDrops(call);
+    expect(missing).toBe(false);
+    expect(code).toBe(
+      [
+        'ServerEvents.blockLootTables(event => {',
+        "  event.modifyBlock('minecraft:stone', table => {",
+        '    table.addPool(pool => {',
+        "      pool.addItem('2x minecraft:diamond')",
+        '      pool.randomChance(0.1)',
+        "      pool.addCondition({ condition: 'minecraft:match_tool', predicate: { tag: 'minecraft:pickaxes' } })",
+        "      pool.addCondition({ condition: 'minecraft:entity_properties', entity: 'this', predicate: { type: 'minecraft:player' } })",
+        '    })',
+        '  })',
+        '})',
+      ].join('\n'),
+    );
+    const back = dropsAt(code, 5)!.call;
+    expect(back).toMatchObject({ kind: 'block', target: 'minecraft:stone', tool: '#minecraft:pickaxes', playerOnly: true, extra: [] });
+    expect(back.add).toEqual([{ item: 'minecraft:diamond', count: 2, chance: 0.1 }]);
+  });
+
+  it('need a mob for entity drops', () => {
+    setTarget(FABRIC);
+    expect(writeDrops({ ...newDropsCall('entity'), add: [{ item: 'minecraft:bone', count: 1, chance: 1 }] }).missing).toBe(true);
+    const code = writeDrops({ ...newDropsCall('entity', 'minecraft:zombie'), playerOnly: true, add: [{ item: 'minecraft:bone', count: 1, chance: 1 }] }).code;
+    expect(code).toContain('event.modifyEntity(\'minecraft:zombie\', table => {');
+    expect(code).toContain('pool.killedByPlayer()');
+    expect(dropsAt(code, 5)!.call.playerOnly).toBe(true);
   });
 });
 

@@ -92,12 +92,12 @@ describe('events', () => {
 
 describe('features', () => {
   it('has everything on 1.21', () => {
-    for (const f of ['dataEnchantments', 'biomeModifiers', 'dropEvents', 'keyBinds', 'engineEvents'] as const) expect(hasFeature(f, NEO)).toBe(true);
+    for (const f of ['dataEnchantments', 'biomeModifiers', 'jukeboxSongs', 'keyBinds', 'engineEvents'] as const) expect(hasFeature(f, NEO)).toBe(true);
   });
   it('lacks 1.21 data and KubeJS 7 events on 1.20', () => {
     expect(hasFeature('dataEnchantments', FORGE)).toBe(false);
     expect(hasFeature('jukeboxSongs', FORGE)).toBe(false);
-    expect(hasFeature('dropEvents', FORGE)).toBe(false);
+    expect(hasFeature('jukeboxSongs', FORGE)).toBe(false);
   });
   it('has loader features only where the loader has them', () => {
     expect(hasFeature('biomeModifiers', FORGE)).toBe(true);
