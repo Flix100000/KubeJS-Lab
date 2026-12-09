@@ -9,6 +9,12 @@ architectury {
 
 loom {
     accessWidenerPath = project(':common').loom.accessWidenerPath
+    // Interface injection from dependency mods asks for the SRG Minecraft jar before Loom has set it up
+    // and fails about every second clean build ("Cannot get SrgMinecraftProvider"). The Forge code uses
+    // no injected interfaces.
+    interfaceInjection {
+        enableDependencyInterfaceInjection = false
+    }
     runs {
         client {
             // runClient -PdevWorld=<name>: opens (or creates) that world and runs /kjslab, for tests.
