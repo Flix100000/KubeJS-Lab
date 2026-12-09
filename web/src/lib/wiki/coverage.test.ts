@@ -11,19 +11,6 @@ const OWN_ENTRY: string[] = Object.values(DEBUG_EVENTS);
 
 /** Events no form writes yet, with the ROADMAP-1.20.1.md milestone that adds one. */
 const PENDING: Record<string, string> = {
-  'BlockEvents.detectorChanged': '6.4',
-  'BlockEvents.detectorPowered': '6.4',
-  'BlockEvents.detectorUnpowered': '6.4',
-  'ItemEvents.firstLeftClicked': '6.4',
-  'ItemEvents.firstRightClicked': '6.4',
-  'ItemEvents.pickedUp': '6.4',
-  'LevelEvents.loaded': '6.4',
-  'LevelEvents.tick': '6.4',
-  'LevelEvents.unloaded': '6.4',
-  'ServerEvents.tick': '6.4',
-  'ServerEvents.unloaded': '6.4',
-  'NetworkEvents.dataReceived': '6.4',
-  'PlayerEvents.decorateChat': '6.4',
   'ServerEvents.commandRegistry': '6.5',
   'ServerEvents.customCommand': '6.5',
   'ClientEvents.paintScreen': '6.6',

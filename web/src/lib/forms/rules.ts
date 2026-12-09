@@ -6,7 +6,7 @@ import { parse, type AnyNode } from 'acorn';
 import { quote } from './calls';
 import { canonicalEvent, eventName, hasEvent } from '../target/events';
 
-export type TargetKind = 'block' | 'item' | 'entity' | 'advancement' | 'command' | 'stage' | 'seconds' | 'text' | 'dimension';
+export type TargetKind = 'block' | 'item' | 'entity' | 'advancement' | 'command' | 'stage' | 'seconds' | 'text' | 'dimension' | 'detector' | 'channel';
 
 export interface Trigger {
   /** Event, e.g. BlockEvents.rightClicked. */
@@ -54,6 +54,28 @@ function dimensionCheck(): NonNullable<Trigger['prelude']> {
   };
 }
 
+/** Once a second (on the server's clock), then the world check: for the world tick. */
+function levelSecond(): NonNullable<Trigger['prelude']> {
+  const head = 'if (server.tickCount % 20 !== 0) return';
+  return {
+    write: (target) => [head, ...dimensionCheck().write(target)],
+    read: (lines) => {
+      if (lines[0] !== head) return null;
+      const rest = dimensionCheck().read(lines.slice(1))!;
+      return { target: rest.target, used: rest.used + 1 };
+    },
+  };
+}
+
+/** A chat text check on `event.message`, for the chat and the chat decoration. */
+const chatCheck: NonNullable<Trigger['prelude']> = {
+  write: (target) => (target.trim() ? [`if (!String(event.message).toLowerCase().includes(${quote(target.trim().toLowerCase())})) return`] : []),
+  read: (lines) => {
+    const m = lines[0]?.match(new RegExp(`^if \\(!String\\(event\\.message\\)\\.toLowerCase\\(\\)\\.includes\\(${STR}\\)\\) return$`));
+    return m ? { target: unescape(m[1]), used: 1 } : { target: '', used: 0 };
+  },
+};
+
 export const TRIGGERS: Record<string, Trigger> = {
   loggedIn: { event: 'PlayerEvents.loggedIn', target: null, player: 'event.player', cancellable: false },
   loggedOut: { event: 'PlayerEvents.loggedOut', target: null, player: 'event.player', cancellable: false },
@@ -96,19 +118,9 @@ export const TRIGGERS: Record<string, Trigger> = {
       },
     },
   },
-  chat: {
-    event: 'PlayerEvents.chat',
-    target: 'text',
-    player: 'event.player',
-    cancellable: true,
-    prelude: {
-      write: (target) => (target.trim() ? [`if (!String(event.message).toLowerCase().includes(${quote(target.trim().toLowerCase())})) return`] : []),
-      read: (lines) => {
-        const m = lines[0]?.match(new RegExp(`^if \\(!String\\(event\\.message\\)\\.toLowerCase\\(\\)\\.includes\\(${STR}\\)\\) return$`));
-        return m ? { target: unescape(m[1]), used: 1 } : { target: '', used: 0 };
-      },
-    },
-  },
+  chat: { event: 'PlayerEvents.chat', target: 'text', player: 'event.player', cancellable: true, prelude: chatCheck },
+  // Runs while the server builds the chat line; the message can still be changed in code.
+  chatDecorated: { event: 'PlayerEvents.decorateChat', target: 'text', player: 'event.player', cancellable: false, prelude: chatCheck },
   advancement: { event: 'PlayerEvents.advancement', target: 'advancement', player: 'event.player', cancellable: false },
   inventoryChanged: { event: 'PlayerEvents.inventoryChanged', target: 'item', player: 'event.player', cancellable: false },
   blockRightClicked: { event: 'BlockEvents.rightClicked', target: 'block', player: 'event.player', cancellable: true },
@@ -141,6 +153,35 @@ export const TRIGGERS: Record<string, Trigger> = {
   explosionBefore: { event: 'LevelEvents.beforeExplosion', target: 'dimension', player: '', server: 'event.level.server', cancellable: true, prelude: dimensionCheck() },
   explosionAfter: { event: 'LevelEvents.afterExplosion', target: 'dimension', player: '', server: 'event.level.server', cancellable: false, prelude: dimensionCheck() },
   serverLoaded: { event: 'ServerEvents.loaded', target: null, player: '', server: 'event.server', cancellable: false },
+  serverUnloaded: { event: 'ServerEvents.unloaded', target: null, player: '', server: 'event.server', cancellable: false },
+  serverTick: {
+    event: 'ServerEvents.tick',
+    target: 'seconds',
+    player: '',
+    server: 'event.server',
+    cancellable: false,
+    prelude: {
+      write: (target) => [`if (server.tickCount % ${ticksOf(target)} !== 0) return`],
+      read: (lines) => {
+        const m = lines[0]?.match(/^if \(server\.tickCount % (\d+) !== 0\) return$/);
+        return m ? { target: secondsOf(Number(m[1])), used: 1 } : null;
+      },
+    },
+  },
+  levelTick: { event: 'LevelEvents.tick', target: 'dimension', player: '', server: 'event.level.server', cancellable: false, prelude: levelSecond() },
+  levelLoaded: { event: 'LevelEvents.loaded', target: 'dimension', player: '', server: 'event.level.server', cancellable: false, prelude: dimensionCheck() },
+  levelUnloaded: { event: 'LevelEvents.unloaded', target: 'dimension', player: '', server: 'event.level.server', cancellable: false, prelude: dimensionCheck() },
+  // A block of the type "detector" made with this detector id gets redstone power, loses it or either.
+  detectorPowered: { event: 'BlockEvents.detectorPowered', target: 'detector', player: '', server: 'event.level.server', cancellable: false },
+  detectorUnpowered: { event: 'BlockEvents.detectorUnpowered', target: 'detector', player: '', server: 'event.level.server', cancellable: false },
+  detectorChanged: { event: 'BlockEvents.detectorChanged', target: 'detector', player: '', server: 'event.level.server', cancellable: false },
+  // The first click of a press, also into the air (the client tells the server).
+  itemFirstRightClicked: { event: 'ItemEvents.firstRightClicked', target: 'item', player: 'event.player', cancellable: false },
+  itemFirstLeftClicked: { event: 'ItemEvents.firstLeftClicked', target: 'item', player: 'event.player', cancellable: false },
+  // After the item is in the inventory; "can pick up" (pickedUp above) can still stop it.
+  pickedUpAfter: { event: 'ItemEvents.pickedUp', target: 'item', player: 'event.player', cancellable: false },
+  // Data a client script sent with `Client.player.sendData(channel, data)`.
+  dataReceived: { event: 'NetworkEvents.dataReceived', target: 'channel', player: 'event.player', cancellable: false },
 };
 export type TriggerId = keyof typeof TRIGGERS;
 
@@ -488,7 +529,7 @@ export function writeRule(rule: RuleCall): { code: string; missing: boolean } {
   const head = ruleHead(rule.trigger, rule.target);
   // A command filter needs its name; a timer needs a time.
   const unnamed =
-    (trigger.target === 'command' && !rule.target.trim()) ||
+    ((trigger.target === 'command' || trigger.target === 'detector' || trigger.target === 'channel') && !rule.target.trim()) ||
     (trigger.target === 'seconds' && !(Number(rule.target.replace(',', '.')) > 0));
   return { code: `${head}\n${lines.map((l) => `  ${l}`).join('\n')}\n})`, missing: actions.count === 0 || unnamed };
 }

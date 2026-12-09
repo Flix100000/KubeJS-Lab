@@ -26,13 +26,13 @@
 
   /** Triggers and actions in groups, so the long lists stay easy to scan. */
   const TRIGGER_GROUPS: [string, TriggerId[]][] = [
-    ['player', ['loggedIn', 'loggedOut', 'respawned', 'died', 'playerHurt', 'chat', 'dimensionChanged', 'advancement', 'inventoryChanged', 'chestOpened', 'chestClosed', 'inventoryOpened', 'inventoryClosed']],
-    ['time', ['every']],
-    ['blocks', ['blockRightClicked', 'blockLeftClicked', 'blockBroken', 'blockPlaced', 'farmlandTrampled']],
-    ['items', ['itemRightClicked', 'itemOnMob', 'foodEaten', 'crafted', 'smelted', 'pickedUp', 'itemDropped', 'itemBroke']],
+    ['player', ['loggedIn', 'loggedOut', 'respawned', 'died', 'playerHurt', 'chat', 'chatDecorated', 'dimensionChanged', 'advancement', 'inventoryChanged', 'chestOpened', 'chestClosed', 'inventoryOpened', 'inventoryClosed']],
+    ['time', ['every', 'serverTick', 'levelTick']],
+    ['blocks', ['blockRightClicked', 'blockLeftClicked', 'blockBroken', 'blockPlaced', 'farmlandTrampled', 'detectorPowered', 'detectorUnpowered', 'detectorChanged']],
+    ['items', ['itemRightClicked', 'itemFirstRightClicked', 'itemFirstLeftClicked', 'itemOnMob', 'foodEaten', 'crafted', 'smelted', 'pickedUp', 'pickedUpAfter', 'itemDropped', 'itemBroke']],
     ['mobs', ['mobKilled', 'mobHurt']],
-    ['commands', ['commandUsed']],
-    ['world', ['explosionBefore', 'explosionAfter', 'serverLoaded']],
+    ['commands', ['commandUsed', 'dataReceived']],
+    ['world', ['explosionBefore', 'explosionAfter', 'serverLoaded', 'serverUnloaded', 'levelLoaded', 'levelUnloaded']],
     ['stages', ['stageAdded', 'stageRemoved']],
   ];
   const ACTION_GROUPS: [string, Action['kind'][]][] = [
@@ -135,6 +135,8 @@
           <span class="muted">{t('rule.every')}</span>
           <input class="num" type="number" min="0.05" step="0.5" bind:value={rule.target} aria-label={t('rule.seconds')} />
           <span class="muted">{t('rule.seconds')}</span>
+        {:else if trigger.target === 'detector' || trigger.target === 'channel'}
+          <input class="grow mono" bind:value={rule.target} placeholder={t(`rule.targetHint.${trigger.target}`)} spellcheck="false" />
         {:else if trigger.target === 'text'}
           <input class="grow" bind:value={rule.target} placeholder={t('rule.chatHint')} spellcheck="false" />
         {:else if trigger.target === 'dimension'}
