@@ -1745,6 +1745,7 @@
     command: 'server_scripts/commands.js',
     blockDrops: 'server_scripts/drops.js',
     entityDrops: 'server_scripts/drops.js',
+    lootScript: 'server_scripts/loot_tables.js',
     spawn: 'server_scripts/spawns.js',
     tooltip: 'client_scripts/tooltips.js',
     viewer: 'client_scripts/recipe_viewer.js',
@@ -1840,6 +1841,8 @@
         case 'blockDrops':
         case 'entityDrops':
           return await dropsForm(null, id === 'blockDrops' ? 'block' : 'entity');
+        case 'lootScript':
+          return await dropsForm(null, 'chest');
         case 'spawn':
           return await spawnForm(null, 'block');
         case 'ore':
@@ -1997,6 +2000,7 @@
         { value: 'viewer', label: t('form.choose.viewer') },
         { value: 'blockDrops', label: t('form.choose.blockDrops') },
         { value: 'entityDrops', label: t('form.choose.entityDrops') },
+        { value: 'lootScript', label: t('form.choose.lootScript') },
         { value: 'spawnBlock', label: t('form.choose.spawnBlock') },
         { value: 'spawnEquip', label: t('form.choose.spawnEquip') },
       ],
@@ -2009,6 +2013,7 @@
     if (chosen === 'replace' || chosen === 'compost') return smallFormAtCursor(chosen, { event: null, call: null });
     if (chosen === 'spawnBlock' || chosen === 'spawnEquip') return spawnForm(null, chosen === 'spawnBlock' ? 'block' : 'equip');
     if (chosen === 'blockDrops' || chosen === 'entityDrops') return dropsForm(null, chosen === 'blockDrops' ? 'block' : 'entity');
+    if (chosen === 'lootScript') return dropsForm(null, 'chest');
     return callFormAtCursor(chosen as 'tag' | 'tooltip', { event: null, call: null });
   }
 

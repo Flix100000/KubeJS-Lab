@@ -1,6 +1,7 @@
 // "My pack": everything this pack changes, read from its own files, as cards. A card knows where
 // it came from (file and line), so a click opens the form for it.
 
+import { DROPS_EVENTS, DROPS_KINDS, fullId, namesTable } from '../forms/drops';
 import { parse, type AnyNode } from 'acorn';
 import { scanStartup } from '../objects/scan';
 import { ruleAt } from '../forms/rules';
@@ -121,14 +122,16 @@ function scanServer(path: string, text: string): PackCard[] {
       continue;
     }
     const target = firstId([(node as { expression: { arguments: AnyNode[] } }).expression.arguments[0]]) ?? '';
-    if (name === 'ServerEvents.blockLootTables' || name === 'ServerEvents.entityLootTables') {
+    if (/^ServerEvents\.(block|entity|chest|fishing|gift|generic)LootTables$/.test(name)) {
       // The target is the first id inside: `event.modifyBlock('minecraft:stone', …)`.
       const block = name === 'ServerEvents.blockLootTables';
+      const kind = block ? 'blockDrops' : name === 'ServerEvents.entityLootTables' ? 'entityDrops' : 'lootScript';
+      const lootKind = DROPS_KINDS.find((k) => DROPS_EVENTS[k] === name)!;
       for (const s of callbackBody(node)) {
         if (s.type !== 'ExpressionStatement') continue;
         const root = rootCall(s.expression as AnyNode);
         const id = root ? firstId((root.call as { arguments: unknown }).arguments) ?? '' : '';
-        out.push({ section: 'drops', kind: block ? 'blockDrops' : 'entityDrops', title: id, icon: block && id ? id : undefined, path, line: lineAt(text, s.start) });
+        out.push({ section: 'drops', kind, title: id && namesTable(lootKind) ? fullId(lootKind, id) : id, icon: block && id ? id : undefined, path, line: lineAt(text, s.start) });
       }
     } else if (name === 'EntityEvents.checkSpawn' || name === 'EntityEvents.spawned') {
       out.push({ section: 'drops', kind: name === 'EntityEvents.checkSpawn' ? 'spawnBlock' : 'spawnEquip', title: target, path, line });

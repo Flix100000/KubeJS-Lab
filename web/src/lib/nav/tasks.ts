@@ -51,6 +51,7 @@ export const START_GROUPS: { id: string; tasks: StartTask[] }[] = [
       { id: 'blockDrops', icon: 'minecraft:iron_pickaxe', writes: 'server_scripts/x.js' },
       { id: 'entityDrops', icon: 'minecraft:bone', writes: 'server_scripts/x.js' },
       { id: 'lootTable', icon: 'minecraft:chest', writes: 'data/x.json' },
+      { id: 'lootScript', icon: 'minecraft:fishing_rod', writes: 'server_scripts/x.js' },
       { id: 'spawn', icon: 'minecraft:zombie_head', writes: 'server_scripts/x.js' },
     ],
   },

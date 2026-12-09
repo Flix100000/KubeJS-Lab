@@ -20,7 +20,7 @@
   import HelpToggle from '../help/HelpToggle.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
-  import { newDropsCall, writeDrops } from './drops';
+  import { DROPS_KINDS, namesTable, newDropsCall, writeDrops } from './drops';
 
   interface Props {
     request: DropsFormRequest;
@@ -36,6 +36,15 @@
   let call = $state<DropsCall>(start.call ? structuredClone($state.snapshot(start.call) as DropsCall) : newDropsCall(start.kind));
   const written = $derived(writeDrops(call));
   const block = $derived(call.kind === 'block');
+  const table = $derived(namesTable(call.kind));
+  const PLACEHOLDER: Record<DropsKind, string> = {
+    block: 'minecraft:diamond_ore',
+    entity: 'minecraft:zombie',
+    chest: 'minecraft:chests/simple_dungeon',
+    fishing: 'minecraft:gameplay/fishing/treasure',
+    gift: 'minecraft:gameplay/hero_of_the_village/cleric_gift',
+    generic: 'minecraft:gameplay/piglin_bartering',
+  };
   const h = (key: string) => helpFor([`help.drops.${key}`]);
 
   let applying = $state(false);
@@ -53,7 +62,7 @@
   const cancel = () => start.resolve(null);
 </script>
 
-<FormShell mode={formMode.current} icon="minecraft:bone" title={editing ? t('drops.edit') : t('drops.title')} onclose={cancel}>
+<FormShell mode={formMode.current} icon={table ? 'minecraft:chest' : 'minecraft:bone'} title={table ? (editing ? t('drops.editTable') : t('drops.titleTable')) : editing ? t('drops.edit') : t('drops.title')} onclose={cancel}>
     <div class="form-tools">
         <HelpToggle />
     </div>
@@ -62,17 +71,30 @@
     <div class="field">
       <span class="label">{t('drops.kind')}</span>
       <select bind:value={call.kind} disabled={editing}>
-        <option value="block">{t('drops.kind.block')}</option>
-        <option value="entity">{t('drops.kind.entity')}</option>
+        {#each DROPS_KINDS as k (k)}<option value={k}>{t(`drops.kind.${k}`)}</option>{/each}
       </select>
     </div>
     <div class="field">
-      <span class="label">{block ? t('drops.block') : t('drops.entity')} <HelpButton entry={h('target')} /></span>
-      <IdInput bind:value={call.target} kind={block ? 'block' : 'entity'} {pick} placeholder={block ? 'minecraft:diamond_ore' : 'minecraft:zombie'} />
-      <HelpText entry={h('target')} />
+      <span class="label">{table ? t('drops.table') : block ? t('drops.block') : t('drops.entity')} <HelpButton entry={h(table ? 'table' : 'target')} /></span>
+      {#key call.kind}
+        <IdInput bind:value={call.target} kind={table ? 'loot' : block ? 'block' : 'entity'} {pick} placeholder={PLACEHOLDER[call.kind]} />
+      {/key}
+      <HelpText entry={h(table ? 'table' : 'target')} />
     </div>
+    <div class="field">
+      <span class="label">{t('drops.replace')} <HelpButton entry={h('replace')} /></span>
+      <input type="checkbox" bind:checked={call.replace} />
+      <HelpText entry={h('replace')} />
+    </div>
+    {#if !call.replace}
+      <div class="field">
+        <span class="label">{t('drops.clear')} <HelpButton entry={h('clear')} /></span>
+        <input type="checkbox" bind:checked={call.clear} />
+        <HelpText entry={h('clear')} />
+      </div>
+    {/if}
 
-    <h3>{t('drops.when')}</h3>
+    {#if !table}<h3>{t('drops.when')}</h3>{/if}
     {#if block}
       <div class="field">
         <span class="label">{t('drops.tool')} <HelpButton entry={h('tool')} /></span>
@@ -80,14 +102,16 @@
         <HelpText entry={h('tool')} />
       </div>
     {/if}
-    <div class="field">
-      <span class="label">{block ? t('drops.playerBroke') : t('drops.playerKilled')} <HelpButton entry={h('player')} /></span>
-      <input type="checkbox" bind:checked={call.playerOnly} />
-      <HelpText entry={h('player')} />
-    </div>
+    {#if !table}
+      <div class="field">
+        <span class="label">{block ? t('drops.playerBroke') : t('drops.playerKilled')} <HelpButton entry={h('player')} /></span>
+        <input type="checkbox" bind:checked={call.playerOnly} />
+        <HelpText entry={h('player')} />
+      </div>
+    {/if}
 
     <h3>{t('drops.changes')}</h3>
-    <p class="hint">{t('drops.legacyHint')}</p>
+    {#if !table}<p class="hint">{t('drops.legacyHint')}</p>{/if}
     <div class="field top">
       <span class="label">{t('drops.add')} <HelpButton entry={h('add')} /></span>
       <span class="column">
