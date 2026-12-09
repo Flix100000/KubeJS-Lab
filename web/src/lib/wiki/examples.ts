@@ -62,6 +62,25 @@ const BODIES: Record<string, { body: string[]; target?: string }> = {
   'ServerEvents.afterRecipes': {
     body: ['//{afterRecipes}', "const count = event.countRecipes({ output: 'minecraft:diamond' })", 'console.info({recipesFound} + count)'],
   },
+  'StartupEvents.init': { body: ['//{initRuns}', 'console.info({gameStarting})'] },
+  'StartupEvents.postInit': { body: ['//{postInitRuns}', "console.info({itemCount} + Ingredient.of('@minecraft').itemIds.length)"] },
+  'ClientEvents.init': { body: ['//{clientInit}', 'console.info({clientStarting})'] },
+  'ServerEvents.highPriorityData': {
+    body: [
+      '//{highData}',
+      "event.addJson('kubejs:recipes/gravel_to_flint.json', {",
+      "  type: 'minecraft:crafting_shapeless',",
+      "  ingredients: [{ item: 'minecraft:gravel' }, { item: 'minecraft:gravel' }],",
+      "  result: { item: 'minecraft:flint' }",
+      '})',
+    ],
+  },
+  'ServerEvents.lowPriorityData': {
+    body: ['//{lowData}', "event.addJson('kubejs:tags/items/shiny.json', { values: ['minecraft:diamond', 'minecraft:emerald'] })"],
+  },
+  'ClientEvents.highPriorityAssets': {
+    body: ['//{highAssets}', "event.add('minecraft:models/item/stick', {", "  parent: 'minecraft:item/handheld',", "  textures: { layer0: 'minecraft:item/blaze_rod' }", '})'],
+  },
   'ItemEvents.modelProperties': {
     body: ['//{modelProperty}', "event.register('minecraft:compass', 'kubejs:full', (stack, level, entity, seed) => {", '  return entity && entity.health >= entity.maxHealth ? 1 : 0', '})'],
   },

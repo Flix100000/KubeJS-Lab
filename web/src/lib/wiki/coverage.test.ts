@@ -11,12 +11,6 @@ const OWN_ENTRY: string[] = Object.values(DEBUG_EVENTS);
 
 /** Events no form writes yet, with the ROADMAP-1.20.1.md milestone that adds one. */
 const PENDING: Record<string, string> = {
-  'StartupEvents.init': '6.10',
-  'StartupEvents.postInit': '6.10',
-  'ClientEvents.init': '6.10',
-  'ServerEvents.highPriorityData': '6.10',
-  'ServerEvents.lowPriorityData': '6.10',
-  'ClientEvents.highPriorityAssets': '6.10',
 };
 
 const ALL = Object.entries(KUBEJS6).flatMap(([group, events]) => events.map((e) => `${group}.${e}`));

@@ -27,6 +27,12 @@ export const EXAMPLE_EVENTS = [
   'StartupEvents.recipeSchemaRegistry',
   'ServerEvents.specialRecipeSerializers',
   'ServerEvents.afterRecipes',
+  'StartupEvents.init',
+  'StartupEvents.postInit',
+  'ClientEvents.init',
+  'ServerEvents.highPriorityData',
+  'ServerEvents.lowPriorityData',
+  'ClientEvents.highPriorityAssets',
 ];
 
 /** Events with a form of their own (not a rule), by their KubeJS 6 name. */
