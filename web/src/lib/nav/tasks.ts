@@ -74,6 +74,7 @@ export const START_GROUPS: { id: string; tasks: StartTask[] }[] = [
       { id: 'lang', icon: 'minecraft:name_tag', writes: 'client_scripts/x.js' },
       { id: 'viewer', icon: 'minecraft:spyglass', writes: 'client_scripts/x.js', needs: 'recipeViewer' },
       { id: 'translations', icon: 'minecraft:book', writes: null },
+      { id: 'kubejsConfig', icon: 'minecraft:comparator', writes: 'config/common.properties' },
     ],
   },
   {

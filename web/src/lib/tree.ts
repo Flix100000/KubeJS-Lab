@@ -27,6 +27,6 @@ export function buildTree(entries: FileEntry[]): TreeNode[] {
   return root.children;
 }
 
-export const isEditable = (path: string) => /\.(js|json|txt|md|mcmeta)$/i.test(path);
+export const isEditable = (path: string) => /\.(js|json|txt|md|mcmeta|properties)$/i.test(path);
 /** A picture the texture editor can open: a PNG below assets/. */
 export const isPicture = (path: string) => /^assets\/.+\.png$/i.test(path);

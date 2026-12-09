@@ -34,6 +34,8 @@
   import RecipeForm, { type RecipeFormRequest } from './lib/recipes/RecipeForm.svelte';
   import { loadCatalog, type RecipeCatalog } from './lib/recipes/catalog';
   import TeachSchemaForm, { type TeachSchemaRequest } from './lib/recipes/TeachSchemaForm.svelte';
+  import ConfigForm, { type ConfigFormRequest } from './lib/data/ConfigForm.svelte';
+  import { configPath } from './lib/data/kubejsconfig';
   import { buildKeys } from './lib/recipes/schemaGen';
   import { findAt, newCall, type RecipeCall } from './lib/recipes/model';
   import { callFromJson, customCall } from './lib/recipes/fromJson';
@@ -742,7 +744,7 @@
   const openForms = () =>
     [
       recipeForm, smallFormRequest, ruleFormRequest, spawnFormRequest, dropsFormRequest, creativeForm, viewerForm, callForm,
-      builderForm, modifyForm, tierFormRequest, armorTierFormRequest, debugLinesForm, langFormRequest, teachForm, oreForm, advancementForm,
+      builderForm, modifyForm, tierFormRequest, armorTierFormRequest, debugLinesForm, langFormRequest, teachForm, configForm, oreForm, advancementForm,
       damageTypeForm, biomeForm, paintingForm, soundForm, trimForm, lootForm,
     ].filter((f) => f !== null);
   const anyFormOpen = $derived(openForms().length > 0);
@@ -1423,6 +1425,13 @@
 
   let debugLinesForm = $state<DebugLinesFormRequest | null>(null);
   let teachForm = $state<TeachSchemaRequest | null>(null);
+  let configForm = $state<ConfigFormRequest | null>(null);
+
+  /** KubeJS' own settings: its .properties files in one form. */
+  async function openConfigForm() {
+    const [common, client, dev] = await Promise.all([readText(configPath('common')), readText(configPath('client')), readText(configPath('dev'))]);
+    configForm = { common, client, dev, save: writeFilesTogether, close: () => (configForm = null) };
+  }
 
   /** A recipe schema for a type KubeJS has no fields for, from recipes of it the game has loaded. */
   async function teachSchema(type: string) {
@@ -1549,11 +1558,13 @@
 
   /** A file's text (the open, maybe unsaved one first), or null if there is none. */
   async function readText(path: string): Promise<string | null> {
+    if (entries.length === 0) await refreshFilesQuietly();
     return openFiles.get(path)?.model.getValue() ?? (entries.some((e) => e.path === path) ? (await readFile(path)).content : null);
   }
 
   /** A data file as JSON, or null if there is none (or it is not JSON). */
   async function readJson(path: string): Promise<Record<string, unknown> | null> {
+    if (entries.length === 0) await refreshFilesQuietly();
     const text = openFiles.get(path)?.model.getValue() ?? (entries.some((e) => e.path === path) ? (await readFile(path)).content : null);
     if (text === null || !text.trim()) return null;
     try {
@@ -1568,6 +1579,7 @@
   async function dataFormForFile() {
     const path = current ?? '';
     try {
+      if ((['common', 'client', 'dev'] as const).some((f) => path === configPath(f))) return await openConfigForm();
       // A biome modifier that adds or removes spawns or removes features is a biome change; one
       // that adds features belongs to an ore.
       const biome = biomeChangeIdOf(path);
@@ -1951,6 +1963,8 @@
           return await openSoundForm(null);
         case 'trim':
           return await openTrimForm(null);
+        case 'kubejsConfig':
+          return await openConfigForm();
         case 'lootTable':
           // `lootTable:minecraft:blocks/stone` (from the inspector): the table is already chosen.
           return await changeLootTable(preset || undefined);
@@ -3464,6 +3478,9 @@
 {/if}
 {#if debugLinesForm}
   <DebugLinesForm request={debugLinesForm} />
+{/if}
+{#if configForm}
+  <ConfigForm request={configForm} pick={pickFor} />
 {/if}
 {#if teachForm}
   <TeachSchemaForm request={teachForm} />
