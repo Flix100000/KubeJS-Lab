@@ -5,6 +5,8 @@
     call: ViewerCall | null;
     /** The event at the cursor decides the action; null lets the form choose it. */
     action: ViewerAction | null;
+    /** The event at the cursor fixes items or fluids too (`JEIEvents.hideFluids`). */
+    entryType?: 'item' | 'fluid' | null;
     receiver: string;
     indent: string;
     /** No event at the cursor: the form writes it around the call. */
@@ -38,14 +40,14 @@
   // svelte-ignore state_referenced_locally
   const start = request;
   const editing = start.call !== null;
-  let call = $state<ViewerCall>(start.call ? structuredClone($state.snapshot(start.call) as ViewerCall) : newViewerCall(start.action ?? 'removeEntries', start.receiver));
+  let call = $state<ViewerCall>(start.call ? structuredClone($state.snapshot(start.call) as ViewerCall) : newViewerCall(start.action ?? 'removeEntries', start.receiver, start.entryType ?? 'item'));
 
   const written = $derived.by(() => {
     const { code, missing } = writeViewer(call);
     return { code: start.wrap ? wrapViewer(call, code) : code, missing };
   });
   /** What the id fields hold for this action, so the picker opens on the right tab. */
-  const idKind = $derived<PickKind>(call.action === 'removeRecipes' ? 'recipe' : call.action === 'removeCategories' ? 'other' : call.entryType === 'fluid' ? 'fluid' : 'item');
+  const idKind = $derived<PickKind>(call.action === 'removeRecipes' ? 'recipe' : call.action === 'removeCategories' ? 'other' : call.entryType === 'fluid' && call.action !== 'subtypes' ? 'fluid' : 'item');
   const h = (key: string) => helpFor([`help.viewer.${key}`]);
 
   let applying = $state(false);
@@ -120,6 +122,22 @@
         <HelpText entry={h('lines')} />
       </div>
       {#if legacyViewer() === 'REIEvents'}<p class="hint">{t('viewer.reiTitle')}</p>{/if}
+    {/if}
+
+    {#if call.action === 'removeRecipes'}
+      <div class="field">
+        <span class="label">{t('viewer.category')} <HelpButton entry={h('category')} /></span>
+        <IdInput bind:value={call.category} kind="other" registry="minecraft:recipe_type" {pick} placeholder={legacyViewer() === 'REIEvents' ? t('viewer.categoryAll') : 'minecraft:crafting'} />
+        <HelpText entry={h('category')} />
+      </div>
+    {/if}
+
+    {#if call.action === 'subtypes'}
+      <div class="field">
+        <span class="label">{t('viewer.nbtKey')} <HelpButton entry={h('nbtKey')} /></span>
+        <input class="mono" bind:value={call.nbtKey} placeholder={t('viewer.nbtKeyHint')} spellcheck="false" />
+        <HelpText entry={h('nbtKey')} />
+      </div>
     {/if}
 
     {#if call.action === 'groupEntries'}

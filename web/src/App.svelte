@@ -116,7 +116,7 @@
   import { langAt } from './lib/forms/lang';
   import { DEBUG_EVENTS, readDebugLines } from './lib/forms/debugLines';
   import { COMPOST_EVENT, readCompost, readReplace } from './lib/forms/small';
-  import { readViewer, VIEWER_ACTIONS, VIEWER_EVENT, VIEWER_EVENTS, type ViewerAction } from './lib/forms/viewer';
+  import { readViewer, VIEWER_EVENTS, viewerEventOf } from './lib/forms/viewer';
   import { checkAgainstGame, forgetChecks } from './lib/checks';
   import { matchesChord, parseChord, settings, type Chord } from './lib/settings.svelte';
   import { setTypeChecks } from './lib/typings';
@@ -487,18 +487,20 @@
     const model = editor.getModel();
     const position = editor.getPosition();
     if (!model || !position) return;
-    const action = spot.event ? (VIEWER_ACTIONS.find((a) => VIEWER_EVENT(a) === spot.event!.name) ?? null) : null;
+    const event = spot.event ? viewerEventOf(spot.event.name, spot.event.target) : null;
+    const action = event?.action ?? null;
     const receiver = spot.event?.receiver ?? 'event';
-    const read = spot.call && action ? readViewer(spot.call, action, receiver, spot.event?.target ?? null) : null;
+    const read = spot.call && event ? readViewer(spot.call, event.action, receiver, event.entryType, event.viewer) : null;
     if (spot.call && !read) status = { error: false, text: t('form.notReadable') };
     const line = read && spot.call ? model.getPositionAt(spot.call.start).lineNumber : position.lineNumber;
     const indent = read ? model.getLineContent(line).match(/^\s*/)![0] : indentAt(model, line);
     const replace = read && spot.call ? { start: spot.call.start, end: spot.call.end } : null;
-    const call = read ? { ...read, entryType: spot.event?.target === 'fluid' ? ('fluid' as const) : ('item' as const) } : null;
+    const call = read;
     const code = await new Promise<string | null>((resolve) => {
       viewerForm = {
         call,
-        action: action as ViewerAction | null,
+        action,
+        entryType: event?.entryType ?? null,
         receiver,
         indent,
         wrap: !spot.event,

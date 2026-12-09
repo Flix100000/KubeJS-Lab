@@ -81,6 +81,9 @@ const BODIES: Record<string, { body: string[]; target?: string }> = {
   'ClientEvents.highPriorityAssets': {
     body: ['//{highAssets}', "event.add('minecraft:models/item/stick', {", "  parent: 'minecraft:item/handheld',", "  textures: { layer0: 'minecraft:item/blaze_rod' }", '})'],
   },
+  'JEIEvents.hideCustom': {
+    body: ['//{hideCustom}', "const $VanillaTypes = Java.loadClass('mezz.jei.api.constants.VanillaTypes')", "event.get($VanillaTypes.ITEM_STACK).hide('minecraft:debug_stick')"],
+  },
   'ItemEvents.modelProperties': {
     body: ['//{modelProperty}', "event.register('minecraft:compass', 'kubejs:full', (stack, level, entity, seed) => {", '  return entity && entity.health >= entity.maxHealth ? 1 : 0', '})'],
   },

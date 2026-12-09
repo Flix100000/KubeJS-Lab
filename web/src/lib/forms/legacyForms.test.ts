@@ -26,7 +26,7 @@ function spotOf(code: string): CallSpot {
 describe('recipe viewer form on 1.20', () => {
   it('writes JEI events on Forge', () => {
     setTarget(FORGE);
-    expect(viewerActions()).toEqual(['removeEntries', 'addEntries', 'addInformation', 'removeCategories']);
+    expect(viewerActions()).toEqual(['removeEntries', 'addEntries', 'addInformation', 'removeCategories', 'removeRecipes', 'subtypes']);
     expect(wrap({ ...newViewerCall('removeEntries', 'event'), ids: ['minecraft:dirt'] })).toBe("JEIEvents.hideItems(event => {\n  event.hide('minecraft:dirt')\n})");
     expect(wrap({ ...newViewerCall('addInformation', 'event'), ids: ['minecraft:stick'], lines: ['A stick.', 'Wood.'] })).toBe(
       "JEIEvents.information(event => {\n  event.addItem('minecraft:stick', ['A stick.', 'Wood.'])\n})",

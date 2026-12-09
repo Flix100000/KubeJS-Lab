@@ -27,6 +27,7 @@ export const EXAMPLE_EVENTS = [
   'StartupEvents.recipeSchemaRegistry',
   'ServerEvents.specialRecipeSerializers',
   'ServerEvents.afterRecipes',
+  'JEIEvents.hideCustom',
   'StartupEvents.init',
   'StartupEvents.postInit',
   'ClientEvents.init',
@@ -65,11 +66,14 @@ export const EVENT_FORMS: Record<string, string> = {
   'JEIEvents.addFluids': 'viewer',
   'JEIEvents.information': 'viewer',
   'JEIEvents.removeCategories': 'viewer',
+  'JEIEvents.removeRecipes': 'viewer',
+  'JEIEvents.subtypes': 'viewer',
   'REIEvents.hide': 'viewer',
   'REIEvents.add': 'viewer',
   'REIEvents.information': 'viewer',
   'REIEvents.removeCategories': 'viewer',
   'REIEvents.groupEntries': 'viewer',
+  'REIEvents.removeRecipes': 'viewer',
 };
 
 /** The form for an event: its own form, or a rule with the event as trigger. */
