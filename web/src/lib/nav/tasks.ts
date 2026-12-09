@@ -41,6 +41,7 @@ export const START_GROUPS: { id: string; tasks: StartTask[] }[] = [
     id: 'reactions',
     tasks: [
       { id: 'rule', icon: 'minecraft:redstone', writes: 'server_scripts/x.js' },
+      { id: 'command', icon: 'minecraft:command_block', writes: 'server_scripts/x.js' },
     ],
   },
   {

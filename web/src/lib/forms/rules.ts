@@ -25,6 +25,13 @@ export interface Trigger {
   /** A filter the event always gets, e.g. only players for a death. */
   fixed?: string;
   /**
+   * An own command registered in `ServerEvents.commandRegistry` with this permission level (0 =
+   * everyone, 2 = operators): the rule runs when it is typed, the target is the command's name.
+   */
+  register?: number;
+  /** The target stays the event's filter even with a prelude (the prelude only checks something). */
+  filtered?: boolean;
+  /**
    * Lines right after `const player = …` that turn the target into a check (every N seconds, chat
    * text, dimension change), and how to read them back. Such a target is never an event argument.
    */
@@ -153,6 +160,21 @@ export const TRIGGERS: Record<string, Trigger> = {
   explosionBefore: { event: 'LevelEvents.beforeExplosion', target: 'dimension', player: '', server: 'event.level.server', cancellable: true, prelude: dimensionCheck() },
   explosionAfter: { event: 'LevelEvents.afterExplosion', target: 'dimension', player: '', server: 'event.level.server', cancellable: false, prelude: dimensionCheck() },
   serverLoaded: { event: 'ServerEvents.loaded', target: null, player: '', server: 'event.server', cancellable: false },
+  // Own commands: /name [text]. The rule is a function the command calls; {input} is the text.
+  command: { event: 'ServerEvents.commandRegistry', target: 'command', player: 'ctx.source.player', cancellable: false, register: 2 },
+  publicCommand: { event: 'ServerEvents.commandRegistry', target: 'command', player: 'ctx.source.player', cancellable: false, register: 0 },
+  // `/kubejs custom_command <id>`, which anyone may type and command blocks can run.
+  customCommand: {
+    event: 'ServerEvents.customCommand',
+    target: 'command',
+    player: 'event.entity',
+    cancellable: false,
+    filtered: true,
+    prelude: {
+      write: () => ['if (!player.isPlayer()) return'],
+      read: (lines) => (lines[0] === 'if (!player.isPlayer()) return' ? { target: '', used: 1 } : null),
+    },
+  },
   serverUnloaded: { event: 'ServerEvents.unloaded', target: null, player: '', server: 'event.server', cancellable: false },
   serverTick: {
     event: 'ServerEvents.tick',
@@ -327,6 +349,8 @@ export const isServerTrigger = (id: TriggerId) => !!TRIGGERS[id].server;
 
 /** The helper runs a command as the player, at their position, with the server's rights. */
 export const FILL = String.raw`const fill = text => text.replace(/\{input\}/g, event.input)`;
+/** The same in an own command, where the typed text comes in as `input`. */
+export const FILL_INPUT = String.raw`const fill = text => text.replace(/\{input\}/g, input)`;
 export const RUN = `const run = command => player.server.runCommandSilent('execute as ' + player.username + ' at @s run ' + command)`;
 /** The same helper in a rule without a player: the command runs as the server. */
 export const RUN_SERVER = `const run = command => server.runCommandSilent(command)`;
@@ -458,7 +482,7 @@ export function ruleHead(id: TriggerId, target: string): string {
   const trigger = TRIGGERS[id];
   // The event as the target game names it (`EntityEvents.hurt` on KubeJS 6).
   const event = eventName(trigger.event) ?? trigger.event;
-  const filter = trigger.fixed ?? (trigger.target && !trigger.prelude && target.trim() ? target.trim() : '');
+  const filter = trigger.fixed ?? (trigger.target && (!trigger.prelude || trigger.filtered) && target.trim() ? target.trim() : '');
   return filter ? `${event}(${quote(filter)}, event => {` : `${event}(event => {`;
 }
 
@@ -524,14 +548,54 @@ export function writeRule(rule: RuleCall): { code: string; missing: boolean } {
       .filter((l): l is string => l !== null),
   ];
   if (rule.actions.some((a) => needsRun(a) && actionLine(a, trigger) !== null)) lines.push(runHelper(trigger));
-  if (actions.lines.some((l) => l.includes('fill('))) lines.push(FILL);
+  if (actions.lines.some((l) => l.includes('fill('))) lines.push(trigger.register !== undefined ? FILL_INPUT : FILL);
   lines.push(...actions.lines, ...rule.extra);
   const head = ruleHead(rule.trigger, rule.target);
+  if (trigger.register !== undefined) return { code: registered(rule.target, trigger.register, lines), missing: actions.count === 0 || !rule.target.trim() };
   // A command filter needs its name; a timer needs a time.
   const unnamed =
     ((trigger.target === 'command' || trigger.target === 'detector' || trigger.target === 'channel') && !rule.target.trim()) ||
     (trigger.target === 'seconds' && !(Number(rule.target.replace(',', '.')) > 0));
   return { code: `${head}\n${lines.map((l) => `  ${l}`).join('\n')}\n})`, missing: actions.count === 0 || unnamed };
+}
+
+/** The own command around the rule's lines: once without text, once with the rest of the line. */
+const REGISTER_HEAD = ['const { commands: Commands, arguments: Arguments } = event', 'const rule = (ctx, input) => {'];
+const registerTail = (name: string, level: number) => [
+  `event.register(Commands.literal(${quote(name.trim())})`,
+  `  .requires(source => source.hasPermission(${level}))`,
+  "  .executes(ctx => { rule(ctx, ''); return 1 })",
+  "  .then(Commands.argument('input', Arguments.GREEDY_STRING.create(event)).executes(ctx => { rule(ctx, Arguments.GREEDY_STRING.getResult(ctx, 'input')); return 1 })))",
+];
+function registered(name: string, level: number, lines: string[]): string {
+  return [
+    'ServerEvents.commandRegistry(event => {',
+    `  ${REGISTER_HEAD[0]}`,
+    `  ${REGISTER_HEAD[1]}`,
+    ...lines.map((l) => `    ${l}`),
+    '  }',
+    ...registerTail(name, level).map((l) => `  ${l}`),
+    '})',
+  ].join('\n');
+}
+
+/** An own command the form wrote: name, level and the rule function's statements; null otherwise. */
+function readRegistered(source: string, callback: AnyNode): { name: string; level: number; nodes: AnyNode[] } | null {
+  if (callback.type !== 'ArrowFunctionExpression' && callback.type !== 'FunctionExpression') return null;
+  if (callback.body.type !== 'BlockStatement') return null;
+  const s = callback.body.body as AnyNode[];
+  if (s.length !== 3 || lineOf(source, s[0]) !== REGISTER_HEAD[0]) return null;
+  const decl = s[1];
+  if (decl.type !== 'VariableDeclaration' || decl.declarations.length !== 1) return null;
+  const fn = decl.declarations[0].init as AnyNode | null;
+  if (!fn || fn.type !== 'ArrowFunctionExpression' || fn.body.type !== 'BlockStatement') return null;
+  const tail = lineOf(source, s[2]).replace(/\s+/g, ' ');
+  const m = tail.match(new RegExp(`^event\\.register\\(Commands\\.literal\\(${STR}\\)`));
+  const level = tail.match(/\.requires\(source => source\.hasPermission\((\d)\)\)/);
+  if (!m || !level) return null;
+  const name = unescape(m[1]);
+  if (tail !== registerTail(name, Number(level[1])).join('\n').replace(/\s+/g, ' ')) return null;
+  return { name, level: Number(level[1]), nodes: fn.body.body as AnyNode[] };
 }
 
 // ------------------------------------------------------------ reading
@@ -556,6 +620,16 @@ export function ruleAt(source: string, offset: number): { start: number; end: nu
     const nodes = callback.body.body as AnyNode[];
     const body = nodes.map((s) => lineOf(source, s));
     const filter = args.length === 2 && args[0].type === 'Literal' && typeof args[0].value === 'string' ? args[0].value : '';
+    if (name === 'ServerEvents.commandRegistry') {
+      const own = readRegistered(source, callback);
+      if (!own) return null;
+      const trigger: TriggerId = own.level >= 2 ? 'command' : 'publicCommand';
+      const lines = own.nodes.map((s) => lineOf(source, s));
+      if (lines[0] !== `const player = ${TRIGGERS[trigger].player}`) return null;
+      const call: RuleCall = { trigger, target: own.name, conditions: [], actions: [], extra: [] };
+      readStatements(source, own.nodes.slice(1), call, false);
+      return { start: statement.start, end: statement.end, call };
+    }
     // Several triggers share an event (deaths, ticks): the player line, the fixed filter and the
     // prelude tell them apart. Triggers with a prelude are tried first, as they are the stricter.
     const candidates = (Object.keys(TRIGGERS) as TriggerId[])
@@ -566,14 +640,14 @@ export function ruleAt(source: string, offset: number): { start: number; end: nu
       // Only rules this form wrote: they start by naming the player.
       if (body[0] !== (tr.server ? `const server = ${tr.server}` : `const player = ${tr.player}`)) continue;
       if (tr.fixed !== undefined && filter !== tr.fixed) continue;
-      if (tr.fixed === undefined && filter && (!tr.target || tr.prelude)) continue;
+      if (tr.fixed === undefined && filter && (!tr.target || (tr.prelude && !tr.filtered))) continue;
       let from = 1;
       if (body[from] === 'if (!player) return') from++;
       let target = tr.fixed !== undefined ? '' : filter;
       if (tr.prelude) {
         const read = tr.prelude.read(body.slice(from));
         if (!read) continue;
-        target = read.target;
+        if (!tr.filtered) target = read.target;
         from += read.used;
       }
       const call: RuleCall = { trigger, target, conditions: [], actions: [], extra: [] };
@@ -608,7 +682,7 @@ function readStatements(source: string, nodes: AnyNode[], call: RuleCall, inActi
       continue;
     }
     const line = lineOf(source, node);
-    if (line === 'if (!player) return' || line === RUN || line === RUN_SERVER || line === FILL) continue;
+    if (line === 'if (!player) return' || line === RUN || line === RUN_SERVER || line === FILL || line === FILL_INPUT) continue;
     const cond = readCondition(line);
     if (cond) {
       // A counter check after an action is a step in the actions: "go on only if …".

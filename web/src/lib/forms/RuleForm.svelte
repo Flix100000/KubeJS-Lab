@@ -31,7 +31,7 @@
     ['blocks', ['blockRightClicked', 'blockLeftClicked', 'blockBroken', 'blockPlaced', 'farmlandTrampled', 'detectorPowered', 'detectorUnpowered', 'detectorChanged']],
     ['items', ['itemRightClicked', 'itemFirstRightClicked', 'itemFirstLeftClicked', 'itemOnMob', 'foodEaten', 'crafted', 'smelted', 'pickedUp', 'pickedUpAfter', 'itemDropped', 'itemBroke']],
     ['mobs', ['mobKilled', 'mobHurt']],
-    ['commands', ['commandUsed', 'dataReceived']],
+    ['commands', ['command', 'publicCommand', 'customCommand', 'commandUsed', 'dataReceived']],
     ['world', ['explosionBefore', 'explosionAfter', 'serverLoaded', 'serverUnloaded', 'levelLoaded', 'levelUnloaded']],
     ['stages', ['stageAdded', 'stageRemoved']],
   ];
@@ -127,7 +127,7 @@
           {/each}
         </select>
         {#if trigger.target === 'command'}
-          <span class="slash">/</span>
+          <span class="slash">{rule.trigger === 'customCommand' ? '/kubejs custom_command' : '/'}</span>
           <input class="grow mono" bind:value={rule.target} oninput={() => (rule.target = rule.target.toLowerCase().replace(/[^a-z0-9_]/g, ''))} placeholder={t('rule.targetHint.command')} spellcheck="false" />
         {:else if trigger.target === 'stage'}
           <input class="grow" bind:value={rule.target} placeholder={t('rule.stageHint')} spellcheck="false" />

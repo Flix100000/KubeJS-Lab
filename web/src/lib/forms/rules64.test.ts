@@ -56,3 +56,47 @@ describe('KubeJS 6 rule triggers', () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe('own commands', () => {
+  beforeEach(() => setTarget({ minecraft: '1.20.1', loader: 'forge' }));
+  afterEach(() => setTarget(DEFAULT_TARGET));
+
+  it('register a command that runs the rule, with the typed text as {input}', () => {
+    const rule: RuleCall = { ...newRule('command'), target: 'greet', actions: [{ kind: 'message', text: 'Hi {input}' }] };
+    const { code, missing } = writeRule(rule);
+    expect(missing).toBe(false);
+    expect(code).toBe(
+      [
+        'ServerEvents.commandRegistry(event => {',
+        '  const { commands: Commands, arguments: Arguments } = event',
+        '  const rule = (ctx, input) => {',
+        '    const player = ctx.source.player',
+        '    if (!player) return',
+        String.raw`    const fill = text => text.replace(/\{input\}/g, input)`,
+        "    player.tell(fill('Hi {input}'))",
+        '  }',
+        "  event.register(Commands.literal('greet')",
+        '    .requires(source => source.hasPermission(2))',
+        "    .executes(ctx => { rule(ctx, ''); return 1 })",
+        "    .then(Commands.argument('input', Arguments.GREEDY_STRING.create(event)).executes(ctx => { rule(ctx, Arguments.GREEDY_STRING.getResult(ctx, 'input')); return 1 })))",
+        '})',
+      ].join('\n'),
+    );
+    expect(ruleAt(code, 3)!.call).toMatchObject({ trigger: 'command', target: 'greet', actions: [{ kind: 'message', text: 'Hi {input}' }], extra: [] });
+    const open = writeRule({ ...rule, trigger: 'publicCommand' }).code;
+    expect(open).toContain('source.hasPermission(0)');
+    expect(ruleAt(open, 3)!.call.trigger).toBe('publicCommand');
+    expect(writeRule({ ...rule, target: '' }).missing).toBe(true);
+  });
+
+  it('leave a changed command registration alone', () => {
+    const code = writeRule({ ...newRule('command'), target: 'greet', actions: [message] }).code.replace(".executes(ctx => { rule(ctx, ''); return 1 })", '.executes(ctx => 0)');
+    expect(ruleAt(code, 3)).toBeNull();
+  });
+
+  it('react to /kubejs custom_command with an id', () => {
+    const { code, back } = roundTrip('customCommand', 'open_shop', message);
+    expect(code.split('\n').slice(0, 4)).toEqual(["ServerEvents.customCommand('open_shop', event => {", '  const player = event.entity', '  if (!player) return', '  if (!player.isPlayer()) return']);
+    expect(back).toMatchObject({ trigger: 'customCommand', target: 'open_shop', extra: [] });
+  });
+});

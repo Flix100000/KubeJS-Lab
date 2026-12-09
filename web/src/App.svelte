@@ -1838,6 +1838,8 @@
           return await viewerFormAtCursor({ event: null, call: null });
         case 'rule':
           return await ruleForm(null, (preset || undefined) as TriggerId | undefined);
+        case 'command':
+          return await ruleForm(null, 'command');
         case 'blockDrops':
         case 'entityDrops':
           return await dropsForm(null, id === 'blockDrops' ? 'block' : 'entity');
