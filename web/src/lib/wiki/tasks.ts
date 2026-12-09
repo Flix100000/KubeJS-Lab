@@ -24,6 +24,9 @@ export const EXAMPLE_EVENTS = [
   'ClientEvents.tick',
   'ClientEvents.atlasSpriteRegistry',
   'ItemEvents.modelProperties',
+  'StartupEvents.recipeSchemaRegistry',
+  'ServerEvents.specialRecipeSerializers',
+  'ServerEvents.afterRecipes',
 ];
 
 /** Events with a form of their own (not a rule), by their KubeJS 6 name. */

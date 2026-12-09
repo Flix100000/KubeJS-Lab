@@ -42,9 +42,11 @@
     canEditRecipes: boolean;
     /** Opens a loaded recipe in the recipe form, as a new copy or to override it. */
     oneditrecipe: (id: string, mode: 'override' | 'copy') => void;
+    /** Teaches KubeJS a recipe type it has no fields for; undefined when not allowed. */
+    onteachschema?: (type: string) => void;
   }
 
-  let { canEditRecipes, oneditrecipe }: Props = $props();
+  let { canEditRecipes, oneditrecipe, onteachschema }: Props = $props();
 
 
   let meta = $state<Meta | null>(null);
@@ -241,7 +243,7 @@
       {:else if route.kind === 'mods'}
         <ModsPage {meta} {groups} {namespaces} {classIndex} {builders} />
       {:else if route.kind === 'addon'}
-        <Overview id={route.id} {meta} {groups} {namespaces} {classIndex} {builders} />
+        <Overview id={route.id} {meta} {groups} {namespaces} {classIndex} {builders} onteach={onteachschema} />
       {:else if route.kind === 'group' || route.kind === 'event'}
         <EventPages kind={route.kind} id={route.id} {groups} />
       {:else if route.kind === 'namespace' || route.kind === 'recipe'}

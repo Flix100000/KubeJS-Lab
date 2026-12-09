@@ -11,9 +11,6 @@ const OWN_ENTRY: string[] = Object.values(DEBUG_EVENTS);
 
 /** Events no form writes yet, with the ROADMAP-1.20.1.md milestone that adds one. */
 const PENDING: Record<string, string> = {
-  'StartupEvents.recipeSchemaRegistry': '6.8',
-  'ServerEvents.specialRecipeSerializers': '6.8',
-  'ServerEvents.afterRecipes': '6.8',
   'StartupEvents.init': '6.10',
   'StartupEvents.postInit': '6.10',
   'ClientEvents.init': '6.10',

@@ -47,6 +47,21 @@ const BODIES: Record<string, { body: string[]; target?: string }> = {
     target: "'minecraft:blocks'",
     body: ['//{atlasSprite}', "event.register('kubejs:block/glowing_ring')"],
   },
+  'StartupEvents.recipeSchemaRegistry': {
+    body: [
+      '//{schemaTeach}',
+      'const Components = event.components',
+      "event.namespace('examplemod').registerBasic('grinding',",
+      "  Components.get('outputItem')().key('result'),",
+      "  Components.get('inputItem')().key('ingredient'),",
+      "  Components.get('ticks')().key('time').optional(100)",
+      ')',
+    ],
+  },
+  'ServerEvents.specialRecipeSerializers': { body: ['//{specialFlag}', "event.ignoreSpecialFlag('minecraft:crafting_special_mapcloning')"] },
+  'ServerEvents.afterRecipes': {
+    body: ['//{afterRecipes}', "const count = event.countRecipes({ output: 'minecraft:diamond' })", 'console.info({recipesFound} + count)'],
+  },
   'ItemEvents.modelProperties': {
     body: ['//{modelProperty}', "event.register('minecraft:compass', 'kubejs:full', (stack, level, entity, seed) => {", '  return entity && entity.health >= entity.maxHealth ? 1 : 0', '})'],
   },

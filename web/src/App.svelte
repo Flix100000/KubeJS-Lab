@@ -33,6 +33,8 @@
   import BlockView from './lib/BlockView.svelte';
   import RecipeForm, { type RecipeFormRequest } from './lib/recipes/RecipeForm.svelte';
   import { loadCatalog, type RecipeCatalog } from './lib/recipes/catalog';
+  import TeachSchemaForm, { type TeachSchemaRequest } from './lib/recipes/TeachSchemaForm.svelte';
+  import { buildKeys } from './lib/recipes/schemaGen';
   import { findAt, newCall, type RecipeCall } from './lib/recipes/model';
   import { callFromJson, customCall } from './lib/recipes/fromJson';
   import BuilderForm, { type BuilderFormRequest } from './lib/builders/BuilderForm.svelte';
@@ -740,7 +742,7 @@
   const openForms = () =>
     [
       recipeForm, smallFormRequest, ruleFormRequest, spawnFormRequest, dropsFormRequest, creativeForm, viewerForm, callForm,
-      builderForm, modifyForm, tierFormRequest, armorTierFormRequest, debugLinesForm, langFormRequest, oreForm, advancementForm,
+      builderForm, modifyForm, tierFormRequest, armorTierFormRequest, debugLinesForm, langFormRequest, teachForm, oreForm, advancementForm,
       damageTypeForm, biomeForm, paintingForm, soundForm, trimForm, lootForm,
     ].filter((f) => f !== null);
   const anyFormOpen = $derived(openForms().length > 0);
@@ -1420,6 +1422,26 @@
   }
 
   let debugLinesForm = $state<DebugLinesFormRequest | null>(null);
+  let teachForm = $state<TeachSchemaRequest | null>(null);
+
+  /** A recipe schema for a type KubeJS has no fields for, from recipes of it the game has loaded. */
+  async function teachSchema(type: string) {
+    try {
+      const ids = (await loadRecipeIds()).filter((r) => r.serializer === type).slice(0, 12);
+      const samples: Record<string, unknown>[] = [];
+      for (const r of ids) {
+        const json = JSON.parse(await getRecipeJson(r.id));
+        if (json && typeof json === 'object') samples.push(json as Record<string, unknown>);
+      }
+      if (samples.length === 0) {
+        status = { error: true, text: t('teach.none', { type }) };
+        return;
+      }
+      teachForm = { type, samples: samples.length, keys: buildKeys(samples), save: writeFilesTogether, close: () => (teachForm = null) };
+    } catch (error) {
+      showError(error);
+    }
+  }
   let langFormRequest = $state<LangFormRequest | null>(null);
 
   /** Names and texts for one language: the lang event at the cursor, or a new one. */
@@ -3204,7 +3226,7 @@
   {#if inWiki}
     <section class="wiki-area">
       <AreaBand area={railArea(route)} />
-      <Wiki canEditRecipes={canWrite(me, 'server_scripts/x.js')} oneditrecipe={(id, mode) => recipeFromBrowser(id, mode)} />
+      <Wiki canEditRecipes={canWrite(me, 'server_scripts/x.js')} oneditrecipe={(id, mode) => recipeFromBrowser(id, mode)} onteachschema={canWrite(me, 'startup_scripts/x.js') ? (type) => void teachSchema(type) : undefined} />
     </section>
   {/if}
 
@@ -3442,6 +3464,9 @@
 {/if}
 {#if debugLinesForm}
   <DebugLinesForm request={debugLinesForm} />
+{/if}
+{#if teachForm}
+  <TeachSchemaForm request={teachForm} />
 {/if}
 {#if langFormRequest}
   <LangForm request={langFormRequest} pick={pickFor} />
