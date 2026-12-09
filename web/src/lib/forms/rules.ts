@@ -229,6 +229,15 @@ export const CONDITION_KINDS = ['held', 'dimension', 'hasStage', 'lacksStage', '
 
 export type BlockSpot = 'clicked' | 'feet' | 'below';
 
+/** Where a screen overlay sits: KubeJS's alignX and alignY in one. */
+export const HUD_ALIGNS = ['top_left', 'top_center', 'top_right', 'center_left', 'center', 'center_right', 'bottom_left', 'bottom_center', 'bottom_right'] as const;
+export type HudAlign = (typeof HUD_ALIGNS)[number];
+const alignParts = (align: HudAlign): [string, string] => (align === 'center' ? ['center', 'center'] : [align.split('_')[1], align.split('_')[0]]);
+const alignOf = (x: unknown, y: unknown): HudAlign | null => {
+  const id = x === 'center' && y === 'center' ? 'center' : `${y}_${x}`;
+  return (HUD_ALIGNS as readonly string[]).includes(id) ? (id as HudAlign) : null;
+};
+
 export type Action =
   | { kind: 'give'; item: string; count: number }
   | { kind: 'takeItem'; item: string; count: number }
@@ -251,6 +260,10 @@ export type Action =
   | { kind: 'counterAdd'; name: string; amount: number }
   | { kind: 'counterSet'; name: string; value: number }
   | { kind: 'checkCounter'; name: string; op: CounterOp; value: number }
+  | { kind: 'hudText'; id: string; text: string; x: number; y: number; align: HudAlign; color: string; scale: number }
+  | { kind: 'hudItem'; id: string; item: string; x: number; y: number; align: HudAlign }
+  | { kind: 'hudRect'; id: string; x: number; y: number; w: number; h: number; align: HudAlign; color: string }
+  | { kind: 'hudRemove'; id: string }
   | { kind: 'wait'; seconds: number }
   | { kind: 'cancel' };
 export const ACTION_KINDS = [
@@ -275,6 +288,10 @@ export const ACTION_KINDS = [
   'counterAdd',
   'counterSet',
   'checkCounter',
+  'hudText',
+  'hudItem',
+  'hudRect',
+  'hudRemove',
   'wait',
   'cancel',
 ] as const;
@@ -331,11 +348,63 @@ export function newAction(kind: Action['kind']): Action {
       return { kind, name: '', value: 0 };
     case 'checkCounter':
       return { kind, name: '', op: 'exactly', value: 10 };
+    case 'hudText':
+      return { kind, id: 'hud_text', text: '', x: 4, y: 4, align: 'top_left', color: '#ffffff', scale: 1 };
+    case 'hudItem':
+      return { kind, id: 'hud_item', item: '', x: 4, y: 4, align: 'top_left' };
+    case 'hudRect':
+      return { kind, id: 'hud_box', x: 4, y: 4, w: 60, h: 10, align: 'top_left', color: '#80000000' };
+    case 'hudRemove':
+      return { kind, id: '' };
     case 'wait':
       return { kind, seconds: 3 };
     case 'cancel':
       return { kind };
   }
+}
+
+/** A name painted objects go by: plain letters, so the same name replaces or removes it. */
+const hudId = (id: string) => id.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
+
+/** The painter object an overlay action draws, in the order the form writes its keys. */
+function hudObject(a: Extract<Action, { kind: 'hudText' | 'hudItem' | 'hudRect' }>): Record<string, unknown> {
+  const [alignX, alignY] = alignParts(a.align);
+  const at = { x: num(a.x), y: num(a.y) };
+  switch (a.kind) {
+    case 'hudText':
+      return { type: 'text', text: a.text, ...at, alignX, alignY, color: a.color.trim() || '#ffffff', scale: num(a.scale) || 1, shadow: true, draw: 'ingame' };
+    case 'hudItem':
+      return { type: 'item', item: a.item.trim(), ...at, alignX, alignY, draw: 'ingame' };
+    case 'hudRect':
+      return { type: 'rectangle', ...at, w: num(a.w), h: num(a.h), alignX, alignY, color: a.color.trim() || '#80000000', draw: 'ingame' };
+  }
+}
+
+/** A `player.paint({...})` line back as an overlay action, if it is one the form writes. */
+function readHud(json: string): Action | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const keys = Object.keys(data);
+  if (keys.length !== 1) return null;
+  const id = keys[0];
+  const o = (data as Record<string, Record<string, unknown>>)[id];
+  if (!o || typeof o !== 'object') return null;
+  if (Object.keys(o).length === 1 && o.remove === true) return { kind: 'hudRemove', id: id === '*' ? '' : id };
+  const align = alignOf(o.alignX, o.alignY);
+  if (!align || typeof o.x !== 'number' || typeof o.y !== 'number') return null;
+  let action: Extract<Action, { kind: 'hudText' | 'hudItem' | 'hudRect' }> | null = null;
+  if (o.type === 'text' && typeof o.text === 'string' && typeof o.color === 'string' && typeof o.scale === 'number')
+    action = { kind: 'hudText', id, text: o.text, x: o.x, y: o.y, align, color: o.color, scale: o.scale };
+  else if (o.type === 'item' && typeof o.item === 'string') action = { kind: 'hudItem', id, item: o.item, x: o.x, y: o.y, align };
+  else if (o.type === 'rectangle' && typeof o.w === 'number' && typeof o.h === 'number' && typeof o.color === 'string')
+    action = { kind: 'hudRect', id, x: o.x, y: o.y, w: o.w, h: o.h, align, color: o.color };
+  // Only what the form writes, key for key: anything else stays as written.
+  return action && JSON.stringify(hudObject(action)) === JSON.stringify(o) ? action : null;
 }
 
 export function newRule(trigger: TriggerId = 'blockRightClicked'): RuleCall {
@@ -444,6 +513,15 @@ export function actionLine(a: Action, trigger: Trigger): string | null {
       return a.name.trim() ? `player.persistentData.putInt(${quote(a.name.trim())}, ${Math.round(num(a.value))})` : null;
     case 'checkCounter':
       return counterCheck(a.name, a.op, a.value);
+    case 'hudText':
+      return a.text && hudId(a.id) ? `player.paint(${JSON.stringify({ [hudId(a.id)]: hudObject(a) })})` : null;
+    case 'hudItem':
+      return a.item.trim() && hudId(a.id) ? `player.paint(${JSON.stringify({ [hudId(a.id)]: hudObject(a) })})` : null;
+    case 'hudRect':
+      return hudId(a.id) && num(a.w) > 0 && num(a.h) > 0 ? `player.paint(${JSON.stringify({ [hudId(a.id)]: hudObject(a) })})` : null;
+    case 'hudRemove':
+      // No name: everything painted on this player's screen.
+      return `player.paint(${JSON.stringify({ [hudId(a.id) || '*']: { remove: true } })})`;
     case 'wait':
     case 'cancel':
       return trigger.cancellable && a.kind === 'cancel' ? 'event.cancel()' : null;
@@ -733,6 +811,7 @@ export function readAction(raw: string): Action | null {
     return { kind: 'counterAdd', name: unescape(m[1]), amount: Number(m[3]) };
   if ((m = line.match(new RegExp(`^player\\.persistentData\\.putInt\\(${STR}, (-?\\d+)\\)$`)))) return { kind: 'counterSet', name: unescape(m[1]), value: Number(m[2]) };
   if (line === 'event.cancel()') return { kind: 'cancel' };
+  if ((m = raw.match(/^player\.paint\((\{.*\})\)$/))) return readHud(m[1]);
   if ((m = line.match(new RegExp(`^run\\(${STR}\\)$`)))) {
     const cmd = unescape(m[1]);
     let c: RegExpMatchArray | null;

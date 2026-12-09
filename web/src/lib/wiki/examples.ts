@@ -36,6 +36,10 @@ const BODIES: Record<string, { body: string[]; target?: string }> = {
   'EntityEvents.death': { body: ["if (event.entity.type == 'minecraft:zombie') {", '  event.entity.server.tell({zombieDied})', '}'] },
   'EntityEvents.spawned': { body: ['//{noPhantoms}', "if (event.entity.type == 'minecraft:phantom') {", '  event.cancel()', '}'] },
   'PlayerEvents.loggedIn': { body: ['event.player.tell({welcome})'] },
+  'ClientEvents.paintScreen': {
+    body: ['//{paintEveryFrame}', '//{paintNoMenus}', 'if (event.inventory) return', 'event.text(Text.of({hudHello}), 4, 4, 0xFFFFFF, true)', '//{paintBox}', 'event.rectangle(4, 16, 0, 60, 4, 0x8000FF00)'],
+  },
+  'ClientEvents.painterUpdated': { body: ['//{painterUpdated}', 'console.info({painterChanged})'] },
   'PlayerEvents.respawned': { body: ["event.player.give('minecraft:bread')"] },
   'PlayerEvents.chat': { body: ['if (event.message.includes({badWord})) {', '  event.cancel()', '}'] },
   'ItemEvents.rightClicked': { body: ["if (event.item.id == 'minecraft:stick') {", '  event.player.tell({stick})', '}'] },

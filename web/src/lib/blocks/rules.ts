@@ -16,6 +16,7 @@ import {
   conditionLine,
   COUNTER_OPS,
   FILL,
+  HUD_ALIGNS,
   needsRun,
   readAction,
   readCondition,
@@ -28,6 +29,7 @@ import {
   TRIGGERS,
   triggerAvailable,
   type Action,
+  type HudAlign,
   type Condition,
   type TriggerId,
 } from '../forms/rules';
@@ -84,6 +86,7 @@ function pickButton(block: () => Blockly.Block, field: string, state: () => IdSt
 
 const textField = (name: string, value = '', label?: () => string): FieldSpec => ({ name, kind: 'text', value, label });
 const numberField = (name: string, value: number, label?: () => string): FieldSpec => ({ name, kind: 'number', value, label });
+const alignField = (): FieldSpec => ({ name: 'ALIGN', kind: 'choice', value: 'top_left', options: () => HUD_ALIGNS.map((a) => [t(`rule.hud.align.${a}`), a]) });
 const opField = (): FieldSpec => ({ name: 'OP', kind: 'choice', value: 'atLeast', options: () => COUNTER_OPS.map((op) => [t(`rule.op.${op}`), op]) });
 
 const CONDITION_FIELDS: Record<Condition['kind'], FieldSpec[]> = {
@@ -121,6 +124,10 @@ const ACTION_FIELDS: Record<Exclude<Action['kind'], 'wait' | 'checkCounter'>, Fi
   removeStage: [textField('STAGE', 'chapter_2')],
   counterAdd: [textField('NAME', 'counter'), numberField('AMOUNT', 1, () => '+')],
   counterSet: [textField('NAME', 'counter'), numberField('VALUE', 0, () => '=')],
+  hudText: [textField('ID', 'hud_text'), textField('TEXT', 'Hello!'), numberField('X', 4, () => 'x'), numberField('Y', 4, () => 'y'), alignField(), textField('COLOR', '#ffffff'), numberField('SCALE', 1, () => t('rule.hud.scale'))],
+  hudItem: [textField('ID', 'hud_item'), idField('ITEM', 'minecraft:diamond', { kind: 'item' }), numberField('X', 4, () => 'x'), numberField('Y', 4, () => 'y'), alignField()],
+  hudRect: [textField('ID', 'hud_box'), numberField('X', 4, () => 'x'), numberField('Y', 4, () => 'y'), numberField('W', 60, () => t('rule.hud.w')), numberField('H', 10, () => t('rule.hud.h')), alignField(), textField('COLOR', '#80000000')],
+  hudRemove: [textField('ID', '')],
   cancel: [],
 };
 const PLAIN_ACTIONS = ACTION_KINDS.filter((k): k is keyof typeof ACTION_FIELDS => k !== 'wait' && k !== 'checkCounter');
@@ -194,6 +201,14 @@ function actionOf(b: Blockly.Block): Action | null {
       return { kind, name: text(b, 'NAME'), amount: num(b, 'AMOUNT') };
     case 'counterSet':
       return { kind, name: text(b, 'NAME'), value: num(b, 'VALUE') };
+    case 'hudText':
+      return { kind, id: text(b, 'ID'), text: text(b, 'TEXT'), x: num(b, 'X'), y: num(b, 'Y'), align: text(b, 'ALIGN') as HudAlign, color: text(b, 'COLOR'), scale: num(b, 'SCALE') };
+    case 'hudItem':
+      return { kind, id: text(b, 'ID'), item: text(b, 'ITEM'), x: num(b, 'X'), y: num(b, 'Y'), align: text(b, 'ALIGN') as HudAlign };
+    case 'hudRect':
+      return { kind, id: text(b, 'ID'), x: num(b, 'X'), y: num(b, 'Y'), w: num(b, 'W'), h: num(b, 'H'), align: text(b, 'ALIGN') as HudAlign, color: text(b, 'COLOR') };
+    case 'hudRemove':
+      return { kind, id: text(b, 'ID') };
     case 'cancel':
       return { kind };
   }
@@ -217,7 +232,8 @@ export function defineRuleBlocks(context: () => ApiContext | null) {
 
   Blockly.Blocks[RULE] = {
     init(this: Blockly.Block) {
-      const triggers = () => (Object.keys(TRIGGERS) as TriggerId[]).filter(triggerAvailable).map((id): [string, string] => [t(`rule.trigger.${id}` as 'rule.trigger.loggedIn'), id]);
+      // Own commands are a registration, not an event with a callback: the form writes them.
+      const triggers = () => (Object.keys(TRIGGERS) as TriggerId[]).filter((id) => triggerAvailable(id) && TRIGGERS[id].register === undefined).map((id): [string, string] => [t(`rule.trigger.${id}` as 'rule.trigger.loggedIn'), id]);
       const targetField = new Blockly.FieldTextInput('', undefined, { spellcheck: false });
       const targetPick = pickButton(() => this, 'TARGET', () => targetState(this.getFieldValue('TRIGGER') as TriggerId));
       const unit = new Blockly.FieldLabel('');
@@ -411,6 +427,14 @@ function actionBlock(a: Action): State | null {
       return { type: ACT + a.kind, fields: { ID: a.id, WHERE: a.where } };
     case 'command':
       return { type: ACT + a.kind, fields: { COMMAND: a.command } };
+    case 'hudText':
+      return { type: ACT + a.kind, fields: { ID: a.id, TEXT: a.text, X: a.x, Y: a.y, ALIGN: a.align, COLOR: a.color, SCALE: a.scale } };
+    case 'hudItem':
+      return { type: ACT + a.kind, fields: { ID: a.id, ITEM: a.item, X: a.x, Y: a.y, ALIGN: a.align } };
+    case 'hudRect':
+      return { type: ACT + a.kind, fields: { ID: a.id, X: a.x, Y: a.y, W: a.w, H: a.h, ALIGN: a.align, COLOR: a.color } };
+    case 'hudRemove':
+      return { type: ACT + a.kind, fields: { ID: a.id } };
     case 'addStage':
     case 'removeStage':
       return { type: ACT + a.kind, fields: { STAGE: a.stage } };

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { parse as acornParse } from 'acorn';
   import { installFocusNewRow } from './lib/focusNewRow';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
@@ -87,7 +87,7 @@
   import SpawnForm, { type SpawnFormRequest } from './lib/forms/SpawnForm.svelte';
   import { spawnAt, type SpawnKind } from './lib/forms/spawn';
   import RuleForm, { type RuleFormRequest } from './lib/forms/RuleForm.svelte';
-  import { ruleAt, type TriggerId } from './lib/forms/rules';
+  import { newAction, newRule, ruleAt, type RuleCall, type TriggerId } from './lib/forms/rules';
   import SmallForm, { type SmallFormRequest } from './lib/forms/SmallForm.svelte';
   import TierForm, { type TierFormRequest } from './lib/forms/TierForm.svelte';
   import OreForm, { type OreFormRequest } from './lib/data/OreForm.svelte';
@@ -117,7 +117,8 @@
   import RecipeBrowser from './lib/recipes/RecipeBrowser.svelte';
   import { taskRunner } from './lib/wiki/TaskButton.svelte';
   import Wiki from './lib/wiki/Wiki.svelte';
-  import { forgetReloadable, loadMeta, loadRecipeIds, type Meta } from './lib/wiki/data';
+  import { forgetReloadable, loadEvents, loadMeta, loadRecipeIds, type Meta } from './lib/wiki/data';
+  import { eventExample } from './lib/wiki/examples';
   import HistoryPanel from './lib/HistoryPanel.svelte';
   import SearchPanel from './lib/SearchPanel.svelte';
   import TabBar from './lib/TabBar.svelte';
@@ -364,7 +365,7 @@
   let ruleFormRequest = $state<RuleFormRequest | null>(null);
 
   /** The rule form: the whole rule at the cursor, or a new one at the cursor's line. */
-  async function ruleForm(found: ReturnType<typeof ruleAt>, trigger?: TriggerId) {
+  async function ruleForm(found: ReturnType<typeof ruleAt>, trigger?: TriggerId, preset?: RuleCall) {
     if (!editor) return;
     const model = editor.getModel();
     const position = editor.getPosition();
@@ -376,6 +377,7 @@
       ruleFormRequest = {
         call: found?.call ?? null,
         trigger,
+        preset,
         confirm: confirmFor(model, replace, line, indent),
         resolve: (result) => {
           ruleFormRequest = null;
@@ -1743,6 +1745,7 @@
     tag: 'server_scripts/tags.js',
     rule: 'server_scripts/rules.js',
     command: 'server_scripts/commands.js',
+    hud: 'server_scripts/screen.js',
     blockDrops: 'server_scripts/drops.js',
     entityDrops: 'server_scripts/drops.js',
     lootScript: 'server_scripts/loot_tables.js',
@@ -1764,6 +1767,39 @@
     editor.setPosition({ lineNumber: last, column: model.getLineMaxColumn(last) });
   }
 
+  /**
+   * An event no form covers: its explained example at the end of a script of the side it runs on
+   * (`client_scripts/paint_screen.js`), in the code editor. An example already there is only shown.
+   */
+  async function eventExampleTask(eventId: string) {
+    const dot = eventId.indexOf('.');
+    const group = eventId.slice(0, dot);
+    const name = eventId.slice(dot + 1);
+    const entry = (await loadEvents()).find((g) => g.name === group)?.events.find((e) => e.name === name);
+    if (!entry) return openWiki('event', eventId);
+    const file = `${entry.scriptTypes[0] ?? 'server'}_scripts/${name.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}.js`;
+    if (formMode.task) endPageTask();
+    openEditor();
+    await tick();
+    await refreshFiles();
+    await openFile(file, true);
+    const model = editor?.getModel();
+    if (!editor || !model) return;
+    let at = model.getValue().indexOf(`${eventId}(`);
+    if (at < 0) {
+      const last = model.getLineCount();
+      const end = model.getLineMaxColumn(last);
+      const before = !model.getValue().trim() ? '' : model.getLineContent(last).trim() ? '\n\n' : '\n';
+      editor.executeEdits('example', [{ range: new monaco.Range(last, end, last, end), text: `${before}${eventExample(group, entry)}\n` }]);
+      editor.pushUndoStop();
+      at = model.getValue().indexOf(`${eventId}(`);
+    }
+    const spot = model.getPositionAt(at);
+    editor.setPosition(spot);
+    editor.revealLineInCenter(spot.lineNumber);
+    editor.focus();
+  }
+
   /** A tile of the start page: the page, or the file and form for it, without knowing folders. */
   async function startTask(task: string) {
     // `rule:blockBroken` or `recipe:minecraft:smelting`: the task and what to preset in its form.
@@ -1777,6 +1813,7 @@
       if (id === 'wiki') return openWiki();
       if (id === 'pack') return openPack();
       if (id === 'code') return openEditor();
+      if (id === 'event') return preset ? await eventExampleTask(preset) : openWiki();
       // A form page from My pack has nothing to start again (a reload of its link): back there.
       if (id === PACK_EDIT) {
         if (formMode.task) endPageTask();
@@ -1840,6 +1877,8 @@
           return await ruleForm(null, (preset || undefined) as TriggerId | undefined);
         case 'command':
           return await ruleForm(null, 'command');
+        case 'hud':
+          return await ruleForm(null, 'loggedIn', { ...newRule('loggedIn'), actions: [newAction('hudText')] });
         case 'blockDrops':
         case 'entityDrops':
           return await dropsForm(null, id === 'blockDrops' ? 'block' : 'entity');

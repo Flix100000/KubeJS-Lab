@@ -42,6 +42,7 @@ export const START_GROUPS: { id: string; tasks: StartTask[] }[] = [
     tasks: [
       { id: 'rule', icon: 'minecraft:redstone', writes: 'server_scripts/x.js' },
       { id: 'command', icon: 'minecraft:command_block', writes: 'server_scripts/x.js' },
+      { id: 'hud', icon: 'minecraft:painting', writes: 'server_scripts/x.js' },
     ],
   },
   {
@@ -82,6 +83,7 @@ export const START_GROUPS: { id: string; tasks: StartTask[] }[] = [
       { id: 'tagBrowser', icon: 'minecraft:name_tag', writes: null },
       { id: 'wiki', icon: 'minecraft:bookshelf', writes: null },
       { id: 'code', icon: 'minecraft:command_block', writes: null },
+      { id: 'event', icon: 'minecraft:observer', writes: 'server_scripts/x.js' },
     ],
   },
 ];

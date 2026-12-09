@@ -5,6 +5,8 @@
     call: RuleCall | null;
     /** For a new rule: the trigger to start with, e.g. an own command. */
     trigger?: TriggerId;
+    /** For a new rule: what it starts with, e.g. a login rule that shows text on the screen. */
+    preset?: RuleCall;
     confirm?: (code: string) => Promise<boolean>;
     resolve: (code: string | null) => void;
   }
@@ -21,7 +23,7 @@
   import HelpToggle from '../help/HelpToggle.svelte';
   import type { Pick, PickKind } from '../Picker.svelte';
   import IdInput from '../recipes/IdInput.svelte';
-  import { COUNTER_OPS, CONDITION_KINDS, isBlockTrigger, SERVER_ACTIONS, triggerAvailable, SERVER_CONDITIONS, newAction, newCondition, newRule, TRIGGERS, writeRule, type Action, type Condition } from './rules';
+  import { HUD_ALIGNS, COUNTER_OPS, CONDITION_KINDS, isBlockTrigger, SERVER_ACTIONS, triggerAvailable, SERVER_CONDITIONS, newAction, newCondition, newRule, TRIGGERS, writeRule, type Action, type Condition } from './rules';
   import { commonTag } from '../target/tags';
 
   /** Triggers and actions in groups, so the long lists stay easy to scan. */
@@ -41,6 +43,7 @@
     ['player', ['effect', 'heal', 'damage', 'xp', 'teleport']],
     ['world', ['particles', 'summon', 'setBlock', 'command']],
     ['progress', ['addStage', 'removeStage', 'counterAdd', 'counterSet', 'checkCounter']],
+    ['screen', ['hudText', 'hudItem', 'hudRect', 'hudRemove']],
     ['flow', ['wait', 'cancel']],
   ];
 
@@ -55,7 +58,7 @@
   // svelte-ignore state_referenced_locally
   const start = request;
   const editing = start.call !== null;
-  let rule = $state<RuleCall>(start.call ? structuredClone($state.snapshot(start.call) as RuleCall) : newRule(start.trigger));
+  let rule = $state<RuleCall>(start.call ? structuredClone($state.snapshot(start.call) as RuleCall) : start.preset ? structuredClone($state.snapshot(start.preset) as RuleCall) : newRule(start.trigger));
   const trigger = $derived(TRIGGERS[rule.trigger]);
   // Only what the target game has; a rule read from code keeps its trigger listed.
   const triggerGroups = TRIGGER_GROUPS.map(([group, ids]): [string, TriggerId[]] => [group, ids.filter((id) => triggerAvailable(id) || id === start.call?.trigger)]).filter(
@@ -179,7 +182,7 @@
       <h3>{t('rule.then')} <HelpButton entry={h('actions')} /></h3>
       <HelpText entry={h('actions')} />
       {#each rule.actions as a, i (i)}
-        <div class="row item">
+        <div class="row item" class:wrap={a.kind.startsWith('hud')}>
           <span class="kind">{label('action', a.kind)}</span>
           {#if a.kind === 'give' || a.kind === 'takeItem'}
             <IdInput bind:value={a.item} kind="item" {pick} placeholder="minecraft:diamond" />
@@ -234,6 +237,30 @@
             <IdInput bind:value={a.id} kind="entity" {pick} placeholder="minecraft:pig" />
           {:else if a.kind === 'command'}
             <input class="grow mono" bind:value={a.command} placeholder={t('rule.commandExample')} spellcheck="false" />
+          {:else if a.kind === 'hudText' || a.kind === 'hudItem' || a.kind === 'hudRect' || a.kind === 'hudRemove'}
+            <input class="mono hud-id" bind:value={a.id} placeholder={a.kind === 'hudRemove' ? t('rule.hud.all') : 'hud_text'} title={t('rule.hud.id')} aria-label={t('rule.hud.id')} spellcheck="false" />
+            {#if a.kind === 'hudText'}
+              <input class="grow hud-text" bind:value={a.text} placeholder={t('rule.hud.textHint')} spellcheck="false" />
+            {:else if a.kind === 'hudItem'}
+              <IdInput bind:value={a.item} kind="item" {pick} placeholder="minecraft:diamond" />
+            {/if}
+            {#if a.kind !== 'hudRemove'}
+              <span class="muted">x</span><input class="num" type="number" bind:value={a.x} />
+              <span class="muted">y</span><input class="num" type="number" bind:value={a.y} />
+              {#if a.kind === 'hudRect'}
+                <span class="muted">{t('rule.hud.w')}</span><input class="num" type="number" min="1" bind:value={a.w} />
+                <span class="muted">{t('rule.hud.h')}</span><input class="num" type="number" min="1" bind:value={a.h} />
+              {/if}
+              <select bind:value={a.align} aria-label={t('rule.hud.alignLabel')}>
+                {#each HUD_ALIGNS as al (al)}<option value={al}>{t(`rule.hud.align.${al}`)}</option>{/each}
+              </select>
+              {#if a.kind !== 'hudItem'}
+                <input class="mono color" bind:value={a.color} title={t('rule.hud.color')} aria-label={t('rule.hud.color')} spellcheck="false" />
+              {/if}
+              {#if a.kind === 'hudText'}
+                <span class="muted">{t('rule.hud.scale')}</span><input class="num" type="number" min="0.25" step="0.25" bind:value={a.scale} title={t('rule.hud.scaleHint')} />
+              {/if}
+            {/if}
           {:else if a.kind === 'addStage' || a.kind === 'removeStage'}
             <input class="grow" bind:value={a.stage} placeholder={t('rule.stageHint')} spellcheck="false" />
           {/if}
@@ -279,6 +306,19 @@
   }
   .row > :global(.id) {
     flex: 1 1 220px;
+  }
+  .wrap {
+    flex-wrap: wrap;
+  }
+  .hud-id {
+    width: 90px;
+  }
+  .hud-text {
+    flex: 1 1 200px;
+    min-width: 160px;
+  }
+  .color {
+    width: 90px;
   }
   .slash {
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;

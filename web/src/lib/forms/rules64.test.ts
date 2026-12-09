@@ -100,3 +100,26 @@ describe('own commands', () => {
     expect(back).toMatchObject({ trigger: 'customCommand', target: 'open_shop', extra: [] });
   });
 });
+
+describe('screen overlays', () => {
+  it('paint text, items and boxes and read them back', () => {
+    const text = { ...newAction('hudText'), id: 'coins', text: 'Coins: 10', align: 'top_right', color: '#ffaa00', scale: 2 } as RuleCall['actions'][number];
+    const item = { ...newAction('hudItem'), id: 'icon', item: 'minecraft:emerald', align: 'bottom_center' } as RuleCall['actions'][number];
+    const box = { ...newAction('hudRect'), id: 'bar', w: 80, h: 6, align: 'center' } as RuleCall['actions'][number];
+    const off = { ...newAction('hudRemove'), id: 'coins' } as RuleCall['actions'][number];
+    const all = newAction('hudRemove');
+    const rule: RuleCall = { ...newRule('loggedIn'), actions: [text, item, box, off, all] };
+    const { code } = writeRule(rule);
+    expect(code).toContain(
+      'player.paint({"coins":{"type":"text","text":"Coins: 10","x":4,"y":4,"alignX":"right","alignY":"top","color":"#ffaa00","scale":2,"shadow":true,"draw":"ingame"}})',
+    );
+    expect(code).toContain('player.paint({"bar":{"type":"rectangle","x":4,"y":4,"w":80,"h":6,"alignX":"center","alignY":"center","color":"#80000000","draw":"ingame"}})');
+    expect(code).toContain('player.paint({"*":{"remove":true}})');
+    expect(ruleAt(code, 3)!.call).toMatchObject({ actions: [text, item, box, off, all], extra: [] });
+  });
+
+  it('keep painter objects the form does not write as they are', () => {
+    const code = "PlayerEvents.loggedIn(event => {\n  const player = event.player\n  if (!player) return\n  player.paint({\"a\":{\"type\":\"text\",\"text\":\"x\",\"x\":\"$sw / 2\",\"y\":4}})\n})";
+    expect(ruleAt(code, 3)!.call.extra).toHaveLength(1);
+  });
+});

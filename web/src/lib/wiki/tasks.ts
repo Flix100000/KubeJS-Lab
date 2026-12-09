@@ -9,11 +9,18 @@ export interface WikiTask {
   /** A start page task, optionally with what to preset: `rule:blockBroken`, `recipe:minecraft:smelting`. */
   task: string;
   /** Which button text: a rule, a form for the event, a recipe, a new object. */
-  label: 'rule' | 'form' | 'recipe' | 'object';
+  label: 'rule' | 'form' | 'recipe' | 'object' | 'example';
 }
+
+/**
+ * Events that are code by nature (drawing every frame, low-level hooks): no form, but the "event"
+ * task puts an explained example into a script of the right side.
+ */
+export const EXAMPLE_EVENTS = ['ClientEvents.paintScreen', 'ClientEvents.painterUpdated'];
 
 /** Events with a form of their own (not a rule), by their KubeJS 6 name. */
 export const EVENT_FORMS: Record<string, string> = {
+  ...Object.fromEntries(EXAMPLE_EVENTS.map((id) => [id, `event:${id}`])),
   'ServerEvents.recipes': 'recipe',
   'ServerEvents.tags': 'tag',
   'ServerEvents.compostableRecipes': 'compost',
@@ -52,7 +59,7 @@ export function eventTask(eventId: string): WikiTask | null {
   // Rules name events by their shared name (`EntityEvents.beforeHurt` for `EntityEvents.hurt`).
   const id = canonicalEvent(eventId);
   const form = EVENT_FORMS[eventId] ?? EVENT_FORMS[id];
-  if (form) return isTaskAvailable(form) ? { task: form, label: 'form' } : null;
+  if (form) return isTaskAvailable(form) ? { task: form, label: form.startsWith('event:') ? 'example' : 'form' } : null;
   // A trigger without a fixed filter first: "player died" is a narrower use of the death event.
   const triggers = Object.entries(TRIGGERS).filter(([key, trigger]) => trigger.event === id && triggerAvailable(key as TriggerId));
   const best = triggers.find(([, trigger]) => !trigger.fixed) ?? triggers[0];
