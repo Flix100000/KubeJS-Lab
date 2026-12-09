@@ -40,6 +40,16 @@ const BODIES: Record<string, { body: string[]; target?: string }> = {
     body: ['//{paintEveryFrame}', '//{paintNoMenus}', 'if (event.inventory) return', 'event.text(Text.of({hudHello}), 4, 4, 0xFFFFFF, true)', '//{paintBox}', 'event.rectangle(4, 16, 0, 60, 4, 0x8000FF00)'],
   },
   'ClientEvents.painterUpdated': { body: ['//{painterUpdated}', 'console.info({painterChanged})'] },
+  'ClientEvents.loggedIn': { body: ['//{clientSide}', 'Client.player.tell({clientJoined})'] },
+  'ClientEvents.loggedOut': { body: ['//{clientSide}', 'console.info({clientLeft})'] },
+  'ClientEvents.tick': { body: ['//{clientTick}', 'if (!Client.player) return', 'if (Client.player.age % 100 != 0) return', 'Client.player.setStatusMessage({clientTickMessage})'] },
+  'ClientEvents.atlasSpriteRegistry': {
+    target: "'minecraft:blocks'",
+    body: ['//{atlasSprite}', "event.register('kubejs:block/glowing_ring')"],
+  },
+  'ItemEvents.modelProperties': {
+    body: ['//{modelProperty}', "event.register('minecraft:compass', 'kubejs:full', (stack, level, entity, seed) => {", '  return entity && entity.health >= entity.maxHealth ? 1 : 0', '})'],
+  },
   'PlayerEvents.respawned': { body: ["event.player.give('minecraft:bread')"] },
   'PlayerEvents.chat': { body: ['if (event.message.includes({badWord})) {', '  event.cancel()', '}'] },
   'ItemEvents.rightClicked': { body: ["if (event.item.id == 'minecraft:stick') {", '  event.player.tell({stick})', '}'] },

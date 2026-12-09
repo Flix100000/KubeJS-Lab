@@ -16,11 +16,20 @@ export interface WikiTask {
  * Events that are code by nature (drawing every frame, low-level hooks): no form, but the "event"
  * task puts an explained example into a script of the right side.
  */
-export const EXAMPLE_EVENTS = ['ClientEvents.paintScreen', 'ClientEvents.painterUpdated'];
+export const EXAMPLE_EVENTS = [
+  'ClientEvents.paintScreen',
+  'ClientEvents.painterUpdated',
+  'ClientEvents.loggedIn',
+  'ClientEvents.loggedOut',
+  'ClientEvents.tick',
+  'ClientEvents.atlasSpriteRegistry',
+  'ItemEvents.modelProperties',
+];
 
 /** Events with a form of their own (not a rule), by their KubeJS 6 name. */
 export const EVENT_FORMS: Record<string, string> = {
   ...Object.fromEntries(EXAMPLE_EVENTS.map((id) => [id, `event:${id}`])),
+  'ClientEvents.lang': 'lang',
   'ServerEvents.recipes': 'recipe',
   'ServerEvents.tags': 'tag',
   'ServerEvents.compostableRecipes': 'compost',

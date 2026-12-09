@@ -108,6 +108,8 @@
   import { ARMOR_TIER_EVENT, armorTiersIn, readArmorTier, VANILLA_ARMOR } from './lib/forms/armorTier';
   import ArmorTierForm, { type ArmorTierFormRequest } from './lib/forms/ArmorTierForm.svelte';
   import DebugLinesForm, { type DebugLinesFormRequest } from './lib/forms/DebugLinesForm.svelte';
+  import LangForm, { type LangFormRequest } from './lib/forms/LangForm.svelte';
+  import { langAt } from './lib/forms/lang';
   import { DEBUG_EVENTS, readDebugLines } from './lib/forms/debugLines';
   import { COMPOST_EVENT, readCompost, readReplace } from './lib/forms/small';
   import { readViewer, VIEWER_ACTIONS, VIEWER_EVENT, VIEWER_EVENTS, type ViewerAction } from './lib/forms/viewer';
@@ -738,7 +740,7 @@
   const openForms = () =>
     [
       recipeForm, smallFormRequest, ruleFormRequest, spawnFormRequest, dropsFormRequest, creativeForm, viewerForm, callForm,
-      builderForm, modifyForm, tierFormRequest, armorTierFormRequest, debugLinesForm, oreForm, advancementForm,
+      builderForm, modifyForm, tierFormRequest, armorTierFormRequest, debugLinesForm, langFormRequest, oreForm, advancementForm,
       damageTypeForm, biomeForm, paintingForm, soundForm, trimForm, lootForm,
     ].filter((f) => f !== null);
   const anyFormOpen = $derived(openForms().length > 0);
@@ -1418,6 +1420,30 @@
   }
 
   let debugLinesForm = $state<DebugLinesFormRequest | null>(null);
+  let langFormRequest = $state<LangFormRequest | null>(null);
+
+  /** Names and texts for one language: the lang event at the cursor, or a new one. */
+  async function langForm(found: ReturnType<typeof langAt>) {
+    if (!editor) return;
+    const model = editor.getModel();
+    const position = editor.getPosition();
+    if (!model || !position) return;
+    const replace = found ? { start: found.start, end: found.end } : null;
+    const line = found ? model.getPositionAt(found.start).lineNumber : position.lineNumber;
+    const indent = found ? '' : indentAt(model, line);
+    const code = await new Promise<string | null>((resolve) => {
+      langFormRequest = {
+        call: found?.call ?? null,
+        confirm: confirmFor(model, replace, line, indent),
+        resolve: (result) => {
+          langFormRequest = null;
+          resolve(result);
+        },
+      };
+    });
+    if (code === null || model.isDisposed()) return;
+    placeCode(model, replace, line, indent, code);
+  }
 
   /** A script's text: the open model if there is one, else the file, else nothing. */
   async function scriptText(path: string): Promise<string> {
@@ -1752,6 +1778,7 @@
     spawn: 'server_scripts/spawns.js',
     tooltip: 'client_scripts/tooltips.js',
     viewer: 'client_scripts/recipe_viewer.js',
+    lang: 'client_scripts/names.js',
   };
 
   /** Opens a task's file (made if missing) with the cursor on a free line at its end. */
@@ -1873,6 +1900,8 @@
           return await callFormAtCursor('tooltip', { event: null, call: null });
         case 'viewer':
           return await viewerFormAtCursor({ event: null, call: null });
+        case 'lang':
+          return await langForm(null);
         case 'rule':
           return await ruleForm(null, (preset || undefined) as TriggerId | undefined);
         case 'command':
@@ -1985,6 +2014,8 @@
     if (rule) return ruleForm(rule);
     const drops = dropsAt(source, offset);
     if (drops) return dropsForm(drops, drops.call.kind);
+    const lang = langAt(source, offset);
+    if (lang) return langForm(lang);
     const spawn = spawnAt(source, offset);
     if (spawn) return spawnForm(spawn, spawn.call.kind);
     const spot = spotAt(source, offset, [TAGS, tooltipsEvent(), 'ServerEvents.recipes', COMPOST_EVENT, ...VIEWER_EVENTS]);
@@ -2007,11 +2038,13 @@
           { value: 'tooltip', label: t('form.choose.tooltip') },
           { value: 'viewer', label: t('form.choose.viewer') },
           { value: 'debug', label: t('form.choose.debug') },
+          { value: 'lang', label: t('form.choose.lang') },
         ].filter((c) => isTaskAvailable(c.value)),
         onchoice: (value) => (pickedClient = value),
       });
       if (ok === null) return;
       if (pickedClient === 'debug') return debugLinesFormAtCursor({ event: null });
+      if (pickedClient === 'lang') return langForm(null);
       if (pickedClient === 'viewer') return viewerFormAtCursor({ event: null, call: null });
       return callFormAtCursor('tooltip', { event: null, call: null });
     }
@@ -3409,6 +3442,9 @@
 {/if}
 {#if debugLinesForm}
   <DebugLinesForm request={debugLinesForm} />
+{/if}
+{#if langFormRequest}
+  <LangForm request={langFormRequest} pick={pickFor} />
 {/if}
 <!-- A picker belongs to the page it was opened on; going to another page closes it. -->
 <svelte:window
