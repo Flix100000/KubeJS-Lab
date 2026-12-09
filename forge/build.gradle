@@ -105,7 +105,8 @@ tasks.named('shadowJar') {
 
 tasks.named('remapJar') {
     inputFile.set shadowJar.archiveFile
-    archiveClassifier = 'forge'
+    // No classifier: the loader is already in the name (kjslab-<loader>-<version>.jar).
+    archiveClassifier = ''
 }
 
 tasks.named('jar') {

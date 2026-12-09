@@ -36,6 +36,7 @@ jobs:
           fi
           MC=$(grep -E '^minecraft_version=' gradle.properties | cut -d= -f2 | tr -d '\r')
           echo "MC_VERSION=$MC" >> "$GITHUB_ENV"
+          echo "MOD_VERSION=$VERSION" >> "$GITHUB_ENV"
 
       # Gradle runs on 21 (the last one listed becomes JAVA_HOME); the mod compiles on the
       # Java 17 toolchain that Minecraft 1.20.1 needs.
@@ -64,16 +65,16 @@ jobs:
           # failure would otherwise mean re-running the release by hand.
           ./gradlew build || { echo "Build failed, retrying once after 60s"; sleep 60; ./gradlew build; }
 
-      # Fails unless exactly one jar per loader matches, so a dev or sources jar never gets
-      # uploaded as the mod.
+      # The mod jars are kjslab-<loader>-<version>.jar; dev and sources jars carry a classifier
+      # after the version, so this name matches the mod jar only. Fails if it is missing.
       - name: Select jars
         id: jar
         run: |
           for loader in forge fabric; do
-            found=$(find "$loader/build/libs" -maxdepth 1 -name "*-$loader.jar")
-            if [ "$(echo "$found" | grep -c .)" -ne 1 ]; then
-              echo "Expected exactly one $loader jar in $loader/build/libs, found:" >&2
-              echo "$found" >&2
+            found="$loader/build/libs/kjslab-$loader-$MOD_VERSION.jar"
+            if [ ! -f "$found" ]; then
+              echo "Expected $found, found:" >&2
+              ls "$loader/build/libs" >&2
               exit 1
             fi
             echo "$loader=$found" >> "$GITHUB_OUTPUT"

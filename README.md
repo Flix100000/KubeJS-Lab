@@ -119,7 +119,7 @@ version before the other.
 | Minecraft | Loaders        | KubeJS | Branch   | File                          |
 | --------- | -------------- | ------ | -------- | ----------------------------- |
 | 1.21.1    | NeoForge       | 7      | `1.21.1` | `kjslab-<version>-1.21.1.jar` |
-| 1.20.1    | Forge, Fabric  | 6      | `1.20.1` | `kjslab-<version>-1.20.1-forge.jar`, `…-fabric.jar` |
+| 1.20.1    | Forge, Fabric  | 6      | `1.20.1` | `kjslab-forge-<version>-1.20.1.jar`, `kjslab-fabric-<version>-1.20.1.jar` |
 
 Some features depend on what the game version can do. On 1.20.1 there are no forms for enchantments, global
 loot modifiers or key bindings, because Minecraft 1.20 or KubeJS 6 has no place for them. KubeJS 6 keeps its

@@ -64,6 +64,9 @@ jobs:
         with:
           name: ${{ steps.artifact.outputs.name }}
           path: |
-            forge/build/libs/*-forge.jar
-            fabric/build/libs/*-fabric.jar
+            forge/build/libs/kjslab-forge-*.jar
+            fabric/build/libs/kjslab-fabric-*.jar
+            !**/*-dev.jar
+            !**/*-dev-shadow.jar
+            !**/*-sources.jar
           if-no-files-found: error

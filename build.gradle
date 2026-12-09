@@ -38,8 +38,9 @@ subprojects {
     apply plugin: 'dev.architectury.loom'
     apply plugin: 'architectury-plugin'
 
+    // Loader jars are named kjslab-<loader>-<version>.jar, e.g. kjslab-forge-1.0.0-1.20.1.jar.
     base {
-        archivesName = rootProject.mod_id
+        archivesName = project.name == 'common' ? rootProject.mod_id : "${rootProject.mod_id}-${project.name}"
     }
 
     repositories {
