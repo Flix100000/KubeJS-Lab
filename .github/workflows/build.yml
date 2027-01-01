@@ -27,7 +27,7 @@ jobs:
       # The Gradle build runs npm install + npm run build in web/ itself (buildWeb task),
       # so Node only has to be there; the npm cache keeps that step fast.
       - name: Set up Node
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: 'npm'
