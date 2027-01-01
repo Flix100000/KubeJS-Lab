@@ -638,6 +638,7 @@
     gap: 22px;
     padding: 20px;
     background: var(--surface);
+    border-radius: var(--radius-lg);
     animation: rise-in var(--dur-slow) var(--ease) both;
     animation-delay: 200ms;
   }
@@ -678,9 +679,9 @@
     display: grid;
     grid-template-columns: auto 1fr;
     grid-template-rows: auto auto;
-    column-gap: 10px;
+    gap: 6px 10px;
     align-items: center;
-    padding: 12px;
+    padding: 12px 10px;
     background: var(--surface-2);
     color: var(--text);
     font: inherit;
@@ -707,7 +708,6 @@
   }
 
   .number img {
-    grid-row: span 2;
     width: 26px;
     height: 26px;
   }
@@ -722,9 +722,11 @@
     text-shadow: 2px 2px 0 #000;
   }
 
+  /* Under the picture and the number, so a longer word has the whole tile. */
   .number .label {
+    grid-column: 1 / -1;
     color: var(--text-muted);
-    font-size: 12.5px;
+    font-size: 12px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

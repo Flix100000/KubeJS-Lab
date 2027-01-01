@@ -304,9 +304,8 @@
   .search {
     flex: 1;
     min-width: 220px;
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
   }
-  input,
   select {
     font: inherit;
     color: var(--text);
@@ -316,7 +315,7 @@
     padding: 5px 8px;
   }
   .search {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
   }
   .switch {
     display: flex;

@@ -142,7 +142,7 @@
     width: 100%;
     box-sizing: border-box;
     font: inherit;
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
     color: var(--text);
     background: var(--bg);
     border: 1px solid var(--line);

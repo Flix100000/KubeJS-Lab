@@ -228,7 +228,7 @@
   }
   .new {
     width: 180px;
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
   }
   .split {
     display: flex;
@@ -253,8 +253,9 @@
     text-align: left;
     background: none;
     padding: 3px 6px;
+    font-weight: 400;
     border-radius: var(--radius);
-      transition: background var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+    transition: background var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
   }
   .tag-list button:hover {
     background: var(--surface-2);

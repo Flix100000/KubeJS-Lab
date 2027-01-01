@@ -550,7 +550,7 @@
   .state-open {
     flex: none;
     padding: 2px 6px;
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 12px;
     background: none;
     color: var(--text-muted);
@@ -588,7 +588,7 @@
     gap: 8px;
   }
   .pname {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
     font-weight: 600;
   }
   .values {
@@ -601,7 +601,7 @@
     background: none;
     color: var(--text-muted);
     border: 1px solid var(--line);
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 13px;
   }
   .value.default {
@@ -626,7 +626,7 @@
     background: var(--bg);
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 13px;
     white-space: pre-wrap;
     word-break: break-all;
@@ -640,7 +640,7 @@
     box-shadow: inset 3px 0 0 var(--brand);
   }
   .id {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 13px;
     white-space: nowrap;
     overflow: hidden;

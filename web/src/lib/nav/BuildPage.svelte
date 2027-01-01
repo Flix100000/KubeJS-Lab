@@ -65,7 +65,7 @@
   }
 
   section {
-    margin-top: 18px;
+    margin-top: 26px;
   }
 
   .group-label {
@@ -75,7 +75,7 @@
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    gap: 4px;
+    gap: 8px;
   }
 
   .nothing {

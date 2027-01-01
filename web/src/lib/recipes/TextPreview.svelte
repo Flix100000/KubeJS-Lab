@@ -54,7 +54,7 @@
     background: rgba(16, 0, 16, 0.94);
     border: 2px solid #28007f;
     border-radius: var(--radius);
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 13px;
     line-height: 1.35;
     text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.6);

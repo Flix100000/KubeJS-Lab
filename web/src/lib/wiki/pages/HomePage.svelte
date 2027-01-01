@@ -29,7 +29,7 @@
 <div class="wiki-page home">
   <h1>{t('wiki.home.title')}</h1>
   {#if meta}
-    <p class="subtitle">Minecraft {meta.minecraft} · {loaderName(targetOf(meta))} {meta.loaderVersion ?? meta.neoforge} · KubeJS {meta.kubejs}</p>
+    <p class="subtitle">Minecraft {meta.minecraft} · {meta.loaderVersion ?? loaderName(targetOf(meta))} · KubeJS {meta.kubejs}</p>
   {/if}
 
   <!-- svelte-ignore a11y_autofocus -->
@@ -91,6 +91,8 @@
     padding: 0;
     list-style: none;
     border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
   }
   .goals li + li {
     border-top: 1px solid var(--line);
@@ -138,6 +140,7 @@
     padding: 4px 10px;
     background: var(--surface);
     border: 1px solid var(--line);
+    border-radius: var(--radius);
     color: var(--text);
     font-size: 13.5px;
     text-decoration: none;
@@ -153,5 +156,11 @@
   }
   .pill.more {
     color: var(--brand);
+  }
+  /* The rows are links with or without the word; in a narrow window the text gets its room. */
+  @media (max-width: 1000px) {
+    .go {
+      display: none;
+    }
   }
 </style>

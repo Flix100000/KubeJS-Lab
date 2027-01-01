@@ -98,7 +98,7 @@
     border-bottom: 1px solid var(--line);
   }
   .sig {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 14px;
   }
   .name {

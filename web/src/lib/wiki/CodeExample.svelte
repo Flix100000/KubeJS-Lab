@@ -47,7 +47,7 @@
     border: 1px solid var(--line);
     border-radius: var(--radius);
     overflow-x: auto;
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 14px;
     line-height: 1.5;
   }

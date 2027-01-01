@@ -144,7 +144,7 @@
     min-width: 48px;
   }
   .where {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
     white-space: nowrap;
   }
   .message {

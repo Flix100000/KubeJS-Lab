@@ -299,10 +299,16 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 8px 10px;
+    padding: 12px 14px 14px;
     border: 1px solid var(--line);
     border-left: 3px solid var(--brand);
     border-radius: var(--radius);
+  }
+  section + section {
+    margin-top: 12px;
+  }
+  section > h3 {
+    margin-top: 0;
   }
   .row > :global(.id) {
     flex: 1 1 220px;
@@ -321,7 +327,7 @@
     width: 90px;
   }
   .slash {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
     color: var(--text-muted);
   }
   .kind {

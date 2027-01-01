@@ -17,7 +17,7 @@
   <Breadcrumb items={[]} />
   <h1>{t('wiki.nav.mods')}</h1>
   {#if meta}
-    <p class="subtitle">Minecraft {meta.minecraft} · {loaderName(targetOf(meta))} {meta.loaderVersion ?? meta.neoforge} · KubeJS {meta.kubejs}</p>
+    <p class="subtitle">Minecraft {meta.minecraft} · {meta.loaderVersion ?? loaderName(targetOf(meta))} · KubeJS {meta.kubejs}</p>
   {/if}
   <table class="stats">
     <tbody>

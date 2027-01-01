@@ -195,7 +195,6 @@
   input[type='number'] {
     width: 64px;
   }
-  input,
   select {
     font: inherit;
     color: var(--text);

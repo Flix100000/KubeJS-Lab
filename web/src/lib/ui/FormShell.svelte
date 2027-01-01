@@ -101,6 +101,7 @@
   .form.overlay {
     flex-direction: column;
     max-height: calc(100vh - 48px);
+    max-height: calc(100svh - 48px);
   }
 
   .form.page {
@@ -179,7 +180,10 @@
   }
 
   .page .body {
-    padding: 4px var(--pad) 20px;
+    /* The scrollbar (10px) takes its room out of the padding, so the fields end where the buttons
+       below end, with and without it. */
+    padding: 4px calc(var(--pad) - 10px) 20px var(--pad);
+    scrollbar-gutter: stable;
   }
 
   .foot {
@@ -268,6 +272,7 @@
 
   @media (max-width: 900px) {
     .form.page {
+      flex: 1 0 auto;
       flex-direction: column;
       height: auto;
     }

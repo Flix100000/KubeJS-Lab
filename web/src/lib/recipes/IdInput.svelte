@@ -102,11 +102,12 @@
     min-width: 0;
     font-family: var(--font-mono) !important;
     border-right: none !important;
+    border-radius: var(--radius) 0 0 var(--radius) !important;
   }
   .pick {
     padding: 0 10px;
     font-size: 14px;
-    border-radius: 0;
+    border-radius: 0 var(--radius) var(--radius) 0;
     box-shadow: none;
   }
 </style>

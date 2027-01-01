@@ -208,7 +208,7 @@
   .opt {
     padding: 2px 5px;
     font-size: 12px;
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
     background: none;
     color: var(--text-muted);
     border: 1px solid transparent;
@@ -282,7 +282,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
   }
   mark {
     background: var(--warn-tint);

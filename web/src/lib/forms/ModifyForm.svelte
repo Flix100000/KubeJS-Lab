@@ -231,7 +231,7 @@
   }
   .filter,
   :global(.modify-form .id input) {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
   }
   .fields {
     display: flex;

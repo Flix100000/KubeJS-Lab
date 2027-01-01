@@ -143,6 +143,7 @@
   .preview {
     width: min(1100px, calc(100vw - 32px));
     height: min(660px, calc(100vh - 48px));
+    height: min(660px, calc(100svh - 48px));
     display: flex;
     flex-direction: column;
     gap: 10px;

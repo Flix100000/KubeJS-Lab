@@ -110,7 +110,7 @@
 
 <style>
   .pack {
-    max-width: 1200px;
+    max-width: 1240px;
     margin: 0 auto;
     padding: 24px 24px 48px;
     display: flex;
