@@ -47,4 +47,15 @@
     color: var(--brand);
     border-color: var(--brand);
   }
+  /* A finger gets more room than the sign shows. */
+  @media (pointer: coarse), (max-width: 640px) {
+    .help-q {
+      position: relative;
+    }
+    .help-q::after {
+      content: '';
+      position: absolute;
+      inset: -12px;
+    }
+  }
 </style>

@@ -283,4 +283,30 @@
       border-top: 1px solid var(--line);
     }
   }
+
+  @media (max-width: 640px) {
+    .page .main {
+      --pad: 16px !important;
+    }
+
+    .page .head {
+      padding-bottom: 8px;
+    }
+
+    /* No room beside the title: the switch goes above the fields. */
+    .page .body > :global(.form-tools:first-child) {
+      position: static;
+      margin-bottom: 8px;
+    }
+
+    .page .foot {
+      padding-top: 10px;
+      padding-bottom: 10px;
+    }
+
+    .foot > :global(button) {
+      flex: 1 1 auto;
+      white-space: nowrap;
+    }
+  }
 </style>

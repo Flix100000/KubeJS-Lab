@@ -287,7 +287,7 @@
     flex: 1;
     justify-content: center;
     padding: 3px 0;
-    font: 500 12.5px var(--font-mono);
+    font: 500 12px var(--font-mono);
     background: var(--surface);
     color: var(--text-faint);
     box-shadow: none;
@@ -359,7 +359,7 @@
   .heading {
     margin: 14px 0 4px;
     padding: 0 12px;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -393,7 +393,7 @@
     padding-top: 10px;
     border-top: 1px solid var(--line);
     color: var(--brand);
-    font-size: 13.5px;
+    font-size: 13px;
     text-decoration: none;
   }
   .official:hover {
@@ -414,6 +414,23 @@
     }
     article {
       padding: 20px 20px 32px;
+    }
+  }
+  /* A phone: the list on top, the page below it, each with its own scrolling. */
+  @media (max-width: 640px) {
+    .wiki {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
+    }
+    nav {
+      border-right: none;
+      border-bottom: 1px solid var(--line-strong);
+    }
+    article {
+      padding: 16px 14px 28px;
+    }
+    .chip {
+      min-height: 32px;
     }
   }
 </style>

@@ -108,7 +108,7 @@
     background: var(--surface);
     border: 1px solid var(--line);
     color: var(--text);
-    font-size: 13.5px;
+    font-size: 13px;
     text-decoration: none;
   }
   .pill:hover {

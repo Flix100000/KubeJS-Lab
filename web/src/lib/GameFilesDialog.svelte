@@ -187,7 +187,7 @@
     margin: 0;
     padding: 10px;
     overflow: auto;
-    font: 12.5px/1.45 'IBM Plex Mono', Consolas, monospace;
+    font: 12px/1.45 'IBM Plex Mono', Consolas, monospace;
     white-space: pre;
     tab-size: 4;
   }

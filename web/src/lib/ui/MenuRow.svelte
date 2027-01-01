@@ -64,7 +64,7 @@
     box-shadow: none;
     overflow: hidden;
     animation: rise-in var(--dur-slow) var(--ease) both;
-    animation-delay: calc(var(--i) * 40ms);
+    animation-delay: min(var(--i) * 40ms, 280ms);
     transition: background var(--dur-fast) var(--ease);
   }
 
@@ -134,12 +134,12 @@
   }
 
   .featured .title {
-    font-size: 17px;
+    font-size: 18px;
   }
 
   .text {
     color: var(--text-muted);
-    font-size: 13.5px;
+    font-size: 13px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
