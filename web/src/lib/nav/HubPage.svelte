@@ -284,7 +284,8 @@
 <style>
   .hub {
     height: 100%;
-    overflow: auto;
+    /* The crystals of the geode may reach past the edge of a narrow window. */
+    overflow: hidden auto;
     display: flex;
     flex-direction: column;
   }
@@ -573,7 +574,7 @@
   }
 
   .line em {
-    font: normal 12.5px var(--font-mono);
+    font: normal 12px var(--font-mono);
     color: var(--text-faint);
   }
 
@@ -738,7 +739,7 @@
     gap: 4px 14px;
     margin-top: -10px;
     color: var(--text-faint);
-    font-size: 12.5px;
+    font-size: 12px;
   }
 
   /* Where you left off, as a little timeline. */
@@ -761,7 +762,7 @@
     background: none;
     color: var(--text);
     font: inherit;
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 400;
     text-align: left;
     border-radius: var(--radius-lg);
@@ -903,6 +904,17 @@
     }
 
     .ask .hint {
+      display: none;
+    }
+  }
+
+  /* A phone: whole task names instead of two columns of cut-off ones, and no keyboard hint. */
+  @media (max-width: 480px) {
+    .build {
+      grid-template-columns: 1fr;
+    }
+
+    .ask kbd {
       display: none;
     }
   }

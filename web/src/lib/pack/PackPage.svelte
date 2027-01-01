@@ -140,7 +140,7 @@
     padding: 6px 10px;
     background: var(--brand-tint);
     color: var(--text);
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 500;
     border-radius: var(--radius);
     box-shadow: none;

@@ -458,4 +458,23 @@
   .more {
     align-self: center;
   }
+  /* A phone: the name goes under the pictures, the type is left to the filter above. */
+  @media (max-width: 640px) {
+    .list li {
+      flex-wrap: wrap;
+    }
+    .inputs {
+      min-width: 0;
+    }
+    .info {
+      order: 1;
+      flex: 1 0 100%;
+    }
+    .type {
+      display: none;
+    }
+    .row-actions {
+      margin-left: auto;
+    }
+  }
 </style>

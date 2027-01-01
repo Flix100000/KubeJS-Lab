@@ -309,7 +309,7 @@ option {
 
   option {
     padding: 6px 10px;
-    font-size: 13.5px;
+    font-size: 13px;
     border-radius: var(--radius);
     background: transparent;
     cursor: pointer;
@@ -662,4 +662,36 @@ a.badge:hover {
 .badge.output {
   background: var(--warn-tint);
   color: var(--warn);
+}
+
+/* Headings break evenly, running text leaves no single word on its last line. */
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* Phones: no zoom when a field is tapped (iOS does that under 16px), boxes a finger can hit. */
+@media (max-width: 640px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    width: 24px;
+    height: 24px;
+  }
+
+  button.icon,
+  button.quiet {
+    min-width: 32px;
+    min-height: 32px;
+  }
 }

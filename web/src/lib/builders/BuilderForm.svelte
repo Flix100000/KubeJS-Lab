@@ -412,7 +412,7 @@
     color: var(--text);
   }
   .small-text {
-    font-size: 13.5px;
+    font-size: 13px;
   }
   .group {
     border: 1px solid var(--line);
@@ -543,5 +543,16 @@
   .more {
     align-self: flex-start;
     padding: 2px 8px;
+  }
+  @media (max-width: 640px) {
+    .texture {
+      flex-wrap: wrap;
+    }
+    .texture-text {
+      flex-basis: 150px;
+    }
+    .texture-text > .small-text {
+      white-space: normal;
+    }
   }
 </style>

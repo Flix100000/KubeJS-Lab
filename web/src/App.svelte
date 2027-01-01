@@ -3634,6 +3634,9 @@
     color: var(--text-muted);
     border-bottom: 2px solid transparent;
     border-radius: 0;
+    transition:
+      color var(--dur-fast) var(--ease),
+      border-color var(--dur-fast) var(--ease);
   }
   .switch.on {
     color: var(--text);

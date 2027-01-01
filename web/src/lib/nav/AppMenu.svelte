@@ -82,6 +82,7 @@
     padding: 6px;
     background: var(--surface);
     border: 1px solid var(--line-strong);
+    border-radius: var(--radius-lg);
     box-shadow: var(--shadow-pop);
     animation: pop-in var(--dur-fast) var(--ease);
     transform-origin: top right;

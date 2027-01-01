@@ -74,11 +74,11 @@
   }
 
   .compact h1 {
-    font-size: 19px;
+    font-size: 18px;
   }
 
   .compact p {
-    font-size: 13.5px;
+    font-size: 13px;
   }
 
   .actions {

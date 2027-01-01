@@ -363,4 +363,18 @@
     display: flex;
     gap: 8px;
   }
+  @media (max-width: 640px) {
+    .split {
+      flex-direction: column;
+    }
+    .split > * {
+      width: auto;
+      flex: 1;
+      min-height: 0;
+    }
+    .tag-list {
+      border-right: none;
+      border-bottom: 1px solid var(--line);
+    }
+  }
 </style>

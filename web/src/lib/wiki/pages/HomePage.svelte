@@ -122,7 +122,7 @@
     margin-left: auto;
     flex: none;
     color: var(--brand);
-    font-size: 13.5px;
+    font-size: 13px;
   }
   .px {
     width: 28px;
@@ -141,7 +141,7 @@
     border: 1px solid var(--line);
     border-radius: var(--radius);
     color: var(--text);
-    font-size: 13.5px;
+    font-size: 13px;
     text-decoration: none;
   }
   .pill:hover {

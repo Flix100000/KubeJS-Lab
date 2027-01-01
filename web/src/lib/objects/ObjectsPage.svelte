@@ -334,4 +334,28 @@
   .small {
     padding: 2px 8px;
   }
+  @media (max-width: 760px) {
+    .search {
+      min-width: 150px;
+    }
+    .bar {
+      flex-wrap: wrap;
+    }
+    .split {
+      flex-direction: column;
+      overflow: auto;
+    }
+    .list {
+      flex: none;
+      overflow: visible;
+    }
+    .panel {
+      width: auto;
+      /* Right: room for the finger area of the ? buttons. */
+      padding: 12px 12px 0 0;
+      border-left: none;
+      border-top: 1px solid var(--line);
+      overflow: visible;
+    }
+  }
 </style>

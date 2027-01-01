@@ -171,7 +171,7 @@
   .muted,
   .hint {
     color: var(--text-muted);
-    font-size: 13.5px;
+    font-size: 13px;
   }
   .hint {
     margin: 0;

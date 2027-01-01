@@ -21,9 +21,13 @@
 
   onMount(() => {
     // Keep the menu on screen when it opens near the right or bottom edge.
-    const rect = menu.getBoundingClientRect();
-    menu.style.left = `${Math.min(x, window.innerWidth - rect.width - 4)}px`;
-    menu.style.top = `${Math.min(y, window.innerHeight - rect.height - 4)}px`;
+    // offsetWidth, not the rect: the menu is still growing in at this moment.
+    const left = Math.min(x, window.innerWidth - menu.offsetWidth - 4);
+    const top = Math.min(y, window.innerHeight - menu.offsetHeight - 4);
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+    // It grows out of the pointer, also when it had to move.
+    menu.style.transformOrigin = `${x - left}px ${y - top}px`;
     menu.querySelector('button')?.focus();
 
     const close = (event: Event) => {
@@ -70,6 +74,7 @@
     border: 1px solid var(--line);
     border-radius: var(--radius);
     box-shadow: var(--shadow-pop);
+    animation: pop-in var(--dur-fast) var(--ease);
   }
   button {
     display: block;

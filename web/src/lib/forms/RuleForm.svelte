@@ -299,4 +299,15 @@
     font-size: 13px;
     color: var(--text-muted);
   }
+  @media (max-width: 640px) {
+    .row {
+      flex-wrap: wrap;
+    }
+    .row > select {
+      flex: 1 1 100%;
+    }
+    .kind {
+      min-width: 100%;
+    }
+  }
 </style>
