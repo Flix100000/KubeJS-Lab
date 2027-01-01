@@ -269,7 +269,7 @@
     image-rendering: pixelated;
   }
   .amount {
-    font-family: var(--font-mono, ui-monospace, Consolas, monospace);
+    font-family: var(--font-mono);
     color: var(--text-muted);
     margin-right: 4px;
   }
@@ -289,10 +289,10 @@
     font-size: 12px;
   }
   .warn {
-    color: var(--warn, #e5a032);
+    color: var(--warn);
   }
   .warnchip {
-    border-color: var(--warn, #e5a032);
+    border-color: var(--warn);
   }
   /* The page scrolls inside its area, so the status bar below stays at the bottom. */
   .scroll {

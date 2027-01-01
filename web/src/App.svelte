@@ -3519,6 +3519,7 @@
       'rail footer footer';
     transition: grid-template-columns var(--dur) var(--ease);
     height: 100vh;
+    height: 100svh;
   }
   /* Drag handles: they sit on the edge between two panels and take no room themselves. */
   .split-aside {
@@ -3553,11 +3554,6 @@
     align-self: start;
   }
   /* Browsers fill the page under a slim header. */
-  .tool-page {
-    display: flex;
-    flex-direction: column;
-    animation: rise-in var(--dur) var(--ease);
-  }
   .tool-page > :global(:last-child) {
     flex: 1;
     min-height: 0;
@@ -3568,8 +3564,16 @@
     min-width: 0;
     /* A page taller than its area scrolls here, never the whole window: the status bar stays at the bottom. */
     overflow-y: auto;
+    /* The band on top and the page share the height: a page that scrolls on its own gets what is
+       left, so there is never a second scrollbar beside its own. */
+    display: flex;
+    flex-direction: column;
     /* Every page rises in when it opens. */
     animation: rise-in var(--dur) var(--ease);
+  }
+  .wiki-area > :global(*) {
+    width: 100%;
+    box-sizing: border-box;
   }
   /* Kept in the page while the wiki is open, so open files and their undo history stay. */
   .hidden {
@@ -3607,8 +3611,8 @@
   }
   .presence {
     padding: 5px 14px;
-    background: var(--warn-soft, rgba(229, 160, 50, 0.16));
-    border-bottom: 1px solid var(--warn, #e5a032);
+    background: var(--warn-tint);
+    border-bottom: 1px solid var(--warn);
     color: var(--text);
     font-size: 13px;
   }

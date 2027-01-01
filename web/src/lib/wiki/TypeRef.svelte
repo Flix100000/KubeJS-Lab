@@ -34,7 +34,7 @@
 
 <style>
   .type {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
     color: var(--code-type);
   }
   a {

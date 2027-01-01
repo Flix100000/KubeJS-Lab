@@ -111,7 +111,7 @@
     color: var(--text-muted);
   }
   .time {
-    font-family: var(--font-mono, ui-monospace, Consolas, monospace);
+    font-family: var(--font-mono);
     font-size: 12px;
   }
   .who {
@@ -124,9 +124,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-family: var(--font-mono, ui-monospace, Consolas, monospace);
+    font-family: var(--font-mono);
   }
   .denied {
-    color: var(--error, #e5484d);
+    color: var(--error);
   }
 </style>

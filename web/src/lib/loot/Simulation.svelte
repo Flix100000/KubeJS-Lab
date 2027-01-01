@@ -192,7 +192,6 @@
     flex-direction: column;
     align-items: stretch;
   }
-  input,
   select {
     font: inherit;
     color: var(--text);

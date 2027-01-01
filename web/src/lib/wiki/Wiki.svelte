@@ -408,4 +408,12 @@
   .warning {
     color: var(--error);
   }
+  @media (max-width: 1000px) {
+    .wiki {
+      grid-template-columns: 230px minmax(0, 1fr);
+    }
+    article {
+      padding: 20px 20px 32px;
+    }
+  }
 </style>

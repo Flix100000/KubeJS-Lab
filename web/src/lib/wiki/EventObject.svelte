@@ -108,7 +108,7 @@
     border-bottom: 1px solid var(--line);
   }
   code {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 14px;
   }
   .obj {

@@ -200,7 +200,7 @@
   }
   .mono,
   :global(.call-form .id input) {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
   }
   .conditions {
     display: flex;

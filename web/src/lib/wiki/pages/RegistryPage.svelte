@@ -147,7 +147,7 @@
     min-width: 0;
   }
   .id {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 13px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -163,13 +163,13 @@
   .tag {
     background: none;
     padding: 0 4px;
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
     color: var(--brand);
   }
   .values {
     margin: 4px 0 6px 18px;
     color: var(--text-muted);
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 13px;
     word-break: break-word;
   }

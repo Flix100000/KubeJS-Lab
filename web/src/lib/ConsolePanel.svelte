@@ -135,7 +135,7 @@
   }
   .small {
     padding: 1px 6px;
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 12px;
   }
   .out {
@@ -155,7 +155,7 @@
   pre {
     margin: 0;
     white-space: pre-wrap;
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
   }
   .muted {
     color: var(--text-muted);
@@ -167,7 +167,7 @@
     gap: 4px;
     padding: 4px 8px;
     border-top: 1px solid var(--line);
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
   }
   .prompt input {
     flex: 1;

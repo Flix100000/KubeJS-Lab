@@ -180,7 +180,7 @@
     gap: 12px;
     padding: 4px 10px;
     border-top: 1px solid var(--line);
-    font-family: var(--font-mono, ui-monospace, Consolas, monospace);
+    font-family: var(--font-mono);
     font-size: 13px;
   }
   .order li:first-child {

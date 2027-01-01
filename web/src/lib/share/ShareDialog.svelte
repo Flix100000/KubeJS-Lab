@@ -260,7 +260,7 @@
     flex: none;
   }
   .file.changed .status {
-    color: var(--warn, #e5a032);
+    color: var(--warn);
   }
   .file.skipped {
     opacity: 0.6;

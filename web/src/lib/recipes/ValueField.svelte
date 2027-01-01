@@ -135,22 +135,12 @@
   }
   input,
   select {
-    font: inherit;
-    color: var(--text);
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 4px 6px;
     min-width: 0;
-  }
-  input:focus,
-  select:focus {
-    outline: 1px solid var(--brand);
   }
   :global(.recipe-form .id input),
   .code,
   .key {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
   }
   .code {
     flex: 1;

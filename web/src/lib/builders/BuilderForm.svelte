@@ -478,6 +478,7 @@
     color: var(--text);
     font: 500 14px var(--font-mono);
     border-left: 3px solid var(--brand);
+    border-radius: var(--radius);
   }
   .fixed {
     justify-content: space-between;
@@ -496,14 +497,19 @@
   }
   .grow input,
   .filter {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
   }
   .fields {
     display: flex;
     flex-direction: column;
     gap: 6px;
     overflow: auto;
+    /* Room for the focus ring, without moving the right edge. */
     padding-right: 4px;
+    margin-right: -4px;
+  }
+  .field > select {
+    max-width: none;
   }
   .head-label {
     display: flex;

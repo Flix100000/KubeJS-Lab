@@ -245,7 +245,9 @@
     flex: 1;
     min-width: 80px;
   }
-  input,
+  input {
+    min-width: 0;
+  }
   select,
   textarea {
     font: inherit;
@@ -261,10 +263,10 @@
   }
   textarea {
     flex: 1;
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
   }
   .mono {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: var(--font-mono);
   }
   .check {
     display: flex;

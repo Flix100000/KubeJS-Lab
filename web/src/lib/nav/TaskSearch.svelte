@@ -280,6 +280,7 @@
     display: flex;
     flex-direction: column;
     max-height: min(680px, calc(100vh - 48px));
+    max-height: min(680px, calc(100svh - 48px));
   }
 
   input {
